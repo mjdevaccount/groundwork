@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.4.1]
+
+### Fixed
+
+- `import platform_kit` from a source checkout with no installed distribution (a shell library
+  running `python3 -S -P -m platform_kit.notify.cli shell` with the checkout on `PYTHONPATH`) no
+  longer raises `PackageNotFoundError`: `__version__` resolves on first read through a module
+  `__getattr__`, and reads `platform_kit.UNINSTALLED` (`"0+uninstalled"`, never a release number)
+  when the metadata is absent. An installed package still reports its metadata version. Tests run
+  the import and the notify `shell` command in a `-S -P` subprocess with only the source dir on the
+  path, and the pre-fix `__init__` was reproduced failing the same way.
+
 ## [0.4.0]
 
 ### Added

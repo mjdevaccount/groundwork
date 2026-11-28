@@ -20,8 +20,25 @@ Behind an extra:
 - `[alertmanager]`: `notify.alertmanager` (an Alertmanager night mute judged against the policy).
 """
 
-from importlib.metadata import version
+from __future__ import annotations
+
+from importlib.metadata import PackageNotFoundError, version
 
 __all__ = ["__version__"]
 
-__version__: str = version("platform-kit")
+#: What `__version__` reads when the package runs from a source checkout on `PYTHONPATH` with no
+#: installed distribution (a shell library calling `python3 -S -P -m platform_kit.notify.cli`).
+#: Never a release number: a reader that needs one installs the wheel.
+UNINSTALLED = "0+uninstalled"
+
+__version__: str  # declared for type checkers; the value comes from `__getattr__` below
+
+
+def __getattr__(name: str) -> str:
+    """Resolve `__version__` on first read, so importing the package never needs its metadata."""
+    if name != "__version__":
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    try:
+        return version("platform-kit")
+    except PackageNotFoundError:
+        return UNINSTALLED
