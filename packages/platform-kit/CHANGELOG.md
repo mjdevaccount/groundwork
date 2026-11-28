@@ -6,6 +6,45 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.3.0]
+
+### Added
+
+- `platform_kit.lanes`: an ingest lane as a DECLARATION, standard library only. `LaneSpec` checks
+  its own shape on construction (snake_case ids, `schema.table` names, a freshness column on one of
+  its own tables, the `freshness_where` predicate alphabet, `due_h` > `cadence_h`, a retired lane
+  that nothing runs); `LaneVocab` holds the consumer's estate names (homes and their daemons,
+  timers, decision inputs, UI surfaces), and an empty list refuses every reference to it;
+  `LaneRegistry` checks each spec against the vocabulary on registration, refuses a clock nobody
+  registered and a judged lane with no run ledger, and answers `blast_radius()`,
+  `sources_of_table()`, `declared_tables()` and `judged_lanes()`.
+- `platform_kit.lanes.freshness`: the output-age verdict over a closed state list (`ok`, `STALE`,
+  `STOPPED`, `NEVER_RAN`, `idle`, `paused`, `held`, `HELD_LONG`, `abstaining`, `unknown`), with
+  `judge(spec, Observation, now=)` as the one entry point. Ages count on the lane's own clock: the
+  `Clock` protocol (`name`, `hours(start, end) -> float | None`), `register_clock()` /
+  `get_clock()`, the built-in `WALL` clock. A clock that cannot count a span makes the lane
+  `unknown`, never a fall back to wall hours. The package holds no calendar.
+- `platform_kit.lanes.gate.SourceGate`: is a lane switched off, or is its input absent. Both reads
+  are injected; an unreadable switch table reads as nothing disabled, with a warning, an
+  `on_degraded` hook and a rollback of the caller's session; `input_absent()` goes through `judge`
+  and never raises.
+- `platform_kit.lanes.land.land_and_promote` and `platform_kit.lanes.destination.nolock_postgres`
+  (new extra `[dlt]`: `dlt[postgres]`, `structlog`): land a dlt resource into a raw dataset and
+  promote exactly that load's rows in one transaction on dlt's own client, with an explicit schema
+  contract (columns and data types freeze by default), `EmptyLanding` / `PromoteMismatch` for a
+  zero-row run, and an opt-in `Heartbeat` table beaten in the promote's transaction. The postgres
+  destination deletes instead of truncating staging tables (ROW EXCLUSIVE, not ACCESS EXCLUSIVE).
+- `platform_kit.windmill`: shipped Windmill step templates, standard library only. The
+  `post_admin_run` step (POST an idempotent admin-run endpoint; the service URL is required, the
+  key variable is required whenever a key is sent, a missing one sends nothing); `names()`,
+  `render(name, script_path)`, `copy(name, root, script_path, check=)`, and
+  `python -m platform_kit.windmill list | copy NAME ROOT SCRIPT_PATH [--check]` (exit 1 = the
+  tree's copy drifted from the shipped template, 2 = bad input).
+
+### Notes
+
+- Names the same sibling tags as 0.2.1 (pack-contracts-v0.1.0, primitives-kit-v0.1.0).
+
 ## [0.2.1]
 
 ### Fixed

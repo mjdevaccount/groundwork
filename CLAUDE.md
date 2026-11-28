@@ -15,8 +15,9 @@ Operating rules for this workspace. The tour is `README.md`; history is each pac
   (`tests/test_purity.py` reads the source and the installed metadata). It holds contracts only:
   protocols, error trees, value types. A contract enters only when two libraries that cannot import
   each other each carried a copy and the copies had drifted; the change that adds it names both.
-- **platform-kit's core is stdlib**: `registry`, `stamp`, `sqlkit`, `notify` and `watch` (except
-  `notify.ledger` and `watch.state`, which are `[sql]`) import the standard library only; every
+- **platform-kit's core is stdlib**: `registry`, `stamp`, `sqlkit`, `notify`, `watch`, `lanes` and
+  `windmill` (except `notify.ledger` and `watch.state`, which are `[sql]`, and `lanes.land` and
+  `lanes.destination`, which are `[dlt]`) import the standard library only; every
   other module imports only its extra's declared dependencies, and no core module imports an
   extra's module
   (`packages/platform-kit/tests/test_purity.py`, which also reads the installed metadata). A new

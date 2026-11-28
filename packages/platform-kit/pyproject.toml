@@ -1,11 +1,11 @@
 [project]
 name = "platform-kit"
-version = "0.2.1"
-description = "The general service platform: typed config knobs, a duplicate-guarded registry, a strict plugin loader, the push-notification pipeline, the watchdog plane, a shared Postgres rate window and a FastAPI service chassis."
+version = "0.3.0"
+description = "The general service platform: typed config knobs, a duplicate-guarded registry, a strict plugin loader, the push-notification pipeline, the watchdog plane, a shared Postgres rate window, ingest lanes, shipped Windmill step templates and a FastAPI service chassis."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"
-keywords = ["config", "registry", "plugins", "packs", "notifications", "watchdog", "rate-limit", "fastapi"]
+keywords = ["config", "registry", "plugins", "packs", "notifications", "watchdog", "rate-limit", "fastapi", "ingest", "dlt", "windmill"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Framework :: FastAPI",
@@ -52,6 +52,10 @@ packs = [
     "pluggy>=1.7",
     "pack-contracts @ git+https://github.com/mjdevaccount/groundwork@pack-contracts-v0.1.0#subdirectory=packages/pack-contracts",
 ]
+# platform_kit.lanes.land and platform_kit.lanes.destination: land a dlt resource and promote it in
+# one transaction, on a postgres destination that never truncates. The lane declaration, gate and
+# freshness verdict are the standard library and import without it.
+dlt = ["dlt[postgres]>=1.27.2", "structlog>=24.4"]
 
 [project.urls]
 Repository = "https://github.com/mjdevaccount/groundwork"

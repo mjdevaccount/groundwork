@@ -2,7 +2,8 @@
 
 The service platform a family of Python services shares: typed config, one push path, a watchdog
 plane, a duplicate-guarded registry, a strict plugin loader, a FastAPI composition root, canonical
-fingerprints and a Postgres rate budget. One subpackage per plane.
+fingerprints, a Postgres rate budget, declared ingest lanes with a freshness verdict, and shipped
+Windmill step templates. One subpackage per plane.
 
 Every consumer fact is an argument. The package names no table, environment variable, host,
 schedule or vocabulary of its own: the state table, the owner list, the push transport, the env
@@ -25,6 +26,12 @@ to its declared imports.
 | `service` | the FastAPI composition root: `Database`, `PgIdentity`, `build_lifespan()`, `ServiceSettings`, typed env-flag families, the `fresh` envelope, one error body, an API-key guard, `/healthz` + `/readyz`, an admin-run timeline | `service` |
 | `plugins` | `load()` / `collect()`: pluggy as the transport, `Registry` as the store; a plugin that fails to load stops the process | `plugins` |
 | `packs` | `load_packs()` / `survey()`: the ONE path from an installed [pack-contracts](../pack-contracts) pack to its contributions (manifests read without import, a `<PREFIX>_LOAD_PACKS` allow-list, the merge, the import through `plugins`, the key check); every pack's state in one report; `python -m platform_kit.packs list` | `packs` |
+| `lanes` | `LaneSpec` (a lane's tables, freshness column, cadence, schedules, clock), `LaneVocab` (the consumer's estate names: an empty list refuses every reference) and `LaneRegistry` (checked on registration; `blast_radius()`, `sources_of_table()`) | none |
+| `lanes.freshness` | `judge(spec, Observation, now=)`: the output-age verdict over a closed state list, counted on the lane's own `Clock` (a protocol; `register_clock()`, the built-in `WALL`); a clock that cannot count is `unknown` | none |
+| `lanes.gate` | `SourceGate`: switched off, or input absent, from two injected reads; an unreadable switch fails open loudly and rolls the caller's session back | none |
+| `lanes.land` | `land_and_promote()`: a dlt resource landed raw and promoted by its load id in one transaction, schema contract explicit, zero rows raised, an opt-in heartbeat row | `dlt` |
+| `lanes.destination` | `nolock_postgres()`: dlt's postgres destination with staging TRUNCATE swapped for DELETE | `dlt` |
+| `windmill` | shipped Windmill step templates (`post_admin_run`): `names()`, `render()`, `copy()`, `python -m platform_kit.windmill list\|copy NAME ROOT SCRIPT_PATH [--check]` | none |
 | `testing.plugin_conformance` | `PluginConformance`, the mixin a plugin loader runs to prove it keeps the loader contract | `plugins` |
 
 The modules without an extra import the standard library only, so `import platform_kit.notify`
