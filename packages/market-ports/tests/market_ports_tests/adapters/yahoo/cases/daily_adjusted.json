@@ -1,0 +1,118 @@
+{
+ "cases": [
+  {
+   "name": "auto_adjust: prices adjusted, no adj_close column; rounding to priceHint",
+   "params": {
+    "symbols": [
+     "AAPL"
+    ],
+    "start": "2025-05-08T00:00:00Z",
+    "end": "2025-05-14T00:00:00Z",
+    "interval_s": 86400
+   },
+   "received_at": "2026-11-11T17:41:13Z",
+   "source": "yfinance",
+   "payload": {
+    "symbols": [
+     {
+      "symbol": "AAPL",
+      "vendor_symbol": "AAPL",
+      "meta": {
+       "instrumentType": "EQUITY",
+       "exchangeTimezoneName": "America/New_York",
+       "currency": "USD"
+      },
+      "rows": [
+       {
+        "t": "2025-05-08T00:00:00-04:00",
+        "Open": 196.51,
+        "High": 198.83,
+        "Low": 193.49,
+        "Close": 196.28,
+        "Volume": 50478900
+       },
+       {
+        "t": "2025-05-09T00:00:00-04:00",
+        "Open": 197.78,
+        "High": 199.31,
+        "Low": 196.33,
+        "Close": 197.32,
+        "Volume": 36453900
+       },
+       {
+        "t": "2025-05-12T00:00:00-04:00",
+        "Open": 209.96,
+        "High": 210.25,
+        "Low": 205.76,
+        "Close": 209.78,
+        "Volume": 63775800
+       },
+       {
+        "t": "2025-05-13T00:00:00-04:00",
+        "Open": 209.42,
+        "High": 212.37,
+        "Low": 207.99,
+        "Close": 211.91,
+        "Volume": 51909300
+       }
+      ]
+     }
+    ]
+   },
+   "expect": [
+    {
+     "symbol": "AAPL",
+     "vendor_symbol": "AAPL",
+     "interval_s": 86400,
+     "ts_event": "2025-05-08T00:00:00Z",
+     "trade_date": "2025-05-08",
+     "adjustment": "split_div",
+     "open": "196.51",
+     "high": "198.83",
+     "low": "193.49",
+     "close": "196.28",
+     "volume": 50478900
+    },
+    {
+     "symbol": "AAPL",
+     "vendor_symbol": "AAPL",
+     "interval_s": 86400,
+     "ts_event": "2025-05-09T00:00:00Z",
+     "trade_date": "2025-05-09",
+     "adjustment": "split_div",
+     "open": "197.78",
+     "high": "199.31",
+     "low": "196.33",
+     "close": "197.32",
+     "volume": 36453900
+    },
+    {
+     "symbol": "AAPL",
+     "vendor_symbol": "AAPL",
+     "interval_s": 86400,
+     "ts_event": "2025-05-12T00:00:00Z",
+     "trade_date": "2025-05-12",
+     "adjustment": "split_div",
+     "open": "209.96",
+     "high": "210.25",
+     "low": "205.76",
+     "close": "209.78",
+     "volume": 63775800
+    },
+    {
+     "symbol": "AAPL",
+     "vendor_symbol": "AAPL",
+     "interval_s": 86400,
+     "ts_event": "2025-05-13T00:00:00Z",
+     "trade_date": "2025-05-13",
+     "adjustment": "split_div",
+     "open": "209.42",
+     "high": "212.37",
+     "low": "207.99",
+     "close": "211.91",
+     "volume": 51909300
+    }
+   ]
+  }
+ ]
+}

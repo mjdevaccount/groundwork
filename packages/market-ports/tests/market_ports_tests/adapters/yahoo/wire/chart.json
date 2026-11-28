@@ -1,0 +1,232 @@
+{
+ "why": "Yahoo chart responses recorded 2026-11-11 through the adapter (AAPL 2026-11-07..09 weekend, AAPL 2026-11-02..07, an unknown symbol); no crumb or cookie is part of a body",
+ "answers": {
+  "weekend": {
+   "status": 200,
+   "body": {
+    "chart": {
+     "result": [
+      {
+       "meta": {
+        "currency": "USD",
+        "symbol": "AAPL",
+        "exchangeName": "NMS",
+        "fullExchangeName": "NasdaqGS",
+        "instrumentType": "EQUITY",
+        "firstTradeDate": 345479400,
+        "regularMarketTime": 1794424019,
+        "hasPrePostMarketData": true,
+        "gmtoffset": -18000,
+        "timezone": "EST",
+        "exchangeTimezoneName": "America/New_York",
+        "regularMarketPrice": 354.85,
+        "regularMarketChangePercent": 1.819,
+        "fulldayPrice": 354.85,
+        "fulldayChange": 6.34,
+        "fulldayChangePercent": 1.819,
+        "fiftyTwoWeekHigh": 355.38,
+        "fiftyTwoWeekLow": 243.42,
+        "regularMarketDayHigh": 355.33,
+        "regularMarketDayLow": 349.325,
+        "regularMarketVolume": 18115784,
+        "longName": "Apple Inc.",
+        "shortName": "Apple Inc.",
+        "chartPreviousClose": 342.37,
+        "priceHint": 2,
+        "currentTradingPeriod": {
+         "pre": {
+          "timezone": "EST",
+          "start": 1794387600,
+          "end": 1794407400,
+          "gmtoffset": -18000
+         },
+         "regular": {
+          "timezone": "EST",
+          "start": 1794407400,
+          "end": 1794430800,
+          "gmtoffset": -18000
+         },
+         "post": {
+          "timezone": "EST",
+          "start": 1794430800,
+          "end": 1794445200,
+          "gmtoffset": -18000
+         }
+        },
+        "dataGranularity": "1d",
+        "range": "",
+        "validRanges": [
+         "1d",
+         "5d",
+         "1mo",
+         "3mo",
+         "6mo",
+         "1y",
+         "2y",
+         "5y",
+         "10y",
+         "ytd",
+         "max"
+        ]
+       },
+       "indicators": {
+        "quote": [
+         {}
+        ],
+        "adjclose": [
+         {}
+        ]
+       }
+      }
+     ],
+     "error": null
+    }
+   }
+  },
+  "week": {
+   "status": 200,
+   "body": {
+    "chart": {
+     "result": [
+      {
+       "meta": {
+        "currency": "USD",
+        "symbol": "AAPL",
+        "exchangeName": "NMS",
+        "fullExchangeName": "NasdaqGS",
+        "instrumentType": "EQUITY",
+        "firstTradeDate": 345479400,
+        "regularMarketTime": 1794424019,
+        "hasPrePostMarketData": true,
+        "gmtoffset": -18000,
+        "timezone": "EST",
+        "exchangeTimezoneName": "America/New_York",
+        "regularMarketPrice": 354.85,
+        "regularMarketChangePercent": 1.819,
+        "fulldayPrice": 354.85,
+        "fulldayChange": 6.34,
+        "fulldayChangePercent": 1.819,
+        "fiftyTwoWeekHigh": 355.38,
+        "fiftyTwoWeekLow": 243.42,
+        "regularMarketDayHigh": 355.33,
+        "regularMarketDayLow": 349.325,
+        "regularMarketVolume": 18115784,
+        "longName": "Apple Inc.",
+        "shortName": "Apple Inc.",
+        "chartPreviousClose": 344.63,
+        "priceHint": 2,
+        "currentTradingPeriod": {
+         "pre": {
+          "timezone": "EST",
+          "start": 1794387600,
+          "end": 1794407400,
+          "gmtoffset": -18000
+         },
+         "regular": {
+          "timezone": "EST",
+          "start": 1794407400,
+          "end": 1794430800,
+          "gmtoffset": -18000
+         },
+         "post": {
+          "timezone": "EST",
+          "start": 1794430800,
+          "end": 1794445200,
+          "gmtoffset": -18000
+         }
+        },
+        "dataGranularity": "1d",
+        "range": "",
+        "validRanges": [
+         "1d",
+         "5d",
+         "1mo",
+         "3mo",
+         "6mo",
+         "1y",
+         "2y",
+         "5y",
+         "10y",
+         "ytd",
+         "max"
+        ]
+       },
+       "timestamp": [
+        1793629800,
+        1793716200,
+        1793802600,
+        1793889000,
+        1793975400
+       ],
+       "indicators": {
+        "quote": [
+         {
+          "high": [
+           343.79998779296875,
+           334.5,
+           354.5,
+           355.3800048828125,
+           345.7900085449219
+          ],
+          "open": [
+           342.6700134277344,
+           325.5799865722656,
+           341.57000732421875,
+           353.8900146484375,
+           338.7300109863281
+          ],
+          "low": [
+           335.82000732421875,
+           325.3299865722656,
+           340.989990234375,
+           342.05999755859375,
+           338.29998779296875
+          ],
+          "volume": [
+           64757700,
+           63160000,
+           89637700,
+           75678900,
+           44703800
+          ],
+          "close": [
+           338.32000732421875,
+           331.8999938964844,
+           349.510009765625,
+           344.1700134277344,
+           342.3699951171875
+          ]
+         }
+        ],
+        "adjclose": [
+         {
+          "adjclose": [
+           338.32000732421875,
+           331.8999938964844,
+           349.510009765625,
+           344.1700134277344,
+           342.3699951171875
+          ]
+         }
+        ]
+       }
+      }
+     ],
+     "error": null
+    }
+   }
+  },
+  "unknown": {
+   "status": 404,
+   "body": {
+    "chart": {
+     "result": null,
+     "error": {
+      "code": "Not Found",
+      "description": "No data found, symbol may be delisted"
+     }
+    }
+   }
+  }
+ }
+}

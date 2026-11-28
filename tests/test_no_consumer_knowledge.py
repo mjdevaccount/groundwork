@@ -5,8 +5,9 @@ No word on the deny-list (application, host and account names, market symbols an
 any file of any package (source, data files, tests, docs, README, CHANGELOG, pyproject); no email
 address and no IPv4 address outside the documentation ranges. The deny-list is kept as sha256
 digests so this file does not itself carry the words it refuses. A package added under `packages/`
-is scanned the moment it exists; the test also names the three packages it must find, so a walk
-that found nothing cannot pass.
+is scanned the moment it exists; the test also names the packages it must find, so a walk that
+found nothing cannot pass. A word that is one package's own subject (`OWN_SUBJECT`) is allowed in
+that package alone.
 """
 
 from __future__ import annotations
@@ -63,6 +64,15 @@ DENIED = frozenset({
 })  # fmt: skip
 #: sha256 of upper-case tokens denied case-sensitively (the lower-case word is ordinary English)
 DENIED_EXACT = frozenset({"b5833faa1c49a66619348169b4ec14a2df8f05ff5d1ec47aefdf95b829ffa11c"})
+#: Deny-listed words that are one package's own SUBJECT, by digest -> that package. The word names
+#: the domain or the public vendor API the package exists to adapt, so it is not a consumer there;
+#: every other package is still held to it. Market symbols are never granted: a fixture uses
+#: generic ones. market-ports: the vendor its first adapter speaks to, and the option Greek its
+#: option rows carry.
+OWN_SUBJECT: dict[str, str] = {
+    "21f6712b3774ab4c21774084d15e0d31d7798edb66959a6802ceeafcb5789a43": "market-ports",
+    "be9d587defa1f0c09ef49eb17e206983a5f8f8289e4281860bd0ee5a19592c67": "market-ports",
+}
 
 _RAW = re.compile(r"[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)*")
 _PIECE = re.compile(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+|\d+")
@@ -126,9 +136,14 @@ def _scanned(pkg_dir: pathlib.Path) -> list[pathlib.Path]:
     return [*files, *(pkg_dir / n for n in ("README.md", "CHANGELOG.md", "pyproject.toml"))]
 
 
+def _denied_for(package: str) -> frozenset[str]:
+    """The deny-list one package is held to: every digest but those `OWN_SUBJECT` grants it."""
+    return DENIED - {digest for digest, owner in OWN_SUBJECT.items() if owner == package}
+
+
 def test_no_file_names_a_consumer() -> None:
     packages = members()
-    assert {"primitives-kit", "platform-kit", "pack-contracts"} <= set(packages), packages
+    assert {"primitives-kit", "platform-kit", "pack-contracts", "market-ports"} <= set(packages), packages
     hits: set[str] = set()
     for pkg_dir in packages.values():
         files = _scanned(pkg_dir)
@@ -136,12 +151,29 @@ def test_no_file_names_a_consumer() -> None:
         # total count alone passes a package whose source walk found nothing
         for top in ("src", "tests"):
             assert any(p.suffix == ".py" and (pkg_dir / top) in p.parents for p in files), (pkg_dir, top)
+        denied = _denied_for(pkg_dir.name)
         hits |= {
             f"{p.relative_to(ROOT).as_posix()}: {f}"
             for p in files
-            for f in _findings(p.read_text(encoding="utf-8"))
+            for f in _findings(p.read_text(encoding="utf-8"), denied=denied)
         }  # fmt: skip
     assert not hits, sorted(hits)
+
+
+def test_each_own_subject_grant_is_denied_elsewhere_and_still_used() -> None:
+    """A grant names a deny-listed word (else it is stale), one package that exists, and a word that
+    package's files still carry (else the grant is dropped: the list only shrinks). Every OTHER
+    package is still held to the full list, so the word stays caught outside its owner."""
+    packages = members()
+    for digest, owner in OWN_SUBJECT.items():
+        assert digest in DENIED, f"{digest[:12]}: not on the deny-list, so the grant is stale"
+        assert owner in packages, f"{digest[:12]}: granted to {owner!r}, which is not a package here"
+        hit = f"word sha256:{digest[:12]}"
+        used = any(hit in _findings(p.read_text(encoding="utf-8")) for p in _scanned(packages[owner]))
+        assert used, f"{digest[:12]}: {owner} no longer carries the word; drop the grant"
+        for other in packages:
+            if other != owner:
+                assert digest in _denied_for(other), (digest[:12], other)
 
 
 def test_the_name_checker_fires_both_ways() -> None:

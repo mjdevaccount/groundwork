@@ -1,0 +1,2632 @@
+{
+ "cases": [
+  {
+   "name": "a whole sector fund: stocks, a future, money market, cash",
+   "params": {
+    "fund": "XLU"
+   },
+   "received_at": "2026-11-11T17:41:18Z",
+   "source": "ssga",
+   "payload": [
+    [
+     "Fund Name:",
+     "State Street® Utilities Select Sector SPDR® ETF"
+    ],
+    [
+     "Ticker Symbol:",
+     "XLU"
+    ],
+    [
+     "Holdings:",
+     "As of 10-Nov-2026"
+    ],
+    [],
+    [
+     "Name",
+     "Ticker",
+     "Identifier",
+     "SEDOL",
+     "Weight",
+     "Sector",
+     "Shares Held",
+     "Local Currency"
+    ],
+    [
+     "NEXTERA ENERGY INC",
+     "NEE",
+     "65339F101",
+     "2328915",
+     13.093418,
+     "-",
+     35923307.0,
+     "USD"
+    ],
+    [
+     "SOUTHERN CO/THE",
+     "SO",
+     "842587107",
+     "2829601",
+     7.838405,
+     "-",
+     19810846.0,
+     "USD"
+    ],
+    [
+     "DUKE ENERGY CORP",
+     "DUK",
+     "26441C204",
+     "B7VD3F2",
+     7.314814,
+     "-",
+     13427610.0,
+     "USD"
+    ],
+    [
+     "CONSTELLATION ENERGY",
+     "CEG",
+     "21037T109",
+     "BMH4FS1",
+     6.419396,
+     "-",
+     5674552.0,
+     "USD"
+    ],
+    [
+     "AMERICAN ELECTRIC POWER",
+     "AEP",
+     "025537101",
+     "2026242",
+     5.063716,
+     "-",
+     9375310.0,
+     "USD"
+    ],
+    [
+     "DOMINION ENERGY INC",
+     "D",
+     "25746U109",
+     "2542049",
+     4.375241,
+     "-",
+     15146751.0,
+     "USD"
+    ],
+    [
+     "ENTERGY CORP",
+     "ETR",
+     "29364G103",
+     "2317087",
+     3.792696,
+     "-",
+     8035984.0,
+     "USD"
+    ],
+    [
+     "SEMPRA",
+     "SRE",
+     "816851109",
+     "2138158",
+     3.729064,
+     "-",
+     11261017.0,
+     "USD"
+    ],
+    [
+     "XCEL ENERGY INC",
+     "XEL",
+     "98389B100",
+     "2614807",
+     3.641269,
+     "-",
+     10757093.0,
+     "USD"
+    ],
+    [
+     "EXELON CORP",
+     "EXC",
+     "30161N101",
+     "2670519",
+     3.419547,
+     "-",
+     17776817.0,
+     "USD"
+    ],
+    [
+     "CONSOLIDATED EDISON INC",
+     "ED",
+     "209115104",
+     "2216850",
+     3.209677,
+     "-",
+     6369081.0,
+     "USD"
+    ],
+    [
+     "VISTRA CORP",
+     "VST",
+     "92840M102",
+     "BZ8VJQ8",
+     3.011233,
+     "-",
+     5433251.0,
+     "USD"
+    ],
+    [
+     "WEC ENERGY GROUP INC",
+     "WEC",
+     "92939U106",
+     "BYY8XK8",
+     2.774137,
+     "-",
+     5611616.0,
+     "USD"
+    ],
+    [
+     "PUBLIC SERVICE ENTERPRISE GP",
+     "PEG",
+     "744573106",
+     "2707677",
+     2.708224,
+     "-",
+     8583478.0,
+     "USD"
+    ],
+    [
+     "AMEREN CORPORATION",
+     "AEE",
+     "023608102",
+     "2050832",
+     2.289851,
+     "-",
+     4767670.0,
+     "USD"
+    ],
+    [
+     "AMERICAN WATER WORKS CO INC",
+     "AWK",
+     "030420103",
+     "B2R3PV1",
+     2.174021,
+     "-",
+     3422272.0,
+     "USD"
+    ],
+    [
+     "ATMOS ENERGY CORP",
+     "ATO",
+     "049560105",
+     "2315359",
+     2.156268,
+     "-",
+     2910251.0,
+     "USD"
+    ],
+    [
+     "P G + E CORP",
+     "PCG",
+     "69331C108",
+     "2689560",
+     2.119996,
+     "-",
+     37927860.0,
+     "USD"
+    ],
+    [
+     "DTE ENERGY COMPANY",
+     "DTE",
+     "233331107",
+     "2280220",
+     2.104313,
+     "-",
+     3583520.0,
+     "USD"
+    ],
+    [
+     "CENTERPOINT ENERGY INC",
+     "CNP",
+     "15189T107",
+     "2440637",
+     1.976515,
+     "-",
+     11343956.0,
+     "USD"
+    ],
+    [
+     "PPL CORP",
+     "PPL",
+     "69351T106",
+     "2680905",
+     1.955824,
+     "-",
+     12959893.0,
+     "USD"
+    ],
+    [
+     "EVERSOURCE ENERGY",
+     "ES",
+     "30040W108",
+     "BVVN4Q8",
+     1.908053,
+     "-",
+     6486934.0,
+     "USD"
+    ],
+    [
+     "FIRSTENERGY CORP",
+     "FE",
+     "337932107",
+     "2100920",
+     1.761169,
+     "-",
+     8968464.0,
+     "USD"
+    ],
+    [
+     "EDISON INTERNATIONAL",
+     "EIX",
+     "281020107",
+     "2829515",
+     1.685523,
+     "-",
+     6627067.0,
+     "USD"
+    ],
+    [
+     "CMS ENERGY CORP",
+     "CMS",
+     "125896100",
+     "2219224",
+     1.592043,
+     "-",
+     5400163.0,
+     "USD"
+    ],
+    [
+     "NISOURCE INC",
+     "NI",
+     "65473P105",
+     "2645409",
+     1.580278,
+     "-",
+     8258748.0,
+     "USD"
+    ],
+    [
+     "NRG ENERGY INC",
+     "NRG",
+     "629377508",
+     "2212922",
+     1.485275,
+     "-",
+     3620145.0,
+     "USD"
+    ],
+    [
+     "EVERGY INC",
+     "EVRG",
+     "30034W106",
+     "BFMXGR0",
+     1.483657,
+     "-",
+     3970707.0,
+     "USD"
+    ],
+    [
+     "ALLIANT ENERGY CORP",
+     "LNT",
+     "018802108",
+     "2973821",
+     1.381696,
+     "-",
+     4465265.0,
+     "USD"
+    ],
+    [
+     "PINNACLE WEST CAPITAL",
+     "PNW",
+     "723484101",
+     "2048804",
+     0.934368,
+     "-",
+     2087177.0,
+     "USD"
+    ],
+    [
+     "AES CORP",
+     "AES",
+     "00130H105",
+     "2002479",
+     0.774481,
+     "-",
+     12286404.0,
+     "USD"
+    ],
+    [
+     "SSI US GOV MONEY MARKET CLASS",
+     "-",
+     "924QSGII3",
+     "-",
+     0.128316,
+     "-",
+     30371345.27,
+     "USD"
+    ],
+    [
+     "XAU UTILITIES     DEC26",
+     "IXSZ6",
+     "ADI393HZ6",
+     "-",
+     0.008063,
+     "-",
+     50000.0,
+     "USD"
+    ],
+    [
+     "US DOLLAR",
+     "-",
+     "999USDZ92",
+     "-",
+     0.004721,
+     "-",
+     1117509.42,
+     "USD"
+    ],
+    [],
+    [
+     "Before investing in a fund, consider its investment objectives (disclaimer trimmed)"
+    ]
+   ],
+   "expect": [
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "NEXTERA ENERGY INC",
+     "symbol": "NEE",
+     "identifier": "65339F101",
+     "sedol": "2328915",
+     "weight_pct": "13.093418",
+     "shares": "35923307.0",
+     "currency": "USD"
+    },
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "SOUTHERN CO/THE",
+     "symbol": "SO",
+     "identifier": "842587107",
+     "sedol": "2829601",
+     "weight_pct": "7.838405",
+     "shares": "19810846.0",
+     "currency": "USD"
+    },
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "DUKE ENERGY CORP",
+     "symbol": "DUK",
+     "identifier": "26441C204",
+     "sedol": "B7VD3F2",
+     "weight_pct": "7.314814",
+     "shares": "13427610.0",
+     "currency": "USD"
+    },
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "CONSTELLATION ENERGY",
+     "symbol": "CEG",
+     "identifier": "21037T109",
+     "sedol": "BMH4FS1",
+     "weight_pct": "6.419396",
+     "shares": "5674552.0",
+     "currency": "USD"
+    },
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "AMERICAN ELECTRIC POWER",
+     "symbol": "AEP",
+     "identifier": "025537101",
+     "sedol": "2026242",
+     "weight_pct": "5.063716",
+     "shares": "9375310.0",
+     "currency": "USD"
+    },
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "DOMINION ENERGY INC",
+     "symbol": "D",
+     "identifier": "25746U109",
+     "sedol": "2542049",
+     "weight_pct": "4.375241",
+     "shares": "15146751.0",
+     "currency": "USD"
+    },
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "ENTERGY CORP",
+     "symbol": "ETR",
+     "identifier": "29364G103",
+     "sedol": "2317087",
+     "weight_pct": "3.792696",
+     "shares": "8035984.0",
+     "currency": "USD"
+    },
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "SEMPRA",
+     "symbol": "SRE",
+     "identifier": "816851109",
+     "sedol": "2138158",
+     "weight_pct": "3.729064",
+     "shares": "11261017.0",
+     "currency": "USD"
+    },
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "XCEL ENERGY INC",
+     "symbol": "XEL",
+     "identifier": "98389B100",
+     "sedol": "2614807",
+     "weight_pct": "3.641269",
+     "shares": "10757093.0",
+     "currency": "USD"
+    },
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "EXELON CORP",
+     "symbol": "EXC",
+     "identifier": "30161N101",
+     "sedol": "2670519",
+     "weight_pct": "3.419547",
+     "shares": "17776817.0",
+     "currency": "USD"
+    },
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "CONSOLIDATED EDISON INC",
+     "symbol": "ED",
+     "identifier": "209115104",
+     "sedol": "2216850",
+     "weight_pct": "3.209677",
+     "shares": "6369081.0",
+     "currency": "USD"
+    },
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "VISTRA CORP",
+     "symbol": "VST",
+     "identifier": "92840M102",
+     "sedol": "BZ8VJQ8",
+     "weight_pct": "3.011233",
+     "shares": "5433251.0",
+     "currency": "USD"
+    },
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "WEC ENERGY GROUP INC",
+     "symbol": "WEC",
+     "identifier": "92939U106",
+     "sedol": "BYY8XK8",
+     "weight_pct": "2.774137",
+     "shares": "5611616.0",
+     "currency": "USD"
+    },
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "PUBLIC SERVICE ENTERPRISE GP",
+     "symbol": "PEG",
+     "identifier": "744573106",
+     "sedol": "2707677",
+     "weight_pct": "2.708224",
+     "shares": "8583478.0",
+     "currency": "USD"
+    },
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "AMEREN CORPORATION",
+     "symbol": "AEE",
+     "identifier": "023608102",
+     "sedol": "2050832",
+     "weight_pct": "2.289851",
+     "shares": "4767670.0",
+     "currency": "USD"
+    },
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "AMERICAN WATER WORKS CO INC",
+     "symbol": "AWK",
+     "identifier": "030420103",
+     "sedol": "B2R3PV1",
+     "weight_pct": "2.174021",
+     "shares": "3422272.0",
+     "currency": "USD"
+    },
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "ATMOS ENERGY CORP",
+     "symbol": "ATO",
+     "identifier": "049560105",
+     "sedol": "2315359",
+     "weight_pct": "2.156268",
+     "shares": "2910251.0",
+     "currency": "USD"
+    },
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "P G + E CORP",
+     "symbol": "PCG",
+     "identifier": "69331C108",
+     "sedol": "2689560",
+     "weight_pct": "2.119996",
+     "shares": "37927860.0",
+     "currency": "USD"
+    },
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "DTE ENERGY COMPANY",
+     "symbol": "DTE",
+     "identifier": "233331107",
+     "sedol": "2280220",
+     "weight_pct": "2.104313",
+     "shares": "3583520.0",
+     "currency": "USD"
+    },
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "CENTERPOINT ENERGY INC",
+     "symbol": "CNP",
+     "identifier": "15189T107",
+     "sedol": "2440637",
+     "weight_pct": "1.976515",
+     "shares": "11343956.0",
+     "currency": "USD"
+    },
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "PPL CORP",
+     "symbol": "PPL",
+     "identifier": "69351T106",
+     "sedol": "2680905",
+     "weight_pct": "1.955824",
+     "shares": "12959893.0",
+     "currency": "USD"
+    },
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "EVERSOURCE ENERGY",
+     "symbol": "ES",
+     "identifier": "30040W108",
+     "sedol": "BVVN4Q8",
+     "weight_pct": "1.908053",
+     "shares": "6486934.0",
+     "currency": "USD"
+    },
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "FIRSTENERGY CORP",
+     "symbol": "FE",
+     "identifier": "337932107",
+     "sedol": "2100920",
+     "weight_pct": "1.761169",
+     "shares": "8968464.0",
+     "currency": "USD"
+    },
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "EDISON INTERNATIONAL",
+     "symbol": "EIX",
+     "identifier": "281020107",
+     "sedol": "2829515",
+     "weight_pct": "1.685523",
+     "shares": "6627067.0",
+     "currency": "USD"
+    },
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "CMS ENERGY CORP",
+     "symbol": "CMS",
+     "identifier": "125896100",
+     "sedol": "2219224",
+     "weight_pct": "1.592043",
+     "shares": "5400163.0",
+     "currency": "USD"
+    },
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "NISOURCE INC",
+     "symbol": "NI",
+     "identifier": "65473P105",
+     "sedol": "2645409",
+     "weight_pct": "1.580278",
+     "shares": "8258748.0",
+     "currency": "USD"
+    },
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "NRG ENERGY INC",
+     "symbol": "NRG",
+     "identifier": "629377508",
+     "sedol": "2212922",
+     "weight_pct": "1.485275",
+     "shares": "3620145.0",
+     "currency": "USD"
+    },
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "EVERGY INC",
+     "symbol": "EVRG",
+     "identifier": "30034W106",
+     "sedol": "BFMXGR0",
+     "weight_pct": "1.483657",
+     "shares": "3970707.0",
+     "currency": "USD"
+    },
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "ALLIANT ENERGY CORP",
+     "symbol": "LNT",
+     "identifier": "018802108",
+     "sedol": "2973821",
+     "weight_pct": "1.381696",
+     "shares": "4465265.0",
+     "currency": "USD"
+    },
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "PINNACLE WEST CAPITAL",
+     "symbol": "PNW",
+     "identifier": "723484101",
+     "sedol": "2048804",
+     "weight_pct": "0.934368",
+     "shares": "2087177.0",
+     "currency": "USD"
+    },
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "AES CORP",
+     "symbol": "AES",
+     "identifier": "00130H105",
+     "sedol": "2002479",
+     "weight_pct": "0.774481",
+     "shares": "12286404.0",
+     "currency": "USD"
+    },
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "SSI US GOV MONEY MARKET CLASS",
+     "identifier": "924QSGII3",
+     "weight_pct": "0.128316",
+     "shares": "30371345.27",
+     "currency": "USD"
+    },
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "XAU UTILITIES     DEC26",
+     "symbol": "IXSZ6",
+     "identifier": "ADI393HZ6",
+     "weight_pct": "0.008063",
+     "shares": "50000.0",
+     "currency": "USD"
+    },
+    {
+     "fund": "XLU",
+     "as_of": "2026-11-10",
+     "name": "US DOLLAR",
+     "identifier": "999USDZ92",
+     "weight_pct": "0.004721",
+     "shares": "1117509.42",
+     "currency": "USD"
+    }
+   ]
+  },
+  {
+   "name": "drift: the workbook names another fund",
+   "params": {
+    "fund": "XLU"
+   },
+   "received_at": "2026-11-11T17:41:18Z",
+   "source": "ssga",
+   "payload": [
+    [
+     "Fund Name:",
+     "State Street® Utilities Select Sector SPDR® ETF"
+    ],
+    [
+     "Ticker Symbol:",
+     "XLE"
+    ],
+    [
+     "Holdings:",
+     "As of 10-Nov-2026"
+    ],
+    [],
+    [
+     "Name",
+     "Ticker",
+     "Identifier",
+     "SEDOL",
+     "Weight",
+     "Sector",
+     "Shares Held",
+     "Local Currency"
+    ],
+    [
+     "NEXTERA ENERGY INC",
+     "NEE",
+     "65339F101",
+     "2328915",
+     13.093418,
+     "-",
+     35923307.0,
+     "USD"
+    ],
+    [
+     "SOUTHERN CO/THE",
+     "SO",
+     "842587107",
+     "2829601",
+     7.838405,
+     "-",
+     19810846.0,
+     "USD"
+    ],
+    [
+     "DUKE ENERGY CORP",
+     "DUK",
+     "26441C204",
+     "B7VD3F2",
+     7.314814,
+     "-",
+     13427610.0,
+     "USD"
+    ],
+    [
+     "CONSTELLATION ENERGY",
+     "CEG",
+     "21037T109",
+     "BMH4FS1",
+     6.419396,
+     "-",
+     5674552.0,
+     "USD"
+    ],
+    [
+     "AMERICAN ELECTRIC POWER",
+     "AEP",
+     "025537101",
+     "2026242",
+     5.063716,
+     "-",
+     9375310.0,
+     "USD"
+    ],
+    [
+     "DOMINION ENERGY INC",
+     "D",
+     "25746U109",
+     "2542049",
+     4.375241,
+     "-",
+     15146751.0,
+     "USD"
+    ],
+    [
+     "ENTERGY CORP",
+     "ETR",
+     "29364G103",
+     "2317087",
+     3.792696,
+     "-",
+     8035984.0,
+     "USD"
+    ],
+    [
+     "SEMPRA",
+     "SRE",
+     "816851109",
+     "2138158",
+     3.729064,
+     "-",
+     11261017.0,
+     "USD"
+    ],
+    [
+     "XCEL ENERGY INC",
+     "XEL",
+     "98389B100",
+     "2614807",
+     3.641269,
+     "-",
+     10757093.0,
+     "USD"
+    ],
+    [
+     "EXELON CORP",
+     "EXC",
+     "30161N101",
+     "2670519",
+     3.419547,
+     "-",
+     17776817.0,
+     "USD"
+    ],
+    [
+     "CONSOLIDATED EDISON INC",
+     "ED",
+     "209115104",
+     "2216850",
+     3.209677,
+     "-",
+     6369081.0,
+     "USD"
+    ],
+    [
+     "VISTRA CORP",
+     "VST",
+     "92840M102",
+     "BZ8VJQ8",
+     3.011233,
+     "-",
+     5433251.0,
+     "USD"
+    ],
+    [
+     "WEC ENERGY GROUP INC",
+     "WEC",
+     "92939U106",
+     "BYY8XK8",
+     2.774137,
+     "-",
+     5611616.0,
+     "USD"
+    ],
+    [
+     "PUBLIC SERVICE ENTERPRISE GP",
+     "PEG",
+     "744573106",
+     "2707677",
+     2.708224,
+     "-",
+     8583478.0,
+     "USD"
+    ],
+    [
+     "AMEREN CORPORATION",
+     "AEE",
+     "023608102",
+     "2050832",
+     2.289851,
+     "-",
+     4767670.0,
+     "USD"
+    ],
+    [
+     "AMERICAN WATER WORKS CO INC",
+     "AWK",
+     "030420103",
+     "B2R3PV1",
+     2.174021,
+     "-",
+     3422272.0,
+     "USD"
+    ],
+    [
+     "ATMOS ENERGY CORP",
+     "ATO",
+     "049560105",
+     "2315359",
+     2.156268,
+     "-",
+     2910251.0,
+     "USD"
+    ],
+    [
+     "P G + E CORP",
+     "PCG",
+     "69331C108",
+     "2689560",
+     2.119996,
+     "-",
+     37927860.0,
+     "USD"
+    ],
+    [
+     "DTE ENERGY COMPANY",
+     "DTE",
+     "233331107",
+     "2280220",
+     2.104313,
+     "-",
+     3583520.0,
+     "USD"
+    ],
+    [
+     "CENTERPOINT ENERGY INC",
+     "CNP",
+     "15189T107",
+     "2440637",
+     1.976515,
+     "-",
+     11343956.0,
+     "USD"
+    ],
+    [
+     "PPL CORP",
+     "PPL",
+     "69351T106",
+     "2680905",
+     1.955824,
+     "-",
+     12959893.0,
+     "USD"
+    ],
+    [
+     "EVERSOURCE ENERGY",
+     "ES",
+     "30040W108",
+     "BVVN4Q8",
+     1.908053,
+     "-",
+     6486934.0,
+     "USD"
+    ],
+    [
+     "FIRSTENERGY CORP",
+     "FE",
+     "337932107",
+     "2100920",
+     1.761169,
+     "-",
+     8968464.0,
+     "USD"
+    ],
+    [
+     "EDISON INTERNATIONAL",
+     "EIX",
+     "281020107",
+     "2829515",
+     1.685523,
+     "-",
+     6627067.0,
+     "USD"
+    ],
+    [
+     "CMS ENERGY CORP",
+     "CMS",
+     "125896100",
+     "2219224",
+     1.592043,
+     "-",
+     5400163.0,
+     "USD"
+    ],
+    [
+     "NISOURCE INC",
+     "NI",
+     "65473P105",
+     "2645409",
+     1.580278,
+     "-",
+     8258748.0,
+     "USD"
+    ],
+    [
+     "NRG ENERGY INC",
+     "NRG",
+     "629377508",
+     "2212922",
+     1.485275,
+     "-",
+     3620145.0,
+     "USD"
+    ],
+    [
+     "EVERGY INC",
+     "EVRG",
+     "30034W106",
+     "BFMXGR0",
+     1.483657,
+     "-",
+     3970707.0,
+     "USD"
+    ],
+    [
+     "ALLIANT ENERGY CORP",
+     "LNT",
+     "018802108",
+     "2973821",
+     1.381696,
+     "-",
+     4465265.0,
+     "USD"
+    ],
+    [
+     "PINNACLE WEST CAPITAL",
+     "PNW",
+     "723484101",
+     "2048804",
+     0.934368,
+     "-",
+     2087177.0,
+     "USD"
+    ],
+    [
+     "AES CORP",
+     "AES",
+     "00130H105",
+     "2002479",
+     0.774481,
+     "-",
+     12286404.0,
+     "USD"
+    ],
+    [
+     "SSI US GOV MONEY MARKET CLASS",
+     "-",
+     "924QSGII3",
+     "-",
+     0.128316,
+     "-",
+     30371345.27,
+     "USD"
+    ],
+    [
+     "XAU UTILITIES     DEC26",
+     "IXSZ6",
+     "ADI393HZ6",
+     "-",
+     0.008063,
+     "-",
+     50000.0,
+     "USD"
+    ],
+    [
+     "US DOLLAR",
+     "-",
+     "999USDZ92",
+     "-",
+     0.004721,
+     "-",
+     1117509.42,
+     "USD"
+    ],
+    [],
+    [
+     "Before investing in a fund, consider its investment objectives (disclaimer trimmed)"
+    ]
+   ],
+   "why": "Ticker Symbol row changed to XLE",
+   "expect_violation": "not XLU"
+  },
+  {
+   "name": "drift: no header row",
+   "params": {
+    "fund": "XLU"
+   },
+   "received_at": "2026-11-11T17:41:18Z",
+   "source": "ssga",
+   "payload": [
+    [
+     "Fund Name:",
+     "State Street® Utilities Select Sector SPDR® ETF"
+    ],
+    [
+     "Ticker Symbol:",
+     "XLU"
+    ],
+    [
+     "Holdings:",
+     "As of 10-Nov-2026"
+    ],
+    [],
+    [
+     "NEXTERA ENERGY INC",
+     "NEE",
+     "65339F101",
+     "2328915",
+     13.093418,
+     "-",
+     35923307.0,
+     "USD"
+    ],
+    [
+     "SOUTHERN CO/THE",
+     "SO",
+     "842587107",
+     "2829601",
+     7.838405,
+     "-",
+     19810846.0,
+     "USD"
+    ],
+    [
+     "DUKE ENERGY CORP",
+     "DUK",
+     "26441C204",
+     "B7VD3F2",
+     7.314814,
+     "-",
+     13427610.0,
+     "USD"
+    ],
+    [
+     "CONSTELLATION ENERGY",
+     "CEG",
+     "21037T109",
+     "BMH4FS1",
+     6.419396,
+     "-",
+     5674552.0,
+     "USD"
+    ],
+    [
+     "AMERICAN ELECTRIC POWER",
+     "AEP",
+     "025537101",
+     "2026242",
+     5.063716,
+     "-",
+     9375310.0,
+     "USD"
+    ],
+    [
+     "DOMINION ENERGY INC",
+     "D",
+     "25746U109",
+     "2542049",
+     4.375241,
+     "-",
+     15146751.0,
+     "USD"
+    ],
+    [
+     "ENTERGY CORP",
+     "ETR",
+     "29364G103",
+     "2317087",
+     3.792696,
+     "-",
+     8035984.0,
+     "USD"
+    ],
+    [
+     "SEMPRA",
+     "SRE",
+     "816851109",
+     "2138158",
+     3.729064,
+     "-",
+     11261017.0,
+     "USD"
+    ],
+    [
+     "XCEL ENERGY INC",
+     "XEL",
+     "98389B100",
+     "2614807",
+     3.641269,
+     "-",
+     10757093.0,
+     "USD"
+    ],
+    [
+     "EXELON CORP",
+     "EXC",
+     "30161N101",
+     "2670519",
+     3.419547,
+     "-",
+     17776817.0,
+     "USD"
+    ],
+    [
+     "CONSOLIDATED EDISON INC",
+     "ED",
+     "209115104",
+     "2216850",
+     3.209677,
+     "-",
+     6369081.0,
+     "USD"
+    ],
+    [
+     "VISTRA CORP",
+     "VST",
+     "92840M102",
+     "BZ8VJQ8",
+     3.011233,
+     "-",
+     5433251.0,
+     "USD"
+    ],
+    [
+     "WEC ENERGY GROUP INC",
+     "WEC",
+     "92939U106",
+     "BYY8XK8",
+     2.774137,
+     "-",
+     5611616.0,
+     "USD"
+    ],
+    [
+     "PUBLIC SERVICE ENTERPRISE GP",
+     "PEG",
+     "744573106",
+     "2707677",
+     2.708224,
+     "-",
+     8583478.0,
+     "USD"
+    ],
+    [
+     "AMEREN CORPORATION",
+     "AEE",
+     "023608102",
+     "2050832",
+     2.289851,
+     "-",
+     4767670.0,
+     "USD"
+    ],
+    [
+     "AMERICAN WATER WORKS CO INC",
+     "AWK",
+     "030420103",
+     "B2R3PV1",
+     2.174021,
+     "-",
+     3422272.0,
+     "USD"
+    ],
+    [
+     "ATMOS ENERGY CORP",
+     "ATO",
+     "049560105",
+     "2315359",
+     2.156268,
+     "-",
+     2910251.0,
+     "USD"
+    ],
+    [
+     "P G + E CORP",
+     "PCG",
+     "69331C108",
+     "2689560",
+     2.119996,
+     "-",
+     37927860.0,
+     "USD"
+    ],
+    [
+     "DTE ENERGY COMPANY",
+     "DTE",
+     "233331107",
+     "2280220",
+     2.104313,
+     "-",
+     3583520.0,
+     "USD"
+    ],
+    [
+     "CENTERPOINT ENERGY INC",
+     "CNP",
+     "15189T107",
+     "2440637",
+     1.976515,
+     "-",
+     11343956.0,
+     "USD"
+    ],
+    [
+     "PPL CORP",
+     "PPL",
+     "69351T106",
+     "2680905",
+     1.955824,
+     "-",
+     12959893.0,
+     "USD"
+    ],
+    [
+     "EVERSOURCE ENERGY",
+     "ES",
+     "30040W108",
+     "BVVN4Q8",
+     1.908053,
+     "-",
+     6486934.0,
+     "USD"
+    ],
+    [
+     "FIRSTENERGY CORP",
+     "FE",
+     "337932107",
+     "2100920",
+     1.761169,
+     "-",
+     8968464.0,
+     "USD"
+    ],
+    [
+     "EDISON INTERNATIONAL",
+     "EIX",
+     "281020107",
+     "2829515",
+     1.685523,
+     "-",
+     6627067.0,
+     "USD"
+    ],
+    [
+     "CMS ENERGY CORP",
+     "CMS",
+     "125896100",
+     "2219224",
+     1.592043,
+     "-",
+     5400163.0,
+     "USD"
+    ],
+    [
+     "NISOURCE INC",
+     "NI",
+     "65473P105",
+     "2645409",
+     1.580278,
+     "-",
+     8258748.0,
+     "USD"
+    ],
+    [
+     "NRG ENERGY INC",
+     "NRG",
+     "629377508",
+     "2212922",
+     1.485275,
+     "-",
+     3620145.0,
+     "USD"
+    ],
+    [
+     "EVERGY INC",
+     "EVRG",
+     "30034W106",
+     "BFMXGR0",
+     1.483657,
+     "-",
+     3970707.0,
+     "USD"
+    ],
+    [
+     "ALLIANT ENERGY CORP",
+     "LNT",
+     "018802108",
+     "2973821",
+     1.381696,
+     "-",
+     4465265.0,
+     "USD"
+    ],
+    [
+     "PINNACLE WEST CAPITAL",
+     "PNW",
+     "723484101",
+     "2048804",
+     0.934368,
+     "-",
+     2087177.0,
+     "USD"
+    ],
+    [
+     "AES CORP",
+     "AES",
+     "00130H105",
+     "2002479",
+     0.774481,
+     "-",
+     12286404.0,
+     "USD"
+    ],
+    [
+     "SSI US GOV MONEY MARKET CLASS",
+     "-",
+     "924QSGII3",
+     "-",
+     0.128316,
+     "-",
+     30371345.27,
+     "USD"
+    ],
+    [
+     "XAU UTILITIES     DEC26",
+     "IXSZ6",
+     "ADI393HZ6",
+     "-",
+     0.008063,
+     "-",
+     50000.0,
+     "USD"
+    ],
+    [
+     "US DOLLAR",
+     "-",
+     "999USDZ92",
+     "-",
+     0.004721,
+     "-",
+     1117509.42,
+     "USD"
+    ],
+    [],
+    [
+     "Before investing in a fund, consider its investment objectives (disclaimer trimmed)"
+    ]
+   ],
+   "why": "the header row removed",
+   "expect_violation": "header"
+  },
+  {
+   "name": "drift: a weight that is not a number",
+   "params": {
+    "fund": "XLU"
+   },
+   "received_at": "2026-11-11T17:41:18Z",
+   "source": "ssga",
+   "payload": [
+    [
+     "Fund Name:",
+     "State Street® Utilities Select Sector SPDR® ETF"
+    ],
+    [
+     "Ticker Symbol:",
+     "XLU"
+    ],
+    [
+     "Holdings:",
+     "As of 10-Nov-2026"
+    ],
+    [],
+    [
+     "Name",
+     "Ticker",
+     "Identifier",
+     "SEDOL",
+     "Weight",
+     "Sector",
+     "Shares Held",
+     "Local Currency"
+    ],
+    [
+     "NEXTERA ENERGY INC",
+     "NEE",
+     "65339F101",
+     "2328915",
+     "n/a",
+     "-",
+     35923307.0,
+     "USD"
+    ],
+    [
+     "SOUTHERN CO/THE",
+     "SO",
+     "842587107",
+     "2829601",
+     7.838405,
+     "-",
+     19810846.0,
+     "USD"
+    ],
+    [
+     "DUKE ENERGY CORP",
+     "DUK",
+     "26441C204",
+     "B7VD3F2",
+     7.314814,
+     "-",
+     13427610.0,
+     "USD"
+    ],
+    [
+     "CONSTELLATION ENERGY",
+     "CEG",
+     "21037T109",
+     "BMH4FS1",
+     6.419396,
+     "-",
+     5674552.0,
+     "USD"
+    ],
+    [
+     "AMERICAN ELECTRIC POWER",
+     "AEP",
+     "025537101",
+     "2026242",
+     5.063716,
+     "-",
+     9375310.0,
+     "USD"
+    ],
+    [
+     "DOMINION ENERGY INC",
+     "D",
+     "25746U109",
+     "2542049",
+     4.375241,
+     "-",
+     15146751.0,
+     "USD"
+    ],
+    [
+     "ENTERGY CORP",
+     "ETR",
+     "29364G103",
+     "2317087",
+     3.792696,
+     "-",
+     8035984.0,
+     "USD"
+    ],
+    [
+     "SEMPRA",
+     "SRE",
+     "816851109",
+     "2138158",
+     3.729064,
+     "-",
+     11261017.0,
+     "USD"
+    ],
+    [
+     "XCEL ENERGY INC",
+     "XEL",
+     "98389B100",
+     "2614807",
+     3.641269,
+     "-",
+     10757093.0,
+     "USD"
+    ],
+    [
+     "EXELON CORP",
+     "EXC",
+     "30161N101",
+     "2670519",
+     3.419547,
+     "-",
+     17776817.0,
+     "USD"
+    ],
+    [
+     "CONSOLIDATED EDISON INC",
+     "ED",
+     "209115104",
+     "2216850",
+     3.209677,
+     "-",
+     6369081.0,
+     "USD"
+    ],
+    [
+     "VISTRA CORP",
+     "VST",
+     "92840M102",
+     "BZ8VJQ8",
+     3.011233,
+     "-",
+     5433251.0,
+     "USD"
+    ],
+    [
+     "WEC ENERGY GROUP INC",
+     "WEC",
+     "92939U106",
+     "BYY8XK8",
+     2.774137,
+     "-",
+     5611616.0,
+     "USD"
+    ],
+    [
+     "PUBLIC SERVICE ENTERPRISE GP",
+     "PEG",
+     "744573106",
+     "2707677",
+     2.708224,
+     "-",
+     8583478.0,
+     "USD"
+    ],
+    [
+     "AMEREN CORPORATION",
+     "AEE",
+     "023608102",
+     "2050832",
+     2.289851,
+     "-",
+     4767670.0,
+     "USD"
+    ],
+    [
+     "AMERICAN WATER WORKS CO INC",
+     "AWK",
+     "030420103",
+     "B2R3PV1",
+     2.174021,
+     "-",
+     3422272.0,
+     "USD"
+    ],
+    [
+     "ATMOS ENERGY CORP",
+     "ATO",
+     "049560105",
+     "2315359",
+     2.156268,
+     "-",
+     2910251.0,
+     "USD"
+    ],
+    [
+     "P G + E CORP",
+     "PCG",
+     "69331C108",
+     "2689560",
+     2.119996,
+     "-",
+     37927860.0,
+     "USD"
+    ],
+    [
+     "DTE ENERGY COMPANY",
+     "DTE",
+     "233331107",
+     "2280220",
+     2.104313,
+     "-",
+     3583520.0,
+     "USD"
+    ],
+    [
+     "CENTERPOINT ENERGY INC",
+     "CNP",
+     "15189T107",
+     "2440637",
+     1.976515,
+     "-",
+     11343956.0,
+     "USD"
+    ],
+    [
+     "PPL CORP",
+     "PPL",
+     "69351T106",
+     "2680905",
+     1.955824,
+     "-",
+     12959893.0,
+     "USD"
+    ],
+    [
+     "EVERSOURCE ENERGY",
+     "ES",
+     "30040W108",
+     "BVVN4Q8",
+     1.908053,
+     "-",
+     6486934.0,
+     "USD"
+    ],
+    [
+     "FIRSTENERGY CORP",
+     "FE",
+     "337932107",
+     "2100920",
+     1.761169,
+     "-",
+     8968464.0,
+     "USD"
+    ],
+    [
+     "EDISON INTERNATIONAL",
+     "EIX",
+     "281020107",
+     "2829515",
+     1.685523,
+     "-",
+     6627067.0,
+     "USD"
+    ],
+    [
+     "CMS ENERGY CORP",
+     "CMS",
+     "125896100",
+     "2219224",
+     1.592043,
+     "-",
+     5400163.0,
+     "USD"
+    ],
+    [
+     "NISOURCE INC",
+     "NI",
+     "65473P105",
+     "2645409",
+     1.580278,
+     "-",
+     8258748.0,
+     "USD"
+    ],
+    [
+     "NRG ENERGY INC",
+     "NRG",
+     "629377508",
+     "2212922",
+     1.485275,
+     "-",
+     3620145.0,
+     "USD"
+    ],
+    [
+     "EVERGY INC",
+     "EVRG",
+     "30034W106",
+     "BFMXGR0",
+     1.483657,
+     "-",
+     3970707.0,
+     "USD"
+    ],
+    [
+     "ALLIANT ENERGY CORP",
+     "LNT",
+     "018802108",
+     "2973821",
+     1.381696,
+     "-",
+     4465265.0,
+     "USD"
+    ],
+    [
+     "PINNACLE WEST CAPITAL",
+     "PNW",
+     "723484101",
+     "2048804",
+     0.934368,
+     "-",
+     2087177.0,
+     "USD"
+    ],
+    [
+     "AES CORP",
+     "AES",
+     "00130H105",
+     "2002479",
+     0.774481,
+     "-",
+     12286404.0,
+     "USD"
+    ],
+    [
+     "SSI US GOV MONEY MARKET CLASS",
+     "-",
+     "924QSGII3",
+     "-",
+     0.128316,
+     "-",
+     30371345.27,
+     "USD"
+    ],
+    [
+     "XAU UTILITIES     DEC26",
+     "IXSZ6",
+     "ADI393HZ6",
+     "-",
+     0.008063,
+     "-",
+     50000.0,
+     "USD"
+    ],
+    [
+     "US DOLLAR",
+     "-",
+     "999USDZ92",
+     "-",
+     0.004721,
+     "-",
+     1117509.42,
+     "USD"
+    ],
+    [],
+    [
+     "Before investing in a fund, consider its investment objectives (disclaimer trimmed)"
+    ]
+   ],
+   "why": "first holding's weight written n/a",
+   "expect_violation": "Weight"
+  },
+  {
+   "name": "drift: no `Ticker Symbol:` line (a workbook that does not say which fund it is)",
+   "params": {
+    "fund": "XLU"
+   },
+   "received_at": "2026-11-11T17:41:18Z",
+   "source": "ssga",
+   "payload": [
+    [
+     "Fund Name:",
+     "State Street® Utilities Select Sector SPDR® ETF"
+    ],
+    [
+     "Holdings:",
+     "As of 10-Nov-2026"
+    ],
+    [],
+    [
+     "Name",
+     "Ticker",
+     "Identifier",
+     "SEDOL",
+     "Weight",
+     "Sector",
+     "Shares Held",
+     "Local Currency"
+    ],
+    [
+     "NEXTERA ENERGY INC",
+     "NEE",
+     "65339F101",
+     "2328915",
+     13.093418,
+     "-",
+     35923307.0,
+     "USD"
+    ],
+    [
+     "SOUTHERN CO/THE",
+     "SO",
+     "842587107",
+     "2829601",
+     7.838405,
+     "-",
+     19810846.0,
+     "USD"
+    ],
+    [
+     "DUKE ENERGY CORP",
+     "DUK",
+     "26441C204",
+     "B7VD3F2",
+     7.314814,
+     "-",
+     13427610.0,
+     "USD"
+    ],
+    [
+     "CONSTELLATION ENERGY",
+     "CEG",
+     "21037T109",
+     "BMH4FS1",
+     6.419396,
+     "-",
+     5674552.0,
+     "USD"
+    ],
+    [
+     "AMERICAN ELECTRIC POWER",
+     "AEP",
+     "025537101",
+     "2026242",
+     5.063716,
+     "-",
+     9375310.0,
+     "USD"
+    ],
+    [
+     "DOMINION ENERGY INC",
+     "D",
+     "25746U109",
+     "2542049",
+     4.375241,
+     "-",
+     15146751.0,
+     "USD"
+    ],
+    [
+     "ENTERGY CORP",
+     "ETR",
+     "29364G103",
+     "2317087",
+     3.792696,
+     "-",
+     8035984.0,
+     "USD"
+    ],
+    [
+     "SEMPRA",
+     "SRE",
+     "816851109",
+     "2138158",
+     3.729064,
+     "-",
+     11261017.0,
+     "USD"
+    ],
+    [
+     "XCEL ENERGY INC",
+     "XEL",
+     "98389B100",
+     "2614807",
+     3.641269,
+     "-",
+     10757093.0,
+     "USD"
+    ],
+    [
+     "EXELON CORP",
+     "EXC",
+     "30161N101",
+     "2670519",
+     3.419547,
+     "-",
+     17776817.0,
+     "USD"
+    ],
+    [
+     "CONSOLIDATED EDISON INC",
+     "ED",
+     "209115104",
+     "2216850",
+     3.209677,
+     "-",
+     6369081.0,
+     "USD"
+    ],
+    [
+     "VISTRA CORP",
+     "VST",
+     "92840M102",
+     "BZ8VJQ8",
+     3.011233,
+     "-",
+     5433251.0,
+     "USD"
+    ],
+    [
+     "WEC ENERGY GROUP INC",
+     "WEC",
+     "92939U106",
+     "BYY8XK8",
+     2.774137,
+     "-",
+     5611616.0,
+     "USD"
+    ],
+    [
+     "PUBLIC SERVICE ENTERPRISE GP",
+     "PEG",
+     "744573106",
+     "2707677",
+     2.708224,
+     "-",
+     8583478.0,
+     "USD"
+    ],
+    [
+     "AMEREN CORPORATION",
+     "AEE",
+     "023608102",
+     "2050832",
+     2.289851,
+     "-",
+     4767670.0,
+     "USD"
+    ],
+    [
+     "AMERICAN WATER WORKS CO INC",
+     "AWK",
+     "030420103",
+     "B2R3PV1",
+     2.174021,
+     "-",
+     3422272.0,
+     "USD"
+    ],
+    [
+     "ATMOS ENERGY CORP",
+     "ATO",
+     "049560105",
+     "2315359",
+     2.156268,
+     "-",
+     2910251.0,
+     "USD"
+    ],
+    [
+     "P G + E CORP",
+     "PCG",
+     "69331C108",
+     "2689560",
+     2.119996,
+     "-",
+     37927860.0,
+     "USD"
+    ],
+    [
+     "DTE ENERGY COMPANY",
+     "DTE",
+     "233331107",
+     "2280220",
+     2.104313,
+     "-",
+     3583520.0,
+     "USD"
+    ],
+    [
+     "CENTERPOINT ENERGY INC",
+     "CNP",
+     "15189T107",
+     "2440637",
+     1.976515,
+     "-",
+     11343956.0,
+     "USD"
+    ],
+    [
+     "PPL CORP",
+     "PPL",
+     "69351T106",
+     "2680905",
+     1.955824,
+     "-",
+     12959893.0,
+     "USD"
+    ],
+    [
+     "EVERSOURCE ENERGY",
+     "ES",
+     "30040W108",
+     "BVVN4Q8",
+     1.908053,
+     "-",
+     6486934.0,
+     "USD"
+    ],
+    [
+     "FIRSTENERGY CORP",
+     "FE",
+     "337932107",
+     "2100920",
+     1.761169,
+     "-",
+     8968464.0,
+     "USD"
+    ],
+    [
+     "EDISON INTERNATIONAL",
+     "EIX",
+     "281020107",
+     "2829515",
+     1.685523,
+     "-",
+     6627067.0,
+     "USD"
+    ],
+    [
+     "CMS ENERGY CORP",
+     "CMS",
+     "125896100",
+     "2219224",
+     1.592043,
+     "-",
+     5400163.0,
+     "USD"
+    ],
+    [
+     "NISOURCE INC",
+     "NI",
+     "65473P105",
+     "2645409",
+     1.580278,
+     "-",
+     8258748.0,
+     "USD"
+    ],
+    [
+     "NRG ENERGY INC",
+     "NRG",
+     "629377508",
+     "2212922",
+     1.485275,
+     "-",
+     3620145.0,
+     "USD"
+    ],
+    [
+     "EVERGY INC",
+     "EVRG",
+     "30034W106",
+     "BFMXGR0",
+     1.483657,
+     "-",
+     3970707.0,
+     "USD"
+    ],
+    [
+     "ALLIANT ENERGY CORP",
+     "LNT",
+     "018802108",
+     "2973821",
+     1.381696,
+     "-",
+     4465265.0,
+     "USD"
+    ],
+    [
+     "PINNACLE WEST CAPITAL",
+     "PNW",
+     "723484101",
+     "2048804",
+     0.934368,
+     "-",
+     2087177.0,
+     "USD"
+    ],
+    [
+     "AES CORP",
+     "AES",
+     "00130H105",
+     "2002479",
+     0.774481,
+     "-",
+     12286404.0,
+     "USD"
+    ],
+    [
+     "SSI US GOV MONEY MARKET CLASS",
+     "-",
+     "924QSGII3",
+     "-",
+     0.128316,
+     "-",
+     30371345.27,
+     "USD"
+    ],
+    [
+     "XAU UTILITIES     DEC26",
+     "IXSZ6",
+     "ADI393HZ6",
+     "-",
+     0.008063,
+     "-",
+     50000.0,
+     "USD"
+    ],
+    [
+     "US DOLLAR",
+     "-",
+     "999USDZ92",
+     "-",
+     0.004721,
+     "-",
+     1117509.42,
+     "USD"
+    ],
+    [],
+    [
+     "Before investing in a fund, consider its investment objectives (disclaimer trimmed)"
+    ]
+   ],
+   "expect_violation": "Ticker Symbol"
+  },
+  {
+   "name": "drift: a blank row inside the holdings table (its tail would be lost)",
+   "params": {
+    "fund": "XLU"
+   },
+   "received_at": "2026-11-11T17:41:18Z",
+   "source": "ssga",
+   "payload": [
+    [
+     "Fund Name:",
+     "State Street® Utilities Select Sector SPDR® ETF"
+    ],
+    [
+     "Ticker Symbol:",
+     "XLU"
+    ],
+    [
+     "Holdings:",
+     "As of 10-Nov-2026"
+    ],
+    [],
+    [
+     "Name",
+     "Ticker",
+     "Identifier",
+     "SEDOL",
+     "Weight",
+     "Sector",
+     "Shares Held",
+     "Local Currency"
+    ],
+    [
+     "NEXTERA ENERGY INC",
+     "NEE",
+     "65339F101",
+     "2328915",
+     13.093418,
+     "-",
+     35923307.0,
+     "USD"
+    ],
+    [
+     "SOUTHERN CO/THE",
+     "SO",
+     "842587107",
+     "2829601",
+     7.838405,
+     "-",
+     19810846.0,
+     "USD"
+    ],
+    [],
+    [
+     "DUKE ENERGY CORP",
+     "DUK",
+     "26441C204",
+     "B7VD3F2",
+     7.314814,
+     "-",
+     13427610.0,
+     "USD"
+    ],
+    [
+     "CONSTELLATION ENERGY",
+     "CEG",
+     "21037T109",
+     "BMH4FS1",
+     6.419396,
+     "-",
+     5674552.0,
+     "USD"
+    ],
+    [
+     "AMERICAN ELECTRIC POWER",
+     "AEP",
+     "025537101",
+     "2026242",
+     5.063716,
+     "-",
+     9375310.0,
+     "USD"
+    ],
+    [
+     "DOMINION ENERGY INC",
+     "D",
+     "25746U109",
+     "2542049",
+     4.375241,
+     "-",
+     15146751.0,
+     "USD"
+    ],
+    [
+     "ENTERGY CORP",
+     "ETR",
+     "29364G103",
+     "2317087",
+     3.792696,
+     "-",
+     8035984.0,
+     "USD"
+    ],
+    [
+     "SEMPRA",
+     "SRE",
+     "816851109",
+     "2138158",
+     3.729064,
+     "-",
+     11261017.0,
+     "USD"
+    ],
+    [
+     "XCEL ENERGY INC",
+     "XEL",
+     "98389B100",
+     "2614807",
+     3.641269,
+     "-",
+     10757093.0,
+     "USD"
+    ],
+    [
+     "EXELON CORP",
+     "EXC",
+     "30161N101",
+     "2670519",
+     3.419547,
+     "-",
+     17776817.0,
+     "USD"
+    ],
+    [
+     "CONSOLIDATED EDISON INC",
+     "ED",
+     "209115104",
+     "2216850",
+     3.209677,
+     "-",
+     6369081.0,
+     "USD"
+    ],
+    [
+     "VISTRA CORP",
+     "VST",
+     "92840M102",
+     "BZ8VJQ8",
+     3.011233,
+     "-",
+     5433251.0,
+     "USD"
+    ],
+    [
+     "WEC ENERGY GROUP INC",
+     "WEC",
+     "92939U106",
+     "BYY8XK8",
+     2.774137,
+     "-",
+     5611616.0,
+     "USD"
+    ],
+    [
+     "PUBLIC SERVICE ENTERPRISE GP",
+     "PEG",
+     "744573106",
+     "2707677",
+     2.708224,
+     "-",
+     8583478.0,
+     "USD"
+    ],
+    [
+     "AMEREN CORPORATION",
+     "AEE",
+     "023608102",
+     "2050832",
+     2.289851,
+     "-",
+     4767670.0,
+     "USD"
+    ],
+    [
+     "AMERICAN WATER WORKS CO INC",
+     "AWK",
+     "030420103",
+     "B2R3PV1",
+     2.174021,
+     "-",
+     3422272.0,
+     "USD"
+    ],
+    [
+     "ATMOS ENERGY CORP",
+     "ATO",
+     "049560105",
+     "2315359",
+     2.156268,
+     "-",
+     2910251.0,
+     "USD"
+    ],
+    [
+     "P G + E CORP",
+     "PCG",
+     "69331C108",
+     "2689560",
+     2.119996,
+     "-",
+     37927860.0,
+     "USD"
+    ],
+    [
+     "DTE ENERGY COMPANY",
+     "DTE",
+     "233331107",
+     "2280220",
+     2.104313,
+     "-",
+     3583520.0,
+     "USD"
+    ],
+    [
+     "CENTERPOINT ENERGY INC",
+     "CNP",
+     "15189T107",
+     "2440637",
+     1.976515,
+     "-",
+     11343956.0,
+     "USD"
+    ],
+    [
+     "PPL CORP",
+     "PPL",
+     "69351T106",
+     "2680905",
+     1.955824,
+     "-",
+     12959893.0,
+     "USD"
+    ],
+    [
+     "EVERSOURCE ENERGY",
+     "ES",
+     "30040W108",
+     "BVVN4Q8",
+     1.908053,
+     "-",
+     6486934.0,
+     "USD"
+    ],
+    [
+     "FIRSTENERGY CORP",
+     "FE",
+     "337932107",
+     "2100920",
+     1.761169,
+     "-",
+     8968464.0,
+     "USD"
+    ],
+    [
+     "EDISON INTERNATIONAL",
+     "EIX",
+     "281020107",
+     "2829515",
+     1.685523,
+     "-",
+     6627067.0,
+     "USD"
+    ],
+    [
+     "CMS ENERGY CORP",
+     "CMS",
+     "125896100",
+     "2219224",
+     1.592043,
+     "-",
+     5400163.0,
+     "USD"
+    ],
+    [
+     "NISOURCE INC",
+     "NI",
+     "65473P105",
+     "2645409",
+     1.580278,
+     "-",
+     8258748.0,
+     "USD"
+    ],
+    [
+     "NRG ENERGY INC",
+     "NRG",
+     "629377508",
+     "2212922",
+     1.485275,
+     "-",
+     3620145.0,
+     "USD"
+    ],
+    [
+     "EVERGY INC",
+     "EVRG",
+     "30034W106",
+     "BFMXGR0",
+     1.483657,
+     "-",
+     3970707.0,
+     "USD"
+    ],
+    [
+     "ALLIANT ENERGY CORP",
+     "LNT",
+     "018802108",
+     "2973821",
+     1.381696,
+     "-",
+     4465265.0,
+     "USD"
+    ],
+    [
+     "PINNACLE WEST CAPITAL",
+     "PNW",
+     "723484101",
+     "2048804",
+     0.934368,
+     "-",
+     2087177.0,
+     "USD"
+    ],
+    [
+     "AES CORP",
+     "AES",
+     "00130H105",
+     "2002479",
+     0.774481,
+     "-",
+     12286404.0,
+     "USD"
+    ],
+    [
+     "SSI US GOV MONEY MARKET CLASS",
+     "-",
+     "924QSGII3",
+     "-",
+     0.128316,
+     "-",
+     30371345.27,
+     "USD"
+    ],
+    [
+     "XAU UTILITIES     DEC26",
+     "IXSZ6",
+     "ADI393HZ6",
+     "-",
+     0.008063,
+     "-",
+     50000.0,
+     "USD"
+    ],
+    [
+     "US DOLLAR",
+     "-",
+     "999USDZ92",
+     "-",
+     0.004721,
+     "-",
+     1117509.42,
+     "USD"
+    ],
+    [],
+    [
+     "Before investing in a fund, consider its investment objectives (disclaimer trimmed)"
+    ]
+   ],
+   "expect_violation": "after the blank row"
+  }
+ ]
+}

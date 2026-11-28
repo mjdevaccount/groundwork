@@ -1,0 +1,303 @@
+# Changelog
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package uses
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html). Releases are tagged
+`market-ports-vX.Y.Z`.
+
+## [Unreleased]
+
+## [0.8.0]
+
+### Changed
+
+- The package moved into the groundwork workspace (`packages/market-ports`), released by the tag
+  `market-ports-vX.Y.Z`. The distribution name (`market-ports`), the import path (`market_ports`),
+  the entry-point group and every public name are unchanged: a consumer changes only its source
+  URL (README).
+- `requires-python` is `>=3.12` (was `>=3.13`): the code uses nothing newer, and the workspace
+  suite runs on 3.12, 3.13 and 3.14.
+- primitives-kit is named by a direct reference to its release tag
+  (`primitives-kit-v0.1.0`), never by a bare name an index would resolve.
+
+### Notes
+
+- The suite now runs under the workspace gates (ruff, import-linter, mypy, pyright
+  `--verifytypes`, the coverage floor and the no-consumer-knowledge scan); its import contracts
+  live in the workspace `pyproject.toml`. Recorded fixtures use generic symbols.
+
+## [0.7.2]
+
+### Fixed
+
+- yfinance bars: a dead transport for a symbol whose timezone yfinance has not cached is now
+  `Unverified` (the chain's `blind`), not a `TypeError`. With no zone cached, yfinance 1.8 falls
+  back to `Ticker.info`, which a dead wire leaves None, and `get_history_metadata` raised
+  `TypeError` from `k in self.info` outside the evidence rule, so the chain read a vendor outage
+  as `ERROR`. A metadata failure tied to a failed request now yields empty metadata and the
+  evidence rule decides; one no failed request explains still propagates. Found in a
+  fresh container (empty tz cache); the existing dead-transport test passed only because an earlier
+  test had cached its symbol's zone.
+
+## [0.7.1]
+
+### Fixed
+
+- yfinance adapter: a process's first fetch no longer imports yfinance on the event loop. The
+  bar, fundamentals and earnings fetchers and `stream_quotes` (with its default socket) now await
+  `session.import_vendor()` first, which imports `session.VENDOR_MODULES` once per process on a
+  worker thread (concurrent cold callers wait on their threads and import once). Before, the
+  vendor calls already ran on a worker thread but the import of yfinance (pandas, numpy,
+  curl_cffi) ran on the loop: a fresh process measured a 4.7 s loop stall on its first fetch,
+  0.18 s after. A missing extra still raises its `ImportError`, and is tried again next call.
+
+## [0.7.0]
+
+### Added
+
+- `Capability.FUNDAMENTALS` (`FundamentalsQuery`, one `Fundamentals` row per symbol: price, market
+  cap, shares, average volume, 52-week range, trailing and forward P/E, beta, dividend yields,
+  short float, margin, revenue growth; every ratio a fraction) and `Capability.EARNINGS`
+  (`EarningsQuery`, half-open on the release's exchange-local date; `EarningsEvent` rows,
+  scheduled and reported). Both carry an `InstrumentStatus` when the vendor says a symbol has none.
+- The yfinance provider serves both: `YahooFundamentals` (`Ticker.info`) and `YahooEarnings`
+  (`get_earnings_dates`), on the adapter's metered session and budget, with the same evidence rule
+  as the bar fetchers (a 2xx is found, a 404 is `not_found`, anything unseen is `Unverified`).
+  Yahoo's `dividendYield` arrives in percent and is returned as a fraction. The earnings fetcher
+  clears yfinance's per-process page memo before each ask, so a long-lived process is not served
+  one answer forever. Recorded cases: `yahoo/cases/fundamentals.json`, `yahoo/cases/earnings.json`.
+- `adapters.yahoo.stream`: Yahoo's public quote socket (yfinance `AsyncWebSocket`) as `Quote`
+  rows (`message_row`, `stream_quotes`); a message that breaks the feed's contract is reported to
+  `on_contract_violation` and skipped.
+- `adapters.yahoo.tzcache`: `seed_zones` / `cached_zones` over yfinance's own timezone cache, so a
+  consumer that keeps zones durably can spare a fresh process one probe request per symbol.
+- `Quote.session`: the trading session an update belongs to (`pre`, `regular`, `post`,
+  `extended`), None when the vendor does not say.
+- `session.ApiAnswer` / `CallObserver.api`: the observer records answers from the non-chart
+  endpoints in `session.API_PATHS`.
+
+## [0.6.0]
+
+### Changed
+
+- The budget contract is the shared one from `primitives-kit` (a new dependency, stdlib + pydantic
+  only). `Budget` is `primitives_kit.RateBudget` and `QuotaEvent` is `primitives_kit.QuotaReading`
+  (same fields, same order); the local copies are gone. `BudgetError`, `BudgetExhausted` and
+  `BudgetUnavailable` stay `MarketPortsError`s and are now also the shared types.
+- `classify` maps any `primitives_kit.BudgetError` to `FailureReason.BUDGET`, so a budget from
+  another library that raises the shared types is BUDGET without a translation.
+- `QuotaEvent` validates: a negative count or a reset without a timezone is refused. The Tradier
+  adapter reads a negative `X-Ratelimit-*` count as no count (`None`), so such a header still
+  never fails a fetch.
+
+## [0.5.0]
+
+### Added
+
+- `BudgetUnavailable`: a rate budget whose store could not answer (unreachable, timed out, a stuck
+  lock) raises it instead of granting a permit, and a chain classifies it `FailureReason.BUDGET`
+  (blind: nobody looked at the vendor). Before, a budget had only `BudgetExhausted` to say "no
+  permit", so a budget that failed closed for any other reason raised its own type and the chain
+  classified it `ERROR`, which made an unreachable store read as a broken vendor.
+- `BudgetError`, the base of `BudgetExhausted` and `BudgetUnavailable`; `classify` maps the base,
+  so both are `BUDGET`.
+
+## [0.4.2]
+
+### Fixed
+
+- Tradier quotes: an unknown symbol that reads as a number is a `DeadSymbol` (or a `not_found`
+  status beside the others' quotes), not a `ContractViolation`. Tradier's XML-to-JSON lists such
+  a name in `unmatched_symbols` as a JSON number (`20140875`, `1.5`, and `100000.0` for `1E5`;
+  `000660` and `TRUE` stay strings, and a list mixes both), and the model took text only, so a
+  symbol the vendor merely did not know was reported as the vendor breaking its contract. A
+  listed number is matched to the symbol asked for by value.
+
+## [0.4.1]
+
+### Fixed
+
+- Tradier: a `NaN` or infinite price no longer refuses the whole body. Tradier's history carries
+  sessions whose open, high and low are the string `"NaN"` beside a real close and volume (seen:
+  one session eight months back, on about a quarter of a 1,300-symbol universe). Every optional
+  price on a history day, a timesales bar, a quote, a chain contract and a stream frame, and the
+  chain greeks that had no range rule (`theta`, `bid_iv`, `ask_iv`, `smoothed_iv`), is now `None`
+  on the row and counted as `out_of_range:<field>` (`Hooks.on_dropped`). Before, one such field
+  was a `ContractViolation` for the symbol's entire history body, on every fetch whose window
+  covered that session, so the symbol stopped receiving new bars at all. A history day whose
+  close is `NaN` is left out as `no_close`; a `NaN` strike is still a `ContractViolation`.
+- Tradier stream: what a frame's row left out now reaches `Hooks.on_dropped` (capability
+  `stream`); the stream built a receipt per frame and never reported it.
+
+## [0.4.0]
+
+### Added
+
+- `market_ports.incremental`, pure functions for fetching incrementally against a store the
+  consumer owns: `plan_window(newest=, now=, overlap=, reach=, full=)` -> `FetchWindow(start,
+  end, clamped, full)` (the newest stored bar less an overlap, raised to the vendor's reach
+  floor, `clamped` saying so; no stored bar is a full fetch); `check_basis(stored=, fetched=,
+  actions=, rel_tol=, abs_tol=, skip_newest=True)` -> `BasisCheck(verdict, compared, drifted,
+  max_rel_drift)` with verdicts `corporate_action`, `drift`, `not_comparable` (never a pass) and
+  `consistent`; `reach_for(reach, interval_s)`.
+- `Fetcher.reach`: how far back before now a vendor serves a query's start (one span, a span per
+  `interval_s`, or None). `YahooBars.reach` publishes `INTRADAY_REACH`.
+
+### Changed
+
+- yfinance: a start up to `PLAN_GRACE` (one hour) older than an intraday reach is served, so a
+  window planned at the reach floor is not refused by the time it is fetched. Every reach still
+  sits a day inside Yahoo's stated limit.
+
+## [0.3.1]
+
+### Fixed
+
+- A core-only install on Windows (no system time-zone database) could not import the Tradier
+  adapter (`ZoneInfoNotFoundError` for `America/New_York`): `tzdata` is now a dependency there.
+
+## [0.3.0]
+
+Breaking: every capability takes ONE common query, vendor knobs moved to the provider factories,
+several capabilities and rows were renamed, and `Budget` is now a protocol. The adapters below
+had not been released before this version.
+
+### Added
+
+- `market_ports.queries`: one query model per capability, `QUERY_FOR` (total over
+  `Capability`): `BarsQuery(symbols, start, end, interval_s)` (`BarsQuery.daily(...)`),
+  `QuotesQuery(symbols)`, `InstrumentsQuery(symbols)`, `ActionsQuery`, `ExpirationsQuery(symbol)`,
+  `ChainQuery(symbol, expiration=None)`, `SeriesQuery(series_ids, start, end, as_of=None)`,
+  `VintagesQuery`, `WeightsQuery(fund)`, `CalendarQuery(start, end)`. Every range is half-open
+  `[start, end)`; each adapter converts at its own edge and filters, and its recorded cases pin
+  both boundaries. `Provider` refuses a fetcher whose query model is not the capability's
+  (`ProviderMisconfigured`).
+- `Fetcher.basis` / `BoundProvider.basis(capability)`, `Bar.adjustment` (required, no default:
+  `raw` / `split` / `split_div`), `Bar.adj_close`, `Bar.partial` (an interval not yet ended when
+  the vendor answered).
+- `FallbackChain`: per-symbol fallback (a later tier is asked only for the symbols earlier tiers
+  missed; `Result.tiers`, `Result.missing`; `per_symbol=False` for all-or-nothing); a chain of bar
+  tiers on different bases is refused (`ChainMisconfigured`) unless `mixed_basis="per_source"`;
+  `AllTiersFailed.verdict` (`empty` / `blind` / `broken`) and `on_exhausted`; `FailureReason`.
+- Errors `RateLimited` (with `retry_after_s`), `DeadSymbol`, `Unverified` (zero rows with no
+  evidence the vendor answered: `blind`, never empty), `PaginationDrift(ContractViolation)`,
+  `ProviderMisconfigured`, `ChainMisconfigured`.
+- `Provider(throttle=)`: a `ThrottleDetector` (`(response, now) -> seconds | None`, `now` from
+  the bound clock) that recognises a vendor's quota refusal under any status;
+  `RetryPolicy.retry_quota_refusals` waits the vendor's reset (capped at `retry_after_max`; a
+  stated 0.0 retries now, only `None` takes the default backoff).
+- `Provider(query_credentials=)`: a credential the vendor takes in the query string is added by a
+  `CredentialTransport` at `bind`, never on a URL the library builds; `RedactQueryFilter` /
+  `redact_http_logs()` keep it out of every logger httpx and httpcore write to (`HTTP_LOGGERS`:
+  each leaf, since a filter never sees a child's records); `write_cases(secrets=)` refuses a
+  cassette containing one.
+- `InvalidCredential` (a `MissingCredential`): `bind` strips surrounding whitespace and refuses a
+  credential with whitespace, a control character or a non-ASCII character left inside, naming
+  it, never its value (an embedded CR/LF reached h11's error text, and from there the retry log;
+  a key pasted in curly quotes failed httpx's ASCII header encoding outside every market-ports
+  error). A request that cannot be encoded at all is a `VendorError` naming the URL path, never
+  retried, so a `FallbackChain` falls through and nothing outside market-ports escapes it.
+- `Provider(redirect_hosts=)`: a redirect is followed only to the listed hosts, over https, at
+  most `MAX_REDIRECTS` hops; any other redirect, and every `httpx.RequestError`, is a
+  `VendorError`.
+- `Receipt.drop()` and `Hooks.on_dropped` (`DroppedEvent`): an adapter never leaves a row out or
+  nulls a field silently; contract cases assert `expect_dropped`.
+- `QuotaEvent.refused` and `QuotaEvent.category`.
+- `market_ports.adapters`, five plugins registered through entry points, each with recorded
+  contract cases and a local live smoke (`MARKET_PORTS_LIVE=1`):
+  - `yfinance` (extra `yfinance`): `bars_daily`, `bars_intraday`, `corporate_actions`;
+    `yfinance_provider(auto_adjust=, repair=, rounding=, prepost=, timeout_s=, proxy=)`. The
+    adapter runs yfinance over its own metered curl_cffi session: a budget permit per REAL
+    request, and every chart answer observed, so a network failure (which yfinance swallows into
+    an empty frame) is `Unverified`, a refusal or a non-chart body is `VendorError`, and only a
+    chart answer with no prices is `no_data` / `not_found`. The consumer's global
+    `hide_exceptions` switch changes none of it, and the process-wide yfinance session, cookie
+    and crumb that `Ticker(session=)` swaps are put back after every call. Calls wait for
+    yfinance's process lock on the event loop (`loop_lock()`), so a queue of them pins one
+    default-executor thread, not one each. Intraday reach checked against Yahoo itself on
+    2026-11-11 (1m: inside the last 30 days, at most 8 days a request; the adapter refuses past
+    29 days and splits 1m ranges into 7-day requests).
+  - `fred`: `fred` (`series` at any ALFRED vintage via `as_of`, `series_vintages`; paging that
+    raises `PaginationDrift` on any truncation; a non-numeric value other than FRED's missing
+    marker is a contract violation) and `fred_graph` (the keyless latest-vintage CSV, which
+    refuses `as_of`). `fred_provider(units=, max_pages=)`.
+  - `cboe`: the index history CSVs (`raw`); a symbol with no file (a 404, or the CDN's 403
+    `AccessDenied`) is `not_found` only with evidence the CDN is serving: another file in the
+    call, or its `REFERENCE_FILE`; every file missing with no such evidence is `Unverified`.
+  - `ssga` (extra `ssga`): SPDR daily holdings workbooks (`index_weights`); a corrupt workbook is
+    a `VendorError`, a sheet with no `Ticker Symbol:` line or a weighted row after the table's
+    blank row a contract violation, an unpublished fund a `DeadSymbol`.
+  - `forexfactory`: this week's calendar (`econ_calendar`); a range outside the published week is
+    `Unverified`.
+
+### Changed
+
+- Capabilities renamed: `series_observations` -> `series`, `fund_holdings` -> `index_weights`,
+  `economic_calendar` -> `econ_calendar`; added `corporate_actions`. Row `SeriesObservation` ->
+  `Observation`.
+- `Budget` is a protocol (`acquire`, `observe`); the pyrate-limiter implementation is
+  `LimiterBudget` (`LimiterBudget.in_memory(rates)`).
+- Tradier on the common queries: `QUOTES` takes `symbols`, `OPTION_EXPIRATIONS` and
+  `OPTION_CHAIN` take `symbol` (no `expiration` = the nearest listed), `BARS_DAILY` /
+  `BARS_INTRADAY` take `BarsQuery` (several symbols, one request each; timesales bounds sent in
+  New York time). `tradier_provider(session_filter=, underlying_price=, include_all_roots=)`.
+  The vendor-shaped query models are gone.
+- Tradier quota: an over-limit request is HTTP 400 `Quota Violation`, never a 429.
+  `quota_violation` (the provider's `throttle`) makes it `RateLimited` with the wait until
+  `X-Ratelimit-Expiry`, and the default policy retries once the window resets; a stated reset
+  outside `(now - 60s, now + 120s]` (`believable_reset`: seconds sent as ms, out of range, long
+  past) is treated as unstated, a whole window, and a believed reset waits at least 1 s
+  (`MIN_REFUSAL_WAIT_S`: a reset just passed is no reason to retry at once). An ordinary 400 stays a `VendorError`. Every quota report and refusal now reaches the bound budget as well as
+  `on_quota` (it reached the hooks only), a refusal with no count as `refused=True,
+  available=0` and an unstated reset as one window from now (never dropped, never 1970), each
+  tagged with Tradier's bucket (`market` / `trading` / `standard`).
+- Tradier quotes: a symbol in `unmatched_symbols` is a `DeadSymbol` when every symbol asked for
+  is, else an `InstrumentStatus` `not_found` beside the other quotes.
+- Tradier rows: history bars `split`, timesales bars `raw`; a bar with no timestamp, a day with no
+  close, and an out-of-range iv / delta / gamma / vega are counted (`no_timestamp`, `no_close`,
+  `out_of_range:<field>`); `ChainSnapshot.underlying_price_source` says `last` or `prev_close`;
+  a symbol with no bar in range is an `InstrumentStatus` `no_data`.
+- `FallbackChain`: an answer made only of `InstrumentStatus` rows is empty (falls through when
+  `empty_is_failure`), and the failure detail names each symbol's state.
+- A non-2xx answer's `HTTPStatusError` message names the URL path only: the query string (where a
+  vendor may carry its key) no longer reaches the exception or stamina's retry log.
+
+## [0.2.0]
+
+### Added
+
+- `market_ports.adapters.tradier`, registered as entry point `tradier`: REST quotes,
+  option expirations, option chains (one `ChainSnapshot` per expiry, underlying price stamped),
+  timesales (1/5/15-minute bars) and daily history; the market-events WebSocket stream
+  (`Trade` and `Quote` rows; extra `ws`, or inject `connect`). Production and sandbox base URLs.
+- Tradier quota headers (`X-Ratelimit-*`) reported through `on_quota`; bad or unknown stream
+  frames through `on_contract_violation` (capability `stream`), skipped without ending the stream.
+- Recorded contract cases for every Tradier fetcher, and a characterisation test pinning the
+  option mapping to a reference ingester's output for the same payloads.
+
+### Notes
+
+- Tradier's default retry policy never retries a 429 (the quota window is spent); 5xx and
+  transport errors are retried. Default budget 120 requests per minute per process.
+- No core API changed.
+
+## [0.1.0]
+
+### Added
+
+- `models`: frozen, `extra="forbid"` rows `Bar`, `Quote`, `Trade`, `OptionQuote`,
+  `ChainSnapshot`, `Expiration`, `Instrument`; `Decimal` prices, unknown is `None`, aware UTC
+  `ts_event` + `ts_recv`, `source` + `vendor_symbol`, non-finite numbers refused.
+- `Fetcher[Q, R]`: `transform_query` -> async `extract` -> pure `transform`, optional `stream`;
+  an incomplete subclass is refused at class creation; payload drift raises `ContractViolation`.
+- `Provider(name, credential_names, has)` and `BoundProvider` (`Provider.bind`).
+- `FallbackChain` -> `Result(rows, tier, provider, freshness, failures)`; a zero-row answer
+  falls through by default.
+- `RetryPolicy` (stamina; a 429 honours `Retry-After`, capped), `Budget` (pyrate-limiter, bucket
+  injected, in-memory default), `FetchContext`, `cached_transport` (hishel, extra `cache`).
+- `Hooks`: `on_result` (tier), `on_contract_violation`, `on_limiter_wait`, `on_attempt_failed`,
+  `on_quota`.
+- `registry`: pluggy `register_providers(register)` over the `market_ports` entry-point group; a
+  failed load raises `PluginLoadError`; `MARKET_PORTS_PLUGINS` pins the set.
+- `testing`: the recorded-payload contract kit (`ContractCase`, `load_cases`, `check_cases`) and
+  `replay_client`.
+- Repository scaffold: packaging, CI gate, release workflow.

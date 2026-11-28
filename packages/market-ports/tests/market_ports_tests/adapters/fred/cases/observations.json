@@ -1,0 +1,713 @@
+{
+ "cases": [
+  {
+   "name": "ALFRED first print: the vintage dated one day, pch units",
+   "params": {
+    "series_ids": [
+     "CPIAUCSL"
+    ],
+    "start": "2026-07-01",
+    "end": "2026-10-01",
+    "as_of": "2026-10-24"
+   },
+   "received_at": "2026-11-11T17:41:16Z",
+   "source": "fred",
+   "payload": {
+    "series": [
+     {
+      "series_id": "CPIAUCSL",
+      "body": {
+       "realtime_start": "2026-10-24",
+       "realtime_end": "2026-10-24",
+       "observation_start": "1600-01-01",
+       "observation_end": "9999-12-31",
+       "units": "pch",
+       "output_type": 1,
+       "file_type": "json",
+       "order_by": "observation_date",
+       "sort_order": "desc",
+       "count": 957,
+       "offset": 0,
+       "limit": 3,
+       "observations": [
+        {
+         "realtime_start": "2026-10-24",
+         "realtime_end": "2026-10-24",
+         "date": "2026-09-01",
+         "value": "0.64855"
+        },
+        {
+         "realtime_start": "2026-10-24",
+         "realtime_end": "2026-10-24",
+         "date": "2026-08-01",
+         "value": "0.39602"
+        },
+        {
+         "realtime_start": "2026-10-24",
+         "realtime_end": "2026-10-24",
+         "date": "2026-07-01",
+         "value": "0.07367"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "why": "recorded with units=pch (the provider's bind-time units); the body names its units",
+   "expect": [
+    {
+     "series_id": "CPIAUCSL",
+     "obs_date": "2026-09-01",
+     "value": "0.64855",
+     "units": "pch",
+     "vintage_date": "2026-10-24"
+    },
+    {
+     "series_id": "CPIAUCSL",
+     "obs_date": "2026-08-01",
+     "value": "0.39602",
+     "units": "pch",
+     "vintage_date": "2026-10-24"
+    },
+    {
+     "series_id": "CPIAUCSL",
+     "obs_date": "2026-07-01",
+     "value": "0.07367",
+     "units": "pch",
+     "vintage_date": "2026-10-24"
+    }
+   ]
+  },
+  {
+   "name": "latest vintage of a daily series, a holiday's '.' is None",
+   "params": {
+    "series_ids": [
+     "DGS2"
+    ],
+    "start": "2026-10-01",
+    "end": "2026-10-21"
+   },
+   "received_at": "2026-11-11T17:41:16Z",
+   "source": "fred",
+   "payload": {
+    "series": [
+     {
+      "series_id": "DGS2",
+      "body": {
+       "realtime_start": "2026-11-11",
+       "realtime_end": "2026-11-11",
+       "observation_start": "2026-10-01",
+       "observation_end": "2026-10-20",
+       "units": "lin",
+       "output_type": 1,
+       "file_type": "json",
+       "order_by": "observation_date",
+       "sort_order": "asc",
+       "count": 14,
+       "offset": 0,
+       "limit": 100000,
+       "observations": [
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-01",
+         "value": "4.78"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-02",
+         "value": "4.83"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-05",
+         "value": "4.84"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-06",
+         "value": "4.79"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-07",
+         "value": "4.77"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-08",
+         "value": "4.75"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-09",
+         "value": "4.8"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-12",
+         "value": "."
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-13",
+         "value": "4.79"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-14",
+         "value": "4.82"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-15",
+         "value": "4.77"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-16",
+         "value": "4.74"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-19",
+         "value": "4.77"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-20",
+         "value": "4.79"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "expect": [
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-01",
+     "value": "4.78",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-02",
+     "value": "4.83",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-05",
+     "value": "4.84",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-06",
+     "value": "4.79",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-07",
+     "value": "4.77",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-08",
+     "value": "4.75",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-09",
+     "value": "4.8",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-12",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-13",
+     "value": "4.79",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-14",
+     "value": "4.82",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-15",
+     "value": "4.77",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-16",
+     "value": "4.74",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-19",
+     "value": "4.77",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-20",
+     "value": "4.79",
+     "units": "lin"
+    }
+   ]
+  },
+  {
+   "name": "drift: an observation without a value",
+   "params": {
+    "series_ids": [
+     "DGS2"
+    ],
+    "start": "2026-10-01",
+    "end": "2026-10-21"
+   },
+   "received_at": "2026-11-11T17:41:16Z",
+   "source": "fred",
+   "payload": {
+    "series": [
+     {
+      "series_id": "DGS2",
+      "body": {
+       "realtime_start": "2026-11-11",
+       "realtime_end": "2026-11-11",
+       "observation_start": "2026-10-01",
+       "observation_end": "2026-10-20",
+       "units": "lin",
+       "output_type": 1,
+       "file_type": "json",
+       "order_by": "observation_date",
+       "sort_order": "asc",
+       "count": 14,
+       "offset": 0,
+       "limit": 100000,
+       "observations": [
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-01"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-02",
+         "value": "4.83"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-05",
+         "value": "4.84"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-06",
+         "value": "4.79"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-07",
+         "value": "4.77"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-08",
+         "value": "4.75"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-09",
+         "value": "4.8"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-12",
+         "value": "."
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-13",
+         "value": "4.79"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-14",
+         "value": "4.82"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-15",
+         "value": "4.77"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-16",
+         "value": "4.74"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-19",
+         "value": "4.77"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-20",
+         "value": "4.79"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "why": "the DGS2 case, first value removed",
+   "expect_violation": "value"
+  },
+  {
+   "name": "boundary: the observation AT start is in, the one AT end is out (half-open)",
+   "params": {
+    "series_ids": [
+     "DGS2"
+    ],
+    "start": "2026-10-02",
+    "end": "2026-10-19"
+   },
+   "received_at": "2026-11-11T17:41:16Z",
+   "source": "fred",
+   "payload": {
+    "series": [
+     {
+      "series_id": "DGS2",
+      "body": {
+       "realtime_start": "2026-11-11",
+       "realtime_end": "2026-11-11",
+       "observation_start": "2026-10-01",
+       "observation_end": "2026-10-20",
+       "units": "lin",
+       "output_type": 1,
+       "file_type": "json",
+       "order_by": "observation_date",
+       "sort_order": "asc",
+       "count": 14,
+       "offset": 0,
+       "limit": 100000,
+       "observations": [
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-01",
+         "value": "4.78"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-02",
+         "value": "4.83"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-05",
+         "value": "4.84"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-06",
+         "value": "4.79"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-07",
+         "value": "4.77"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-08",
+         "value": "4.75"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-09",
+         "value": "4.8"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-12",
+         "value": "."
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-13",
+         "value": "4.79"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-14",
+         "value": "4.82"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-15",
+         "value": "4.77"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-16",
+         "value": "4.74"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-19",
+         "value": "4.77"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-20",
+         "value": "4.79"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "expect": [
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-02",
+     "value": "4.83",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-05",
+     "value": "4.84",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-06",
+     "value": "4.79",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-07",
+     "value": "4.77",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-08",
+     "value": "4.75",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-09",
+     "value": "4.8",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-12",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-13",
+     "value": "4.79",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-14",
+     "value": "4.82",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-15",
+     "value": "4.77",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-16",
+     "value": "4.74",
+     "units": "lin"
+    }
+   ]
+  },
+  {
+   "name": "drift: a non-numeric marker other than '.' (ND)",
+   "params": {
+    "series_ids": [
+     "DGS2"
+    ],
+    "start": "2026-10-01",
+    "end": "2026-10-21"
+   },
+   "received_at": "2026-11-11T17:41:16Z",
+   "source": "fred",
+   "payload": {
+    "series": [
+     {
+      "series_id": "DGS2",
+      "body": {
+       "realtime_start": "2026-11-11",
+       "realtime_end": "2026-11-11",
+       "observation_start": "2026-10-01",
+       "observation_end": "2026-10-20",
+       "units": "lin",
+       "output_type": 1,
+       "file_type": "json",
+       "order_by": "observation_date",
+       "sort_order": "asc",
+       "count": 14,
+       "offset": 0,
+       "limit": 100000,
+       "observations": [
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-01",
+         "value": "4.78"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-02",
+         "value": "4.83"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-05",
+         "value": "ND"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-06",
+         "value": "4.79"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-07",
+         "value": "4.77"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-08",
+         "value": "4.75"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-09",
+         "value": "4.8"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-12",
+         "value": "."
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-13",
+         "value": "4.79"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-14",
+         "value": "4.82"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-15",
+         "value": "4.77"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-16",
+         "value": "4.74"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-19",
+         "value": "4.77"
+        },
+        {
+         "realtime_start": "2026-11-11",
+         "realtime_end": "2026-11-11",
+         "date": "2026-10-20",
+         "value": "4.79"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "why": "FRED marks a missing value '.'; any other non-number is a contract change, never a raw ValueError",
+   "expect_violation": "not a number: 'ND'"
+  }
+ ]
+}

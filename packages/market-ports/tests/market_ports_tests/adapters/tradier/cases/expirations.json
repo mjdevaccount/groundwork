@@ -1,0 +1,91 @@
+{
+ "cases": [
+  {
+   "name": "a list of dates, sorted and de-duplicated",
+   "why": "the live shape (order shuffled, one duplicate)",
+   "params": {
+    "symbol": "abc"
+   },
+   "received_at": "2026-11-11T21:00:00Z",
+   "source": "tradier",
+   "payload": {
+    "expirations": {
+     "date": [
+      "2026-11-13",
+      "2026-11-11",
+      "2026-11-12",
+      "2026-11-16",
+      "2026-11-12"
+     ]
+    }
+   },
+   "expect": [
+    {
+     "underlying": "ABC",
+     "expiry": "2026-11-11"
+    },
+    {
+     "underlying": "ABC",
+     "expiry": "2026-11-12"
+    },
+    {
+     "underlying": "ABC",
+     "expiry": "2026-11-13"
+    },
+    {
+     "underlying": "ABC",
+     "expiry": "2026-11-16"
+    }
+   ]
+  },
+  {
+   "name": "one date arrives as a bare string",
+   "why": "the single-element shape",
+   "params": {
+    "symbol": "ABC"
+   },
+   "received_at": "2026-11-11T21:00:00Z",
+   "source": "tradier",
+   "payload": {
+    "expirations": {
+     "date": "2026-11-12"
+    }
+   },
+   "expect": [
+    {
+     "underlying": "ABC",
+     "expiry": "2026-11-12"
+    }
+   ]
+  },
+  {
+   "name": "expirations: null is zero rows",
+   "why": "no expirations listed",
+   "params": {
+    "symbol": "ABC"
+   },
+   "received_at": "2026-11-11T21:00:00Z",
+   "source": "tradier",
+   "payload": {
+    "expirations": null
+   },
+   "expect": []
+  },
+  {
+   "name": "a date that is not a date is drift",
+   "params": {
+    "symbol": "ABC"
+   },
+   "received_at": "2026-11-11T21:00:00Z",
+   "source": "tradier",
+   "payload": {
+    "expirations": {
+     "date": [
+      "11/12/2026"
+     ]
+    }
+   },
+   "expect_violation": "date"
+  }
+ ]
+}

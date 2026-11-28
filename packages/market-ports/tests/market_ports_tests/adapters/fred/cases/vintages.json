@@ -1,0 +1,91 @@
+{
+ "cases": [
+  {
+   "name": "vintage dates since a date",
+   "params": {
+    "series_ids": [
+     "CPIAUCSL"
+    ],
+    "start": "2026-01-01",
+    "end": "2026-11-11"
+   },
+   "received_at": "2026-11-11T17:41:16Z",
+   "source": "fred",
+   "payload": {
+    "series": [
+     {
+      "series_id": "CPIAUCSL",
+      "body": {
+       "realtime_start": "2026-01-01",
+       "realtime_end": "2026-11-10",
+       "order_by": "vintage_date",
+       "sort_order": "asc",
+       "count": 11,
+       "offset": 0,
+       "limit": 10000,
+       "vintage_dates": [
+        "2026-01-13",
+        "2026-02-13",
+        "2026-03-11",
+        "2026-04-10",
+        "2026-05-12",
+        "2026-06-10",
+        "2026-07-14",
+        "2026-08-12",
+        "2026-09-11",
+        "2026-10-14",
+        "2026-11-10"
+       ]
+      }
+     }
+    ]
+   },
+   "expect": [
+    {
+     "series_id": "CPIAUCSL",
+     "vintage_date": "2026-01-13"
+    },
+    {
+     "series_id": "CPIAUCSL",
+     "vintage_date": "2026-02-13"
+    },
+    {
+     "series_id": "CPIAUCSL",
+     "vintage_date": "2026-03-11"
+    },
+    {
+     "series_id": "CPIAUCSL",
+     "vintage_date": "2026-04-10"
+    },
+    {
+     "series_id": "CPIAUCSL",
+     "vintage_date": "2026-05-12"
+    },
+    {
+     "series_id": "CPIAUCSL",
+     "vintage_date": "2026-06-10"
+    },
+    {
+     "series_id": "CPIAUCSL",
+     "vintage_date": "2026-07-14"
+    },
+    {
+     "series_id": "CPIAUCSL",
+     "vintage_date": "2026-08-12"
+    },
+    {
+     "series_id": "CPIAUCSL",
+     "vintage_date": "2026-09-11"
+    },
+    {
+     "series_id": "CPIAUCSL",
+     "vintage_date": "2026-10-14"
+    },
+    {
+     "series_id": "CPIAUCSL",
+     "vintage_date": "2026-11-10"
+    }
+   ]
+  }
+ ]
+}

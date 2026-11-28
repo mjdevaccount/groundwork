@@ -1,0 +1,485 @@
+{
+ "cases": [
+  {
+   "name": "one bare contract; the underlying's last stamped as underlying_price",
+   "why": "single-element shapes (quotes + chain)",
+   "params": {
+    "symbol": "abc",
+    "expiration": "2026-11-12"
+   },
+   "received_at": "2026-11-11T21:00:00Z",
+   "source": "tradier",
+   "payload": {
+    "quote": {
+     "quotes": {
+      "quote": {
+       "symbol": "ABC",
+       "last": 755.48,
+       "close": 754.0
+      }
+     }
+    },
+    "chains": [
+     {
+      "expiration": "2026-11-12",
+      "body": {
+       "options": {
+        "option": {
+         "symbol": "ABC261112C00755000",
+         "strike": 755.0,
+         "option_type": "call",
+         "bid": 3.05,
+         "ask": 3.12,
+         "greeks": {
+          "delta": 0.52,
+          "gamma": 0.061,
+          "mid_iv": 0.143,
+          "updated_at": "2026-11-11 20:59:23"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "expect": [
+    {
+     "underlying": "ABC",
+     "expiry": "2026-11-12",
+     "underlying_price": "755.48",
+     "underlying_price_source": "last",
+     "quotes": [
+      {
+       "source": "tradier",
+       "ts_recv": "2026-11-11T21:00:00Z",
+       "symbol": "ABC261112C00755000",
+       "vendor_symbol": "ABC261112C00755000",
+       "underlying": "ABC",
+       "expiry": "2026-11-12",
+       "strike": "755.0",
+       "right": "C",
+       "bid": "3.05",
+       "ask": "3.12",
+       "last": null,
+       "mid": "3.085",
+       "bid_size": null,
+       "ask_size": null,
+       "last_size": null,
+       "volume": null,
+       "average_volume": null,
+       "open_interest": null,
+       "open": null,
+       "high": null,
+       "low": null,
+       "close": null,
+       "prev_close": null,
+       "change": null,
+       "change_pct": null,
+       "iv": 0.143,
+       "bid_iv": null,
+       "ask_iv": null,
+       "smoothed_iv": null,
+       "delta": 0.52,
+       "gamma": 0.061,
+       "theta": null,
+       "vega": null,
+       "rho": null,
+       "phi": null,
+       "greeks_ts": "2026-11-11T20:59:23Z",
+       "expiration_type": null,
+       "contract_size": null,
+       "ts_event": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "no last: the underlying's close; an empty expiry yields no snapshot",
+   "why": "spot falls back last -> close (marked prev_close); an empty chain (options: null)",
+   "params": {
+    "symbol": "ABC",
+    "expiration": "2026-11-12"
+   },
+   "received_at": "2026-11-11T21:00:00Z",
+   "source": "tradier",
+   "payload": {
+    "quote": {
+     "quotes": {
+      "quote": {
+       "symbol": "ABC",
+       "last": null,
+       "close": 755.48
+      }
+     }
+    },
+    "chains": [
+     {
+      "expiration": "2026-11-12",
+      "body": {
+       "options": null
+      }
+     },
+     {
+      "expiration": "2026-11-13",
+      "body": {
+       "options": {
+        "option": [
+         {
+          "symbol": "ABC261113P00700000",
+          "strike": 700,
+          "option_type": "put",
+          "bid": 0.0,
+          "ask": 0.01,
+          "greeks": null
+         }
+        ]
+       }
+      }
+     }
+    ]
+   },
+   "expect": [
+    {
+     "underlying": "ABC",
+     "expiry": "2026-11-13",
+     "underlying_price": "755.48",
+     "underlying_price_source": "prev_close",
+     "quotes": [
+      {
+       "source": "tradier",
+       "ts_recv": "2026-11-11T21:00:00Z",
+       "symbol": "ABC261113P00700000",
+       "vendor_symbol": "ABC261113P00700000",
+       "underlying": "ABC",
+       "expiry": "2026-11-13",
+       "strike": "700",
+       "right": "P",
+       "bid": "0.0",
+       "ask": "0.01",
+       "last": null,
+       "mid": "0.005",
+       "bid_size": null,
+       "ask_size": null,
+       "last_size": null,
+       "volume": null,
+       "average_volume": null,
+       "open_interest": null,
+       "open": null,
+       "high": null,
+       "low": null,
+       "close": null,
+       "prev_close": null,
+       "change": null,
+       "change_pct": null,
+       "iv": null,
+       "bid_iv": null,
+       "ask_iv": null,
+       "smoothed_iv": null,
+       "delta": null,
+       "gamma": null,
+       "theta": null,
+       "vega": null,
+       "rho": null,
+       "phi": null,
+       "greeks_ts": null,
+       "expiration_type": null,
+       "contract_size": null,
+       "ts_event": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "no underlying quote requested: underlying_price is None",
+   "params": {
+    "symbol": "ABC",
+    "expiration": "2026-11-12"
+   },
+   "received_at": "2026-11-11T21:00:00Z",
+   "source": "tradier",
+   "payload": {
+    "quote": null,
+    "chains": [
+     {
+      "expiration": "2026-11-12",
+      "body": {
+       "options": null
+      }
+     }
+    ]
+   },
+   "expect": []
+  },
+  {
+   "name": "option: null inside options; a quote for another symbol leaves underlying_price None",
+   "why": "Tradier's XML-to-JSON: an empty collection is null",
+   "params": {
+    "symbol": "ABC",
+    "expiration": "2026-11-12"
+   },
+   "received_at": "2026-11-11T21:00:00Z",
+   "source": "tradier",
+   "payload": {
+    "quote": {
+     "quotes": {
+      "quote": {
+       "symbol": "DEF",
+       "last": 500.0
+      }
+     }
+    },
+    "chains": [
+     {
+      "expiration": "2026-11-12",
+      "body": {
+       "options": {
+        "option": null
+       }
+      }
+     },
+     {
+      "expiration": "2026-11-13",
+      "body": {
+       "options": {
+        "option": {
+         "symbol": "ABC261113C00760000",
+         "strike": 760,
+         "option_type": "call",
+         "last": 1.25
+        }
+       }
+      }
+     }
+    ]
+   },
+   "expect": [
+    {
+     "underlying": "ABC",
+     "expiry": "2026-11-13",
+     "quotes": [
+      {
+       "source": "tradier",
+       "ts_recv": "2026-11-11T21:00:00Z",
+       "symbol": "ABC261113C00760000",
+       "vendor_symbol": "ABC261113C00760000",
+       "underlying": "ABC",
+       "expiry": "2026-11-13",
+       "strike": "760",
+       "right": "C",
+       "bid": null,
+       "ask": null,
+       "last": "1.25",
+       "mid": "1.25",
+       "bid_size": null,
+       "ask_size": null,
+       "last_size": null,
+       "volume": null,
+       "average_volume": null,
+       "open_interest": null,
+       "open": null,
+       "high": null,
+       "low": null,
+       "close": null,
+       "prev_close": null,
+       "change": null,
+       "change_pct": null,
+       "iv": null,
+       "bid_iv": null,
+       "ask_iv": null,
+       "smoothed_iv": null,
+       "delta": null,
+       "gamma": null,
+       "theta": null,
+       "vega": null,
+       "rho": null,
+       "phi": null,
+       "greeks_ts": null,
+       "expiration_type": null,
+       "contract_size": null,
+       "ts_event": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "option_type renamed to type 'C': drift, never a silent put",
+   "why": "a renamed option_type (a lenient reader would take every contract as a PUT)",
+   "params": {
+    "symbol": "ABC",
+    "expiration": "2026-11-12"
+   },
+   "received_at": "2026-11-11T21:00:00Z",
+   "source": "tradier",
+   "payload": {
+    "quote": null,
+    "chains": [
+     {
+      "expiration": "2026-11-12",
+      "body": {
+       "options": {
+        "option": [
+         {
+          "symbol": "ABC261112C00755000",
+          "strike": 755.0,
+          "type": "C",
+          "bid": 3.05,
+          "ask": 3.12,
+          "greeks": {
+           "mid_iv": 0.14
+          }
+         }
+        ]
+       }
+      }
+     }
+    ]
+   },
+   "expect_violation": "option_type"
+  },
+  {
+   "name": "a contract with no strike: drift, not a skipped row",
+   "why": "a contract with no strike (a lenient reader would skip it)",
+   "params": {
+    "symbol": "ABC",
+    "expiration": "2026-06-01"
+   },
+   "received_at": "2026-05-31T00:00:00Z",
+   "source": "tradier",
+   "payload": {
+    "quote": null,
+    "chains": [
+     {
+      "expiration": "2026-06-01",
+      "body": {
+       "options": {
+        "option": [
+         {
+          "symbol": "ABC260601C00000000",
+          "option_type": "call"
+         }
+        ]
+       }
+      }
+     }
+    ]
+   },
+   "expect_violation": "strike"
+  },
+  {
+   "name": "the chain payload lost its chains key",
+   "params": {
+    "symbol": "ABC",
+    "expiration": "2026-11-12"
+   },
+   "received_at": "2026-11-11T21:00:00Z",
+   "source": "tradier",
+   "payload": {
+    "quote": null
+   },
+   "expect_violation": "chains"
+  },
+  {
+   "name": "greeks out of range are None on the row AND counted (out_of_range:<field>)",
+   "why": "an impossible iv, gamma or vega is unknown, never data, and never nulled silently",
+   "params": {
+    "symbol": "abc",
+    "expiration": "2026-11-12"
+   },
+   "received_at": "2026-11-11T21:00:00Z",
+   "source": "tradier",
+   "payload": {
+    "quote": {
+     "quotes": {
+      "quote": {
+       "symbol": "ABC",
+       "last": 755.48,
+       "close": 754.0
+      }
+     }
+    },
+    "chains": [
+     {
+      "expiration": "2026-11-12",
+      "body": {
+       "options": {
+        "option": {
+         "symbol": "ABC261112C00755000",
+         "strike": 755.0,
+         "option_type": "call",
+         "bid": 3.05,
+         "ask": 3.12,
+         "greeks": {
+          "delta": 0.52,
+          "gamma": 1000000000.0,
+          "mid_iv": 9.5,
+          "updated_at": "2026-11-11 20:59:23",
+          "vega": -1.0
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "expect": [
+    {
+     "underlying": "ABC",
+     "expiry": "2026-11-12",
+     "underlying_price": "755.48",
+     "underlying_price_source": "last",
+     "quotes": [
+      {
+       "source": "tradier",
+       "ts_recv": "2026-11-11T21:00:00Z",
+       "symbol": "ABC261112C00755000",
+       "vendor_symbol": "ABC261112C00755000",
+       "underlying": "ABC",
+       "expiry": "2026-11-12",
+       "strike": "755.0",
+       "right": "C",
+       "bid": "3.05",
+       "ask": "3.12",
+       "last": null,
+       "mid": "3.085",
+       "bid_size": null,
+       "ask_size": null,
+       "last_size": null,
+       "volume": null,
+       "average_volume": null,
+       "open_interest": null,
+       "open": null,
+       "high": null,
+       "low": null,
+       "close": null,
+       "prev_close": null,
+       "change": null,
+       "change_pct": null,
+       "iv": null,
+       "bid_iv": null,
+       "ask_iv": null,
+       "smoothed_iv": null,
+       "delta": 0.52,
+       "gamma": null,
+       "theta": null,
+       "vega": null,
+       "rho": null,
+       "phi": null,
+       "greeks_ts": "2026-11-11T20:59:23Z",
+       "expiration_type": null,
+       "contract_size": null,
+       "ts_event": null
+      }
+     ]
+    }
+   ],
+   "expect_dropped": {
+    "out_of_range:iv": 1,
+    "out_of_range:gamma": 1,
+    "out_of_range:vega": 1
+   }
+  }
+ ]
+}
