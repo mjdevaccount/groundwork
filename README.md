@@ -34,7 +34,12 @@ uv builds a package from this repository as a member of its workspace, so it res
 package's siblings from the SAME commit, whatever tag their direct references name. uv refuses
 any other source for a workspace member. Pinning platform-kit at `platform-kit-v0.2.1` and
 pack-contracts at `pack-contracts-v0.1.0` is therefore two URLs for one package, and uv fails with
-"conflicting URLs". Pin every package you name directly at the tag of the newest one you need:
+"conflicting URLs". Pin every package you name directly at ONE tag: the release tag of the
+package that names the others (here platform-kit, which names pack-contracts). That tag holds the
+sibling code its release was checked against. A tag of a package that names none of the others
+(say `pack-contracts-v0.1.0`) can hold an older platform-kit, and a later commit of a sibling can
+hold unreleased code. If you need a sibling newer than the one that package names, there is no
+consistent set until that package is released naming it:
 
 ```toml
 [tool.uv.sources]
@@ -48,8 +53,10 @@ A dependency of yours that names a sibling at its own tag, such as a pack built 
 
 pip installs the tag each direct reference names, and uv installs the member's commit. They hold
 the same code because every release is checked: at each `<package>-vX.Y.Z` tag, every sibling the
-package names must have the same `src/` and `pyproject.toml` as at that sibling's named tag
-(`tests/test_internal_deps.py`, run by the release workflow before it builds).
+package names, and every sibling those tags name in turn, must have the same `src/` and
+`pyproject.toml` as at its named tag (`tests/test_internal_deps.py`). The check runs on every PR,
+with HEAD standing in for each package whose new version has no tag yet, so a release that would
+split fails before its tag exists; the release workflow runs it again before it builds.
 
 ## Developing
 
