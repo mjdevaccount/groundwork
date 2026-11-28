@@ -62,8 +62,9 @@ class Provider:
             installs a `RedactQueryFilter` for their names on the `httpx` / `httpcore` loggers.
         throttle: recognises the vendor's quota refusal in a response (`RateLimited`).
         redirect_hosts: the hosts a 3xx may send a request on to (https only); empty = none.
-        max_body: the most bytes one response body may carry on the wire (`MAX_BODY_BYTES` by
-            default); None = no cap.
+        max_body: the most bytes one response body may hold once decoded (`MAX_BODY_BYTES` by
+            default); None = no cap. It bounds `FetchContext.request`; a fetcher whose vendor
+            library makes its own requests is outside it.
 
     Every fetcher in `has` takes its capability's ONE query model
     (`market_ports.queries.QUERY_FOR`), so any providers serving a capability answer the same
