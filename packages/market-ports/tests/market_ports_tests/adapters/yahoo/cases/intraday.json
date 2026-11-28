@@ -1,0 +1,202 @@
+{
+ "cases": [
+  {
+   "name": "hourly bars: exchange offset normalised to UTC, no trade_date",
+   "params": {
+    "symbols": [
+     "AAPL"
+    ],
+    "start": "2026-11-06T00:00:00Z",
+    "end": "2026-11-07T00:00:00Z",
+    "interval_s": 3600
+   },
+   "received_at": "2026-11-11T17:41:15Z",
+   "source": "yfinance",
+   "payload": {
+    "symbols": [
+     {
+      "symbol": "AAPL",
+      "vendor_symbol": "AAPL",
+      "meta": {
+       "instrumentType": "EQUITY",
+       "exchangeTimezoneName": "America/New_York",
+       "currency": "USD"
+      },
+      "rows": [
+       {
+        "t": "2026-11-06T09:30:00-05:00",
+        "Open": 338.29998779296875,
+        "High": 344.3500061035156,
+        "Low": 338.29998779296875,
+        "Close": 343.4150085449219,
+        "Adj Close": 343.4150085449219,
+        "Volume": 10863664,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0
+       },
+       {
+        "t": "2026-11-06T10:30:00-05:00",
+        "Open": 343.45001220703125,
+        "High": 345.7900085449219,
+        "Low": 343.0,
+        "Close": 344.7149963378906,
+        "Adj Close": 344.7149963378906,
+        "Volume": 5544918,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0
+       },
+       {
+        "t": "2026-11-06T11:30:00-05:00",
+        "Open": 344.75,
+        "High": 344.989990234375,
+        "Low": 343.4671936035156,
+        "Close": 344.1199951171875,
+        "Adj Close": 344.1199951171875,
+        "Volume": 3181655,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0
+       },
+       {
+        "t": "2026-11-06T12:30:00-05:00",
+        "Open": 344.1000061035156,
+        "High": 344.5498962402344,
+        "Low": 343.17999267578125,
+        "Close": 344.375,
+        "Adj Close": 344.375,
+        "Volume": 2173497,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0
+       },
+       {
+        "t": "2026-11-06T13:30:00-05:00",
+        "Open": 344.3800048828125,
+        "High": 344.8699951171875,
+        "Low": 344.010009765625,
+        "Close": 344.1700134277344,
+        "Adj Close": 344.1700134277344,
+        "Volume": 2101963,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0
+       },
+       {
+        "t": "2026-11-06T14:30:00-05:00",
+        "Open": 344.1499938964844,
+        "High": 344.47979736328125,
+        "Low": 342.8299865722656,
+        "Close": 343.7650146484375,
+        "Adj Close": 343.7650146484375,
+        "Volume": 2585934,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0
+       },
+       {
+        "t": "2026-11-06T15:30:00-05:00",
+        "Open": 343.739990234375,
+        "High": 344.25,
+        "Low": 342.1300048828125,
+        "Close": 342.364990234375,
+        "Adj Close": 342.364990234375,
+        "Volume": 3380948,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0
+       }
+      ]
+     }
+    ]
+   },
+   "expect": [
+    {
+     "symbol": "AAPL",
+     "vendor_symbol": "AAPL",
+     "interval_s": 3600,
+     "ts_event": "2026-11-06T14:30:00Z",
+     "adjustment": "split",
+     "open": "338.29998779296875",
+     "high": "344.3500061035156",
+     "low": "338.29998779296875",
+     "close": "343.4150085449219",
+     "adj_close": "343.4150085449219",
+     "volume": 10863664
+    },
+    {
+     "symbol": "AAPL",
+     "vendor_symbol": "AAPL",
+     "interval_s": 3600,
+     "ts_event": "2026-11-06T15:30:00Z",
+     "adjustment": "split",
+     "open": "343.45001220703125",
+     "high": "345.7900085449219",
+     "low": "343.0",
+     "close": "344.7149963378906",
+     "adj_close": "344.7149963378906",
+     "volume": 5544918
+    },
+    {
+     "symbol": "AAPL",
+     "vendor_symbol": "AAPL",
+     "interval_s": 3600,
+     "ts_event": "2026-11-06T16:30:00Z",
+     "adjustment": "split",
+     "open": "344.75",
+     "high": "344.989990234375",
+     "low": "343.4671936035156",
+     "close": "344.1199951171875",
+     "adj_close": "344.1199951171875",
+     "volume": 3181655
+    },
+    {
+     "symbol": "AAPL",
+     "vendor_symbol": "AAPL",
+     "interval_s": 3600,
+     "ts_event": "2026-11-06T17:30:00Z",
+     "adjustment": "split",
+     "open": "344.1000061035156",
+     "high": "344.5498962402344",
+     "low": "343.17999267578125",
+     "close": "344.375",
+     "adj_close": "344.375",
+     "volume": 2173497
+    },
+    {
+     "symbol": "AAPL",
+     "vendor_symbol": "AAPL",
+     "interval_s": 3600,
+     "ts_event": "2026-11-06T18:30:00Z",
+     "adjustment": "split",
+     "open": "344.3800048828125",
+     "high": "344.8699951171875",
+     "low": "344.010009765625",
+     "close": "344.1700134277344",
+     "adj_close": "344.1700134277344",
+     "volume": 2101963
+    },
+    {
+     "symbol": "AAPL",
+     "vendor_symbol": "AAPL",
+     "interval_s": 3600,
+     "ts_event": "2026-11-06T19:30:00Z",
+     "adjustment": "split",
+     "open": "344.1499938964844",
+     "high": "344.47979736328125",
+     "low": "342.8299865722656",
+     "close": "343.7650146484375",
+     "adj_close": "343.7650146484375",
+     "volume": 2585934
+    },
+    {
+     "symbol": "AAPL",
+     "vendor_symbol": "AAPL",
+     "interval_s": 3600,
+     "ts_event": "2026-11-06T20:30:00Z",
+     "adjustment": "split",
+     "open": "343.739990234375",
+     "high": "344.25",
+     "low": "342.1300048828125",
+     "close": "342.364990234375",
+     "adj_close": "342.364990234375",
+     "volume": 3380948
+    }
+   ]
+  }
+ ]
+}

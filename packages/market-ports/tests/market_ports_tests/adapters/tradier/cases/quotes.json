@@ -1,0 +1,269 @@
+{
+ "cases": [
+  {
+   "name": "list shape with extra vendor fields; epoch-ms trade time; exact decimals",
+   "why": "the live shape",
+   "params": {
+    "symbols": [
+     "abc"
+    ]
+   },
+   "received_at": "2026-11-11T21:00:00Z",
+   "source": "tradier",
+   "payload": {
+    "quotes": {
+     "quote": [
+      {
+       "symbol": "ABC",
+       "description": "SPDR S&P 500",
+       "exch": "P",
+       "type": "etf",
+       "last": 755.48,
+       "change": -1.32,
+       "volume": 3486010,
+       "open": 756.8,
+       "high": 757.93,
+       "low": 754.91,
+       "close": null,
+       "bid": 755.47,
+       "ask": 755.49,
+       "prevclose": 756.8,
+       "trade_date": 1794427200000
+      }
+     ]
+    },
+    "unmatched_symbols": null
+   },
+   "expect": [
+    {
+     "symbol": "ABC",
+     "vendor_symbol": "ABC",
+     "bid": "755.47",
+     "ask": "755.49",
+     "last": "755.48",
+     "open": "756.8",
+     "high": "757.93",
+     "low": "754.91",
+     "prev_close": "756.8",
+     "change": "-1.32",
+     "volume": 3486010,
+     "ts_event": "2026-11-11T20:00:00Z"
+    }
+   ]
+  },
+  {
+   "name": "one quote arrives as a bare object, not a list",
+   "why": "the single-element shape",
+   "params": {
+    "symbols": [
+     "ABC"
+    ]
+   },
+   "received_at": "2026-11-11T21:00:00Z",
+   "source": "tradier",
+   "payload": {
+    "quotes": {
+     "quote": {
+      "symbol": "ABC",
+      "last": null,
+      "close": 755.48
+     }
+    }
+   },
+   "expect": [
+    {
+     "symbol": "ABC",
+     "vendor_symbol": "ABC",
+     "close": "755.48"
+    }
+   ]
+  },
+  {
+   "name": "sizes, last size, percent change; an index's trade_date 0 is no trade time, not 1970",
+   "why": "docs.tradier.com /markets/quotes field set",
+   "params": {
+    "symbols": [
+     "ABC",
+     "IDX"
+    ]
+   },
+   "received_at": "2030-01-02T15:00:05Z",
+   "source": "tradier",
+   "payload": {
+    "quotes": {
+     "quote": [
+      {
+       "symbol": "ABC",
+       "bid": 10.1,
+       "bidsize": 3,
+       "ask": 10.12,
+       "asksize": 7,
+       "last": 10.11,
+       "last_volume": 100,
+       "change_percentage": 0.42,
+       "trade_date": 1893596400000
+      },
+      {
+       "symbol": "IDX",
+       "last": 4321.5,
+       "trade_date": 0,
+       "volume": 0
+      }
+     ]
+    }
+   },
+   "expect": [
+    {
+     "symbol": "ABC",
+     "vendor_symbol": "ABC",
+     "bid": "10.1",
+     "ask": "10.12",
+     "bid_size": 3,
+     "ask_size": 7,
+     "last": "10.11",
+     "last_size": 100,
+     "change_pct": "0.42",
+     "ts_event": "2030-01-02T15:00:00Z"
+    },
+    {
+     "symbol": "IDX",
+     "vendor_symbol": "IDX",
+     "last": "4321.5",
+     "volume": 0
+    }
+   ]
+  },
+  {
+   "name": "an unmatched symbol beside a matched one is not_found; the other quote stands",
+   "why": "unmatched_symbols as Tradier lists it (one name: a bare string)",
+   "params": {
+    "symbols": [
+     "ABC",
+     "ZZZQ"
+    ]
+   },
+   "received_at": "2030-01-02T15:00:05Z",
+   "source": "tradier",
+   "payload": {
+    "quotes": {
+     "quote": {
+      "symbol": "ABC",
+      "last": 10.5,
+      "trade_date": 1893596400000
+     },
+     "unmatched_symbols": {
+      "symbol": "ZZZQ"
+     }
+    }
+   },
+   "expect": [
+    {
+     "symbol": "ABC",
+     "vendor_symbol": "ABC",
+     "last": "10.5",
+     "ts_event": "2030-01-02T15:00:00Z"
+    },
+    {
+     "symbol": "ZZZQ",
+     "vendor_symbol": "ZZZQ",
+     "state": "not_found",
+     "detail": "Tradier listed the symbol in unmatched_symbols"
+    }
+   ]
+  },
+  {
+   "name": "an unmatched name that reads as a number is listed as a number, and is still not_found",
+   "why": "Tradier's XML-to-JSON: asked for 20140875 and 1E5 it lists 20140875 and 100000.0; text stays text",
+   "params": {
+    "symbols": [
+     "ABC",
+     "20140875",
+     "1E5",
+     "000660"
+    ]
+   },
+   "received_at": "2030-01-02T15:00:05Z",
+   "source": "tradier",
+   "payload": {
+    "quotes": {
+     "quote": {
+      "symbol": "ABC",
+      "last": 10.5,
+      "trade_date": 1893596400000
+     },
+     "unmatched_symbols": {
+      "symbol": [
+       20140875,
+       100000.0,
+       "000660"
+      ]
+     }
+    }
+   },
+   "expect": [
+    {
+     "symbol": "ABC",
+     "vendor_symbol": "ABC",
+     "last": "10.5",
+     "ts_event": "2030-01-02T15:00:00Z"
+    },
+    {
+     "symbol": "20140875",
+     "vendor_symbol": "20140875",
+     "state": "not_found",
+     "detail": "Tradier listed the symbol in unmatched_symbols"
+    },
+    {
+     "symbol": "1E5",
+     "vendor_symbol": "1E5",
+     "state": "not_found",
+     "detail": "Tradier listed the symbol in unmatched_symbols"
+    },
+    {
+     "symbol": "000660",
+     "vendor_symbol": "000660",
+     "state": "not_found",
+     "detail": "Tradier listed the symbol in unmatched_symbols"
+    }
+   ]
+  },
+  {
+   "name": "a price that is not a number is drift, not None",
+   "params": {
+    "symbols": [
+     "ABC"
+    ]
+   },
+   "received_at": "2030-01-02T15:00:05Z",
+   "source": "tradier",
+   "payload": {
+    "quotes": {
+     "quote": {
+      "symbol": "ABC",
+      "bid": "n/a"
+     }
+    }
+   },
+   "expect_violation": "bid"
+  },
+  {
+   "name": "the symbol key renamed: drift fails loud",
+   "params": {
+    "symbols": [
+     "ABC"
+    ]
+   },
+   "received_at": "2030-01-02T15:00:05Z",
+   "source": "tradier",
+   "payload": {
+    "quotes": {
+     "quote": {
+      "ticker": "ABC",
+      "last": 1.0
+     }
+    }
+   },
+   "expect_violation": "symbol"
+  }
+ ]
+}

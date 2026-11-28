@@ -1,0 +1,12 @@
+{
+ "_doc": "Tradier's over-limit answer, transcribed from its rate-limit documentation (docs.tradier.com, Rate Limiting): HTTP 400, a plain-text body naming the quota violation and its expiry, and the X-Ratelimit headers with Expiry in epoch milliseconds. A test rewrites the expiry relative to its own clock; the recorded values are kept as the vendor wrote them.",
+ "status": 400,
+ "headers": {
+  "Content-Type": "text/plain",
+  "X-Ratelimit-Allowed": "120",
+  "X-Ratelimit-Used": "121",
+  "X-Ratelimit-Available": "0",
+  "X-Ratelimit-Expiry": "1893596460000"
+ },
+ "body": "Quota Violation: Expires 1893596460000"
+}

@@ -1,0 +1,899 @@
+{
+ "cases": [
+  {
+   "name": "a dividend inside the window: raw close, Adj Close apart, one action row",
+   "params": {
+    "symbols": [
+     "AAPL"
+    ],
+    "start": "2025-05-08T00:00:00Z",
+    "end": "2025-05-14T00:00:00Z",
+    "interval_s": 86400
+   },
+   "received_at": "2026-11-11T17:41:13Z",
+   "source": "yfinance",
+   "payload": {
+    "symbols": [
+     {
+      "symbol": "AAPL",
+      "vendor_symbol": "AAPL",
+      "meta": {
+       "instrumentType": "EQUITY",
+       "exchangeTimezoneName": "America/New_York",
+       "currency": "USD"
+      },
+      "rows": [
+       {
+        "t": "2025-05-08T00:00:00-04:00",
+        "Open": 197.72000122070312,
+        "High": 200.0500030517578,
+        "Low": 194.67999267578125,
+        "Close": 197.49000549316406,
+        "Adj Close": 196.28271484375,
+        "Volume": 50478900,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0
+       },
+       {
+        "t": "2025-05-09T00:00:00-04:00",
+        "Open": 199.0,
+        "High": 200.5399932861328,
+        "Low": 197.5399932861328,
+        "Close": 198.52999877929688,
+        "Adj Close": 197.31634521484375,
+        "Volume": 36453900,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0
+       },
+       {
+        "t": "2025-05-12T00:00:00-04:00",
+        "Open": 210.97000122070312,
+        "High": 211.27000427246094,
+        "Low": 206.75,
+        "Close": 210.7899932861328,
+        "Adj Close": 209.77613830566406,
+        "Volume": 63775800,
+        "Dividends": 0.26,
+        "Stock Splits": 0.0
+       },
+       {
+        "t": "2025-05-13T00:00:00-04:00",
+        "Open": 210.42999267578125,
+        "High": 213.39999389648438,
+        "Low": 209.0,
+        "Close": 212.92999267578125,
+        "Adj Close": 211.9058380126953,
+        "Volume": 51909300,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0
+       }
+      ]
+     }
+    ]
+   },
+   "expect": [
+    {
+     "symbol": "AAPL",
+     "vendor_symbol": "AAPL",
+     "interval_s": 86400,
+     "ts_event": "2025-05-08T00:00:00Z",
+     "trade_date": "2025-05-08",
+     "adjustment": "split",
+     "open": "197.72000122070312",
+     "high": "200.0500030517578",
+     "low": "194.67999267578125",
+     "close": "197.49000549316406",
+     "adj_close": "196.28271484375",
+     "volume": 50478900
+    },
+    {
+     "symbol": "AAPL",
+     "vendor_symbol": "AAPL",
+     "interval_s": 86400,
+     "ts_event": "2025-05-09T00:00:00Z",
+     "trade_date": "2025-05-09",
+     "adjustment": "split",
+     "open": "199.0",
+     "high": "200.5399932861328",
+     "low": "197.5399932861328",
+     "close": "198.52999877929688",
+     "adj_close": "197.31634521484375",
+     "volume": 36453900
+    },
+    {
+     "symbol": "AAPL",
+     "vendor_symbol": "AAPL",
+     "interval_s": 86400,
+     "ts_event": "2025-05-12T00:00:00Z",
+     "trade_date": "2025-05-12",
+     "adjustment": "split",
+     "open": "210.97000122070312",
+     "high": "211.27000427246094",
+     "low": "206.75",
+     "close": "210.7899932861328",
+     "adj_close": "209.77613830566406",
+     "volume": 63775800
+    },
+    {
+     "symbol": "AAPL",
+     "vendor_symbol": "AAPL",
+     "interval_s": 86400,
+     "ts_event": "2025-05-13T00:00:00Z",
+     "trade_date": "2025-05-13",
+     "adjustment": "split",
+     "open": "210.42999267578125",
+     "high": "213.39999389648438",
+     "low": "209.0",
+     "close": "212.92999267578125",
+     "adj_close": "211.9058380126953",
+     "volume": 51909300
+    }
+   ]
+  },
+  {
+   "name": "a 10-for-1 split inside the window",
+   "params": {
+    "symbols": [
+     "NVDA"
+    ],
+    "start": "2024-06-06T00:00:00Z",
+    "end": "2024-06-12T00:00:00Z",
+    "interval_s": 86400
+   },
+   "received_at": "2026-11-11T17:41:13Z",
+   "source": "yfinance",
+   "payload": {
+    "symbols": [
+     {
+      "symbol": "NVDA",
+      "vendor_symbol": "NVDA",
+      "meta": {
+       "instrumentType": "EQUITY",
+       "exchangeTimezoneName": "America/New_York",
+       "currency": "USD"
+      },
+      "rows": [
+       {
+        "t": "2024-06-06T00:00:00-04:00",
+        "Open": 124.0479965209961,
+        "High": 125.58699798583984,
+        "Low": 118.31999969482422,
+        "Close": 120.99800109863281,
+        "Adj Close": 120.6539535522461,
+        "Volume": 664696000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0
+       },
+       {
+        "t": "2024-06-07T00:00:00-04:00",
+        "Open": 119.7699966430664,
+        "High": 121.69200134277344,
+        "Low": 118.02200317382812,
+        "Close": 120.88800048828125,
+        "Adj Close": 120.54428100585938,
+        "Volume": 412386000,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0
+       },
+       {
+        "t": "2024-06-10T00:00:00-04:00",
+        "Open": 120.37000274658203,
+        "High": 123.0999984741211,
+        "Low": 117.01000213623047,
+        "Close": 121.79000091552734,
+        "Adj Close": 121.44371795654297,
+        "Volume": 313434100,
+        "Dividends": 0.0,
+        "Stock Splits": 10.0
+       },
+       {
+        "t": "2024-06-11T00:00:00-04:00",
+        "Open": 121.7699966430664,
+        "High": 122.87000274658203,
+        "Low": 118.73999786376953,
+        "Close": 120.91000366210938,
+        "Adj Close": 120.57612609863281,
+        "Volume": 222551200,
+        "Dividends": 0.01,
+        "Stock Splits": 0.0
+       }
+      ]
+     }
+    ]
+   },
+   "expect": [
+    {
+     "symbol": "NVDA",
+     "vendor_symbol": "NVDA",
+     "interval_s": 86400,
+     "ts_event": "2024-06-06T00:00:00Z",
+     "trade_date": "2024-06-06",
+     "adjustment": "split",
+     "open": "124.0479965209961",
+     "high": "125.58699798583984",
+     "low": "118.31999969482422",
+     "close": "120.99800109863281",
+     "adj_close": "120.6539535522461",
+     "volume": 664696000
+    },
+    {
+     "symbol": "NVDA",
+     "vendor_symbol": "NVDA",
+     "interval_s": 86400,
+     "ts_event": "2024-06-07T00:00:00Z",
+     "trade_date": "2024-06-07",
+     "adjustment": "split",
+     "open": "119.7699966430664",
+     "high": "121.69200134277344",
+     "low": "118.02200317382812",
+     "close": "120.88800048828125",
+     "adj_close": "120.54428100585938",
+     "volume": 412386000
+    },
+    {
+     "symbol": "NVDA",
+     "vendor_symbol": "NVDA",
+     "interval_s": 86400,
+     "ts_event": "2024-06-10T00:00:00Z",
+     "trade_date": "2024-06-10",
+     "adjustment": "split",
+     "open": "120.37000274658203",
+     "high": "123.0999984741211",
+     "low": "117.01000213623047",
+     "close": "121.79000091552734",
+     "adj_close": "121.44371795654297",
+     "volume": 313434100
+    },
+    {
+     "symbol": "NVDA",
+     "vendor_symbol": "NVDA",
+     "interval_s": 86400,
+     "ts_event": "2024-06-11T00:00:00Z",
+     "trade_date": "2024-06-11",
+     "adjustment": "split",
+     "open": "121.7699966430664",
+     "high": "122.87000274658203",
+     "low": "118.73999786376953",
+     "close": "120.91000366210938",
+     "adj_close": "120.57612609863281",
+     "volume": 222551200
+    }
+   ]
+  },
+  {
+   "name": "the alias map: VIX fetched as ^VIX, an index's zero volume is None",
+   "params": {
+    "symbols": [
+     "VIX",
+     "BRK.B"
+    ],
+    "start": "2026-11-02T00:00:00Z",
+    "end": "2026-11-05T00:00:00Z",
+    "interval_s": 86400
+   },
+   "received_at": "2026-11-11T17:41:13Z",
+   "source": "yfinance",
+   "payload": {
+    "symbols": [
+     {
+      "symbol": "VIX",
+      "vendor_symbol": "^VIX",
+      "meta": {
+       "instrumentType": "INDEX",
+       "exchangeTimezoneName": "America/Chicago",
+       "currency": "USD"
+      },
+      "rows": [
+       {
+        "t": "2026-11-02T00:00:00-06:00",
+        "Open": 19.049999237060547,
+        "High": 21.770000457763672,
+        "Low": 18.030000686645508,
+        "Close": 21.149999618530273,
+        "Adj Close": 21.149999618530273,
+        "Volume": 0,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0
+       },
+       {
+        "t": "2026-11-03T00:00:00-06:00",
+        "Open": 21.65999984741211,
+        "High": 21.90999984741211,
+        "Low": 20.290000915527344,
+        "Close": 20.829999923706055,
+        "Adj Close": 20.829999923706055,
+        "Volume": 0,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0
+       },
+       {
+        "t": "2026-11-04T00:00:00-06:00",
+        "Open": 19.200000762939453,
+        "High": 19.219999313354492,
+        "Low": 16.56999969482422,
+        "Close": 16.610000610351562,
+        "Adj Close": 16.610000610351562,
+        "Volume": 0,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0
+       }
+      ]
+     },
+     {
+      "symbol": "BRK.B",
+      "vendor_symbol": "BRK-B",
+      "meta": {
+       "instrumentType": "EQUITY",
+       "exchangeTimezoneName": "America/New_York",
+       "currency": "USD"
+      },
+      "rows": [
+       {
+        "t": "2026-11-02T00:00:00-05:00",
+        "Open": 545.0,
+        "High": 557.5900268554688,
+        "Low": 544.4400024414062,
+        "Close": 556.1099853515625,
+        "Adj Close": 556.1099853515625,
+        "Volume": 6005800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0
+       },
+       {
+        "t": "2026-11-03T00:00:00-05:00",
+        "Open": 554.219970703125,
+        "High": 559.5800170898438,
+        "Low": 551.8099975585938,
+        "Close": 557.0700073242188,
+        "Adj Close": 557.0700073242188,
+        "Volume": 5520700,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0
+       },
+       {
+        "t": "2026-11-04T00:00:00-05:00",
+        "Open": 566.2999877929688,
+        "High": 580.6500244140625,
+        "Low": 562.5,
+        "Close": 579.0900268554688,
+        "Adj Close": 579.0900268554688,
+        "Volume": 6783400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0
+       }
+      ]
+     }
+    ]
+   },
+   "expect": [
+    {
+     "symbol": "VIX",
+     "vendor_symbol": "^VIX",
+     "interval_s": 86400,
+     "ts_event": "2026-11-02T00:00:00Z",
+     "trade_date": "2026-11-02",
+     "adjustment": "split",
+     "open": "19.049999237060547",
+     "high": "21.770000457763672",
+     "low": "18.030000686645508",
+     "close": "21.149999618530273",
+     "adj_close": "21.149999618530273"
+    },
+    {
+     "symbol": "VIX",
+     "vendor_symbol": "^VIX",
+     "interval_s": 86400,
+     "ts_event": "2026-11-03T00:00:00Z",
+     "trade_date": "2026-11-03",
+     "adjustment": "split",
+     "open": "21.65999984741211",
+     "high": "21.90999984741211",
+     "low": "20.290000915527344",
+     "close": "20.829999923706055",
+     "adj_close": "20.829999923706055"
+    },
+    {
+     "symbol": "VIX",
+     "vendor_symbol": "^VIX",
+     "interval_s": 86400,
+     "ts_event": "2026-11-04T00:00:00Z",
+     "trade_date": "2026-11-04",
+     "adjustment": "split",
+     "open": "19.200000762939453",
+     "high": "19.219999313354492",
+     "low": "16.56999969482422",
+     "close": "16.610000610351562",
+     "adj_close": "16.610000610351562"
+    },
+    {
+     "symbol": "BRK.B",
+     "vendor_symbol": "BRK-B",
+     "interval_s": 86400,
+     "ts_event": "2026-11-02T00:00:00Z",
+     "trade_date": "2026-11-02",
+     "adjustment": "split",
+     "open": "545.0",
+     "high": "557.5900268554688",
+     "low": "544.4400024414062",
+     "close": "556.1099853515625",
+     "adj_close": "556.1099853515625",
+     "volume": 6005800
+    },
+    {
+     "symbol": "BRK.B",
+     "vendor_symbol": "BRK-B",
+     "interval_s": 86400,
+     "ts_event": "2026-11-03T00:00:00Z",
+     "trade_date": "2026-11-03",
+     "adjustment": "split",
+     "open": "554.219970703125",
+     "high": "559.5800170898438",
+     "low": "551.8099975585938",
+     "close": "557.0700073242188",
+     "adj_close": "557.0700073242188",
+     "volume": 5520700
+    },
+    {
+     "symbol": "BRK.B",
+     "vendor_symbol": "BRK-B",
+     "interval_s": 86400,
+     "ts_event": "2026-11-04T00:00:00Z",
+     "trade_date": "2026-11-04",
+     "adjustment": "split",
+     "open": "566.2999877929688",
+     "high": "580.6500244140625",
+     "low": "562.5",
+     "close": "579.0900268554688",
+     "adj_close": "579.0900268554688",
+     "volume": 6783400
+    }
+   ]
+  },
+  {
+   "name": "a weekend window for a live symbol is no_data, not delisted",
+   "params": {
+    "symbols": [
+     "AAPL"
+    ],
+    "start": "2026-11-07T00:00:00Z",
+    "end": "2026-11-09T00:00:00Z",
+    "interval_s": 86400
+   },
+   "received_at": "2026-11-11T17:41:13Z",
+   "source": "yfinance",
+   "payload": {
+    "symbols": [
+     {
+      "symbol": "AAPL",
+      "vendor_symbol": "AAPL",
+      "meta": {
+       "instrumentType": "EQUITY",
+       "exchangeTimezoneName": "America/New_York",
+       "currency": "USD"
+      },
+      "rows": []
+     }
+    ]
+   },
+   "expect": [
+    {
+     "symbol": "AAPL",
+     "vendor_symbol": "AAPL",
+     "state": "no_data",
+     "detail": "no bars in the range"
+    }
+   ]
+  },
+  {
+   "name": "a delisted symbol Yahoo has no definition for is not_found",
+   "params": {
+    "symbols": [
+     "ZAYO"
+    ],
+    "start": "2026-10-11T00:00:00Z",
+    "end": "2026-11-12T00:00:00Z",
+    "interval_s": 86400
+   },
+   "received_at": "2026-11-11T17:41:14Z",
+   "source": "yfinance",
+   "payload": {
+    "symbols": [
+     {
+      "symbol": "ZAYO",
+      "vendor_symbol": "ZAYO",
+      "meta": {},
+      "rows": []
+     }
+    ]
+   },
+   "expect": [
+    {
+     "symbol": "ZAYO",
+     "vendor_symbol": "ZAYO",
+     "state": "not_found",
+     "detail": "Yahoo returned no definition for the symbol"
+    }
+   ]
+  },
+  {
+   "name": "repair=True through yfinance's reconstruction (needs scipy)",
+   "params": {
+    "symbols": [
+     "MSFT"
+    ],
+    "start": "2026-11-03T00:00:00Z",
+    "end": "2026-11-07T00:00:00Z",
+    "interval_s": 86400
+   },
+   "received_at": "2026-11-11T17:41:15Z",
+   "source": "yfinance",
+   "payload": {
+    "symbols": [
+     {
+      "symbol": "MSFT",
+      "vendor_symbol": "MSFT",
+      "meta": {
+       "instrumentType": "EQUITY",
+       "exchangeTimezoneName": "America/New_York",
+       "currency": "USD"
+      },
+      "rows": [
+       {
+        "t": "2026-11-03T00:00:00-05:00",
+        "Open": 509.01,
+        "High": 523.44,
+        "Low": 507.82,
+        "Close": 520.99,
+        "Adj Close": 520.99,
+        "Volume": 20010200,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Repaired?": false
+       },
+       {
+        "t": "2026-11-04T00:00:00-05:00",
+        "Open": 543.7,
+        "High": 559.15,
+        "Low": 542.3,
+        "Close": 555.8,
+        "Adj Close": 555.8,
+        "Volume": 50807800,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Repaired?": false
+       },
+       {
+        "t": "2026-11-05T00:00:00-05:00",
+        "Open": 554.94,
+        "High": 557.62,
+        "Low": 532.68,
+        "Close": 535.93,
+        "Adj Close": 535.93,
+        "Volume": 42507900,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Repaired?": false
+       },
+       {
+        "t": "2026-11-06T00:00:00-05:00",
+        "Open": 525.69,
+        "High": 538.33,
+        "Low": 524.47,
+        "Close": 530.61,
+        "Adj Close": 530.61,
+        "Volume": 26956400,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Repaired?": false
+       }
+      ]
+     }
+    ]
+   },
+   "expect": [
+    {
+     "symbol": "MSFT",
+     "vendor_symbol": "MSFT",
+     "interval_s": 86400,
+     "ts_event": "2026-11-03T00:00:00Z",
+     "trade_date": "2026-11-03",
+     "adjustment": "split",
+     "open": "509.01",
+     "high": "523.44",
+     "low": "507.82",
+     "close": "520.99",
+     "adj_close": "520.99",
+     "volume": 20010200
+    },
+    {
+     "symbol": "MSFT",
+     "vendor_symbol": "MSFT",
+     "interval_s": 86400,
+     "ts_event": "2026-11-04T00:00:00Z",
+     "trade_date": "2026-11-04",
+     "adjustment": "split",
+     "open": "543.7",
+     "high": "559.15",
+     "low": "542.3",
+     "close": "555.8",
+     "adj_close": "555.8",
+     "volume": 50807800
+    },
+    {
+     "symbol": "MSFT",
+     "vendor_symbol": "MSFT",
+     "interval_s": 86400,
+     "ts_event": "2026-11-05T00:00:00Z",
+     "trade_date": "2026-11-05",
+     "adjustment": "split",
+     "open": "554.94",
+     "high": "557.62",
+     "low": "532.68",
+     "close": "535.93",
+     "adj_close": "535.93",
+     "volume": 42507900
+    },
+    {
+     "symbol": "MSFT",
+     "vendor_symbol": "MSFT",
+     "interval_s": 86400,
+     "ts_event": "2026-11-06T00:00:00Z",
+     "trade_date": "2026-11-06",
+     "adjustment": "split",
+     "open": "525.69",
+     "high": "538.33",
+     "low": "524.47",
+     "close": "530.61",
+     "adj_close": "530.61",
+     "volume": 26956400
+    }
+   ]
+  },
+  {
+   "name": "drift: a renamed price column",
+   "params": {
+    "symbols": [
+     "AAPL"
+    ],
+    "start": "2025-05-08T00:00:00Z",
+    "end": "2025-05-14T00:00:00Z",
+    "interval_s": 86400
+   },
+   "received_at": "2026-11-11T17:41:13Z",
+   "source": "yfinance",
+   "payload": {
+    "symbols": [
+     {
+      "symbol": "AAPL",
+      "vendor_symbol": "AAPL",
+      "meta": {
+       "instrumentType": "EQUITY",
+       "exchangeTimezoneName": "America/New_York",
+       "currency": "USD"
+      },
+      "rows": [
+       {
+        "t": "2025-05-08T00:00:00-04:00",
+        "Open": 197.72000122070312,
+        "High": 200.0500030517578,
+        "Low": 194.67999267578125,
+        "Adj Close": 196.28271484375,
+        "Volume": 50478900,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Last": 197.49000549316406
+       },
+       {
+        "t": "2025-05-09T00:00:00-04:00",
+        "Open": 199.0,
+        "High": 200.5399932861328,
+        "Low": 197.5399932861328,
+        "Adj Close": 197.31634521484375,
+        "Volume": 36453900,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Last": 198.52999877929688
+       },
+       {
+        "t": "2025-05-12T00:00:00-04:00",
+        "Open": 210.97000122070312,
+        "High": 211.27000427246094,
+        "Low": 206.75,
+        "Adj Close": 209.77613830566406,
+        "Volume": 63775800,
+        "Dividends": 0.26,
+        "Stock Splits": 0.0,
+        "Last": 210.7899932861328
+       },
+       {
+        "t": "2025-05-13T00:00:00-04:00",
+        "Open": 210.42999267578125,
+        "High": 213.39999389648438,
+        "Low": 209.0,
+        "Adj Close": 211.9058380126953,
+        "Volume": 51909300,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0,
+        "Last": 212.92999267578125
+       }
+      ]
+     }
+    ]
+   },
+   "why": "the dividend case with Close renamed Last",
+   "expect_violation": "Close"
+  },
+  {
+   "name": "drift: Adj Close missing while not adjusted",
+   "params": {
+    "symbols": [
+     "AAPL"
+    ],
+    "start": "2025-05-08T00:00:00Z",
+    "end": "2025-05-14T00:00:00Z",
+    "interval_s": 86400
+   },
+   "received_at": "2026-11-11T17:41:13Z",
+   "source": "yfinance",
+   "payload": {
+    "symbols": [
+     {
+      "symbol": "AAPL",
+      "vendor_symbol": "AAPL",
+      "meta": {
+       "instrumentType": "EQUITY",
+       "exchangeTimezoneName": "America/New_York",
+       "currency": "USD"
+      },
+      "rows": [
+       {
+        "t": "2025-05-08T00:00:00-04:00",
+        "Open": 197.72000122070312,
+        "High": 200.0500030517578,
+        "Low": 194.67999267578125,
+        "Close": 197.49000549316406,
+        "Volume": 50478900,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0
+       },
+       {
+        "t": "2025-05-09T00:00:00-04:00",
+        "Open": 199.0,
+        "High": 200.5399932861328,
+        "Low": 197.5399932861328,
+        "Close": 198.52999877929688,
+        "Volume": 36453900,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0
+       },
+       {
+        "t": "2025-05-12T00:00:00-04:00",
+        "Open": 210.97000122070312,
+        "High": 211.27000427246094,
+        "Low": 206.75,
+        "Close": 210.7899932861328,
+        "Volume": 63775800,
+        "Dividends": 0.26,
+        "Stock Splits": 0.0
+       },
+       {
+        "t": "2025-05-13T00:00:00-04:00",
+        "Open": 210.42999267578125,
+        "High": 213.39999389648438,
+        "Low": 209.0,
+        "Close": 212.92999267578125,
+        "Volume": 51909300,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0
+       }
+      ]
+     }
+    ]
+   },
+   "why": "the dividend case without Adj Close",
+   "expect_violation": "Adj Close"
+  },
+  {
+   "name": "boundary: the bar AT start is in, the bar AT end is out (half-open)",
+   "params": {
+    "symbols": [
+     "AAPL"
+    ],
+    "start": "2025-05-09T00:00:00Z",
+    "end": "2025-05-13T00:00:00Z",
+    "interval_s": 86400
+   },
+   "received_at": "2026-11-11T17:41:13Z",
+   "source": "yfinance",
+   "payload": {
+    "symbols": [
+     {
+      "symbol": "AAPL",
+      "vendor_symbol": "AAPL",
+      "meta": {
+       "instrumentType": "EQUITY",
+       "exchangeTimezoneName": "America/New_York",
+       "currency": "USD"
+      },
+      "rows": [
+       {
+        "t": "2025-05-08T00:00:00-04:00",
+        "Open": 197.72000122070312,
+        "High": 200.0500030517578,
+        "Low": 194.67999267578125,
+        "Close": 197.49000549316406,
+        "Adj Close": 196.28271484375,
+        "Volume": 50478900,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0
+       },
+       {
+        "t": "2025-05-09T00:00:00-04:00",
+        "Open": 199.0,
+        "High": 200.5399932861328,
+        "Low": 197.5399932861328,
+        "Close": 198.52999877929688,
+        "Adj Close": 197.31634521484375,
+        "Volume": 36453900,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0
+       },
+       {
+        "t": "2025-05-12T00:00:00-04:00",
+        "Open": 210.97000122070312,
+        "High": 211.27000427246094,
+        "Low": 206.75,
+        "Close": 210.7899932861328,
+        "Adj Close": 209.77613830566406,
+        "Volume": 63775800,
+        "Dividends": 0.26,
+        "Stock Splits": 0.0
+       },
+       {
+        "t": "2025-05-13T00:00:00-04:00",
+        "Open": 210.42999267578125,
+        "High": 213.39999389648438,
+        "Low": 209.0,
+        "Close": 212.92999267578125,
+        "Adj Close": 211.9058380126953,
+        "Volume": 51909300,
+        "Dividends": 0.0,
+        "Stock Splits": 0.0
+       }
+      ]
+     }
+    ]
+   },
+   "expect": [
+    {
+     "symbol": "AAPL",
+     "vendor_symbol": "AAPL",
+     "interval_s": 86400,
+     "ts_event": "2025-05-09T00:00:00Z",
+     "trade_date": "2025-05-09",
+     "adjustment": "split",
+     "open": "199.0",
+     "high": "200.5399932861328",
+     "low": "197.5399932861328",
+     "close": "198.52999877929688",
+     "adj_close": "197.31634521484375",
+     "volume": 36453900
+    },
+    {
+     "symbol": "AAPL",
+     "vendor_symbol": "AAPL",
+     "interval_s": 86400,
+     "ts_event": "2025-05-12T00:00:00Z",
+     "trade_date": "2025-05-12",
+     "adjustment": "split",
+     "open": "210.97000122070312",
+     "high": "211.27000427246094",
+     "low": "206.75",
+     "close": "210.7899932861328",
+     "adj_close": "209.77613830566406",
+     "volume": 63775800
+    }
+   ]
+  }
+ ]
+}
