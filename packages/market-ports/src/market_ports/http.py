@@ -441,6 +441,6 @@ def cached_transport(
     """
     try:
         from hishel.httpx import AsyncCacheTransport
-    except ImportError as exc:  # pragma: no cover - exercised by the core-only test-lowest leg
+    except ImportError as exc:
         raise ImportError("cached_transport needs the `cache` extra: pip install 'market-ports[cache]'") from exc
     return AsyncCacheTransport(next_transport or httpx.AsyncHTTPTransport(), storage=storage)

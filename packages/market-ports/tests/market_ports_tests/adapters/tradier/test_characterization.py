@@ -1,4 +1,4 @@
-"""The adapter's option rows equal a reference ingester's rows for the same recorded JSON.
+"""The adapter's option rows equal an independent reference mapping's rows for the same JSON.
 
 `cases/characterization.json` holds payloads and what an independent reference mapping produced
 for each (`reference_rows`). Every field the two share is compared; the documented divergences
@@ -25,47 +25,49 @@ from market_ports.queries import ChainQuery
 CASES = json.loads((Path(__file__).parent / "cases" / "characterization.json").read_text())["cases"]
 RAW = decode_json((Path(__file__).parent / "cases" / "characterization.json").read_text())["cases"]
 
-#: reference key -> adapter field, for every field both produce from the vendor payload.
-SHARED = {
-    "sym": "underlying",
-    "expiry": "expiry",
-    "strike": "strike",
-    "bid": "bid",
-    "ask": "ask",
-    "last": "last",
-    "mid": "mid",
-    "iv": "iv",
-    "delta": "delta",
-    "gamma": "gamma",
-    "theta": "theta",
-    "vega": "vega",
-    "rho": "rho",
-    "bid_iv": "bid_iv",
-    "ask_iv": "ask_iv",
-    "smv_vol": "smoothed_iv",
-    "phi": "phi",
-    "opt_open": "open",
-    "opt_high": "high",
-    "opt_low": "low",
-    "opt_close": "close",
-    "prev_close": "prev_close",
-    "change_abs": "change",
-    "change_pct": "change_pct",
-    "expiration_type": "expiration_type",
-    "quote_ts": "ts_event",
-    "greeks_updated_at": "greeks_ts",
-}
+#: Fields both produce from the vendor payload; the reference rows use the adapter's field names.
+SHARED = (
+    "underlying",
+    "expiry",
+    "strike",
+    "bid",
+    "ask",
+    "last",
+    "mid",
+    "iv",
+    "delta",
+    "gamma",
+    "theta",
+    "vega",
+    "rho",
+    "bid_iv",
+    "ask_iv",
+    "smoothed_iv",
+    "phi",
+    "open",
+    "high",
+    "low",
+    "close",
+    "prev_close",
+    "change",
+    "change_pct",
+    "expiration_type",
+    "ts_event",
+    "greeks_ts",
+)
 #: Counts the reference coerces absent -> 0; the adapter keeps absent as None (divergence 1).
+#: adapter field -> vendor key.
 COUNTS = {
-    "volume": ("volume", "volume"),
-    "oi": ("open_interest", "open_interest"),
-    "bid_size": ("bid_size", "bidsize"),
-    "ask_size": ("ask_size", "asksize"),
-    "avg_volume": ("average_volume", "average_volume"),
-    "last_volume": ("last_size", "last_volume"),
+    "volume": "volume",
+    "open_interest": "open_interest",
+    "bid_size": "bidsize",
+    "ask_size": "asksize",
+    "average_volume": "average_volume",
+    "last_size": "last_volume",
 }
-#: Reference outputs computed from the application's own inputs; not the adapter's job (divergence 4).
-APPLICATION_SIDE = {"ts", "dte", "spot", "spread", "vanna", "charm", "iv_source", "cp"}
+#: Reference outputs computed from an application's own inputs; not the adapter's job (divergence 4).
+#: `right` is the reference's C/P letter, compared to the adapter's enum on its own.
+APPLICATION_SIDE = {"ts", "dte", "spot", "spread", "vanna", "charm", "iv_basis", "right"}
 NOW = dt.datetime(2030, 1, 2, 15, 0, tzinfo=dt.UTC)
 
 
@@ -100,26 +102,26 @@ def test_adapter_rows_equal_the_reference_rows(case: dict[str, Any], raw: dict[s
     assert len(rows) == len(case["reference_rows"]) == len(options)
     for opt, ref, row in zip(options, case["reference_rows"], rows, strict=True):
         assert set(ref) == set(SHARED) | set(COUNTS) | APPLICATION_SIDE, "the reference row changed shape"
-        assert row.right is (OptionRight.CALL if ref["cp"] == "C" else OptionRight.PUT)
-        for key, field in SHARED.items():
-            assert _same(ref[key], getattr(row, field)), (
-                f"{case['name']}: {key}={ref[key]!r} vs {field}={getattr(row, field)!r}"
+        assert row.right is (OptionRight.CALL if ref["right"] == "C" else OptionRight.PUT)
+        for field in SHARED:
+            assert _same(ref[field], getattr(row, field)), (
+                f"{case['name']}: reference {field}={ref[field]!r} vs adapter {getattr(row, field)!r}"
             )
-        for key, (field, vendor_key) in COUNTS.items():
+        for field, vendor_key in COUNTS.items():
             got = getattr(row, field)
             if vendor_key in opt:
-                assert got == ref[key], f"{case['name']}: {key}"
+                assert got == ref[field], f"{case['name']}: {field}"
             else:
-                assert (got, ref[key]) == (None, 0), f"{case['name']}: absent {vendor_key} must be None here, 0 there"
+                assert (got, ref[field]) == (None, 0), f"{case['name']}: absent {vendor_key} must be None here, 0 there"
 
 
 def test_the_corpus_covers_every_mapping_branch() -> None:
     refs = [r for c in CASES for r in c["reference_rows"]]
-    assert any(r["iv"] is None and r["smv_vol"] is not None for r in refs), "smv_vol never substitutes for iv"
+    assert any(r["iv"] is None and r["smoothed_iv"] is not None for r in refs), "smoothed iv never substitutes for iv"
     assert any(r["bid"] == 0 for r in refs), "a real zero bid"
     assert any(r["delta"] is None for r in refs) and any(r["gamma"] is None for r in refs), "garbage greeks nulled"
-    assert any(r["quote_ts"] for r in refs) and any(r["greeks_updated_at"] for r in refs), "both clocks"
-    assert any(r["cp"] == "P" for r in refs) and any(r["mid"] is None for r in refs), "puts, and no quote at all"
+    assert any(r["ts_event"] for r in refs) and any(r["greeks_ts"] for r in refs), "both clocks"
+    assert any(r["right"] == "P" for r in refs) and any(r["mid"] is None for r in refs), "puts, and no quote at all"
     assert all(len(c["reference_rows"]) for c in CASES)
 
 

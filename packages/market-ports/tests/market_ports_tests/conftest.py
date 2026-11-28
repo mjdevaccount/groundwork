@@ -40,7 +40,7 @@ def every_record() -> Iterator[list[logging.LogRecord]]:
     loggers = [logging.getLogger(n) for n in HTTP_LOGGERS]
     saved = [(lg.level, lg.disabled, lg.propagate) for lg in loggers]
     for lg in loggers:
-        # Another tool's `logging.config` call (import-linter's runs in this process) may have
+        # Another tool's `logging.config` call (the whole workspace suite runs in this process) may have
         # disabled them; a capture that cannot see httpx would pass the leak test blind.
         lg.setLevel(logging.DEBUG)
         lg.disabled, lg.propagate = False, True

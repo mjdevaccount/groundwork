@@ -68,7 +68,8 @@ answered.
    `DeadSymbol`, `ContractViolation` and `QUERY` are never retried. The budget is acquired on every
    attempt.
 8. **Core imports no vendor SDK.** `adapters/<vendor>/` may; each adapter is an extra.
-9. **Public-clean.** No consumer names in `src/` or `tests/`; a test greps for them.
+9. **Public-clean.** No consumer names in `src/` or `tests/`; the workspace deny-list
+   (`tests/test_no_consumer_knowledge.py` at the groundwork root) scans every package for them.
 
 ## Cross-vendor chains
 
@@ -182,7 +183,7 @@ policy (overlap, tolerances, cadence of full re-fetches) and the write.
 6. An unknown vendor field -> `ContractViolation`; the same payload minus the field passes.
 7. yfinance: `YFRateLimitError` -> `RATE_LIMITED`; with the transport refusing connections the
    adapter reports `UNVERIFIED`, with a recorded genuine empty response `EMPTY`.
-8. A grep for consumer names over `src/ tests/` returns nothing.
+8. The workspace deny-list finds no consumer name in `src/` or `tests/`.
 9. Every adapter runs `check_cases` over at least one recorded payload per capability; zero cases fails.
 10. One `BarsQuery` runs through two vendors with different native parameters;
     `ProviderMisconfigured` fires for a private query type.

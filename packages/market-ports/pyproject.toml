@@ -60,8 +60,6 @@ cboe = "market_ports.adapters.cboe"
 ssga = "market_ports.adapters.ssga"
 forexfactory = "market_ports.adapters.forexfactory"
 
-# primitives-kit lives in a subdirectory of the groundwork workspace repo (PUBLIC since 2026-11-27, so
-# fetched keyless over https), pinned by its own release tag.
 [build-system]
 requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"

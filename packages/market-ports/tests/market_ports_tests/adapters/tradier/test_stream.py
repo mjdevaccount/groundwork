@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from decimal import Decimal
@@ -18,6 +19,7 @@ import pytest
 
 from market_ports import Capability, Hooks, Quote, StreamError, Trade, VendorError
 from market_ports.adapters.tradier import TRADIER, tradier_provider
+from market_ports.adapters.tradier import stream as stream_module
 from market_ports.adapters.tradier.stream import frame_row, stream_rows, subscribe_message
 from market_ports.fetcher import Receipt
 from market_ports.hooks import ContractViolationEvent, DroppedEvent
@@ -292,3 +294,9 @@ async def test_stream_rows_directly() -> None:
         stream_rows(bound.context, ["ABC"], base_url="https://api.tradier.com/v1", connect=_connector(sock, []))
     )
     assert rows[0].bid == Decimal(1)
+
+
+def test_streaming_without_the_ws_extra_names_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, "websockets.asyncio.client", None)  # None in sys.modules: import raises
+    with pytest.raises(ImportError, match=r"needs the `ws` extra"):
+        stream_module._default_connect("wss://stream.invalid/v1/markets/events")

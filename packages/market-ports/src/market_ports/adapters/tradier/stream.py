@@ -225,7 +225,7 @@ async def open_session(ctx: FetchContext, base_url: str) -> str:
 def _default_connect(url: str) -> AbstractAsyncContextManager[WebSocketLike]:
     try:
         from websockets.asyncio.client import connect
-    except ImportError as exc:  # pragma: no cover - exercised by the core-only CI leg
+    except ImportError as exc:
         raise ImportError("streaming needs the `ws` extra: pip install 'market-ports[ws]'") from exc
     return cast("AbstractAsyncContextManager[WebSocketLike]", connect(url, max_size=None))
 

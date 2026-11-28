@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime as dt
 import email.utils
 import re
+import sys
 import traceback
 from decimal import Decimal
 from typing import Any, ClassVar
@@ -186,6 +187,12 @@ def test_cached_transport_wraps_hishel() -> None:
     from hishel.httpx import AsyncCacheTransport
 
     assert isinstance(cached_transport(), AsyncCacheTransport)
+
+
+def test_cached_transport_without_the_extra_names_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, "hishel.httpx", None)  # None in sys.modules: import raises
+    with pytest.raises(ImportError, match=r"needs the `cache` extra"):
+        cached_transport()
 
 
 class TestRequestShape:

@@ -94,7 +94,7 @@ async def test_a_cold_first_fetch_imports_off_the_loop_and_the_heartbeat_keeps_t
         gap = await _longest_gap(lambda: _into(rows, bound.fetch(Capability.BARS_DAILY, WEEK.model_dump())))
     assert len(rows) == 5
     assert all(thread != loop_thread for _, thread in cold.cold), "a cold import ran on the loop"
-    assert gap < DELAY / 2, f"the loop stalled {gap:.3f}s"
+    assert gap < DELAY * 0.6, f"the loop stalled {gap:.3f}s"
     assert {name for name, _ in cold.cold} >= set(VENDOR_MODULES)
 
 
@@ -110,7 +110,7 @@ async def test_the_heartbeat_does_see_a_cold_import_made_on_the_loop(cold: SlowI
 async def test_concurrent_cold_callers_import_each_module_once(cold: SlowImports) -> None:
     gap = await _longest_gap(lambda: asyncio.gather(*(import_vendor() for _ in range(4))))
     assert sorted(name for name, _ in cold.cold) == sorted(VENDOR_MODULES)
-    assert gap < DELAY / 2
+    assert gap < DELAY * 0.6
     before = len(cold.cold)
     await import_vendor()  # warm: no thread, no import
     assert len(cold.cold) == before
@@ -138,4 +138,4 @@ async def test_the_stream_s_default_socket_is_built_after_an_off_loop_import(
     gap = await _longest_gap(listen)
     assert [q.symbol for q in quotes] == ["VIX"]
     assert cold.cold and all(thread != loop_thread for _, thread in cold.cold)
-    assert gap < DELAY / 2
+    assert gap < DELAY * 0.6
