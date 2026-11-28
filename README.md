@@ -28,6 +28,29 @@ Pin the package's release tag and its subdirectory. The tag is `<package>-vX.Y.Z
 primitives-kit = { git = "https://github.com/mjdevaccount/groundwork", tag = "primitives-kit-v0.1.0", subdirectory = "packages/primitives-kit" }
 ```
 
+### Consuming several packages
+
+uv builds a package from this repository as a member of its workspace, so it resolves that
+package's siblings from the SAME commit, whatever tag their direct references name. uv refuses
+any other source for a workspace member. Pinning platform-kit at `platform-kit-v0.2.1` and
+pack-contracts at `pack-contracts-v0.1.0` is therefore two URLs for one package, and uv fails with
+"conflicting URLs". Pin every package you name directly at the tag of the newest one you need:
+
+```toml
+[tool.uv.sources]
+platform-kit = { git = "https://github.com/mjdevaccount/groundwork", tag = "platform-kit-v0.2.1", subdirectory = "packages/platform-kit" }
+pack-contracts = { git = "https://github.com/mjdevaccount/groundwork", tag = "platform-kit-v0.2.1", subdirectory = "packages/pack-contracts" }
+```
+
+A dependency of yours that names a sibling at its own tag, such as a pack built against
+`pack-contracts-v0.1.0`, is the same conflict. Resolve it once with
+`[tool.uv] override-dependencies` naming that URL.
+
+pip installs the tag each direct reference names, and uv installs the member's commit. They hold
+the same code because every release is checked: at each `<package>-vX.Y.Z` tag, every sibling the
+package names must have the same `src/` and `pyproject.toml` as at that sibling's named tag
+(`tests/test_internal_deps.py`, run by the release workflow before it builds).
+
 ## Developing
 
 ```bash
