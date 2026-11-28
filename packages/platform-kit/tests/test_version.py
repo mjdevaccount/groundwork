@@ -16,7 +16,9 @@ import platform_kit
 
 from .notify.files import POLICY
 
-SRC = Path(platform_kit.__file__).resolve().parent.parent
+#: The source tree, never `platform_kit.__file__`: a non-editable install (CI test-lowest) puts that in
+#: site-packages, beside the dist-info this test must not see.
+SRC = Path(__file__).resolve().parents[1] / "src"
 
 
 def test_installed_package_reports_its_metadata_version():
