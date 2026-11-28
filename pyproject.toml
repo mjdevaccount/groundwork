@@ -15,7 +15,7 @@ market-ports = { workspace = true }
 [dependency-groups]
 dev = [
     "primitives-kit",
-    "platform-kit[config,packs,plugins,service,sql]",
+    "platform-kit[config,dlt,packs,plugins,service,sql]",
     "pack-contracts",
     "market-ports[all]",
     "aiosqlite>=0.21",
@@ -25,13 +25,14 @@ dev = [
     "pytest>=9.2",
     "pytest-asyncio>=1.4",
     "pytest-cov>=7.0",
+    "pyyaml>=6.0",  # the Windmill template test reads the shipped script.yaml
     "testcontainers[postgres]>=4.10",
 ]
 lint = [
     "ruff>=0.14",
     "import-linter>=2.5",
     "primitives-kit",
-    "platform-kit[config,packs,plugins,service,sql]",
+    "platform-kit[config,dlt,packs,plugins,service,sql]",
     "pack-contracts",
     "market-ports[all]",
     "twine>=7.0",
@@ -41,7 +42,7 @@ lint = [
 ]
 types = [
     "primitives-kit",
-    "platform-kit[config,packs,plugins,service,sql]",
+    "platform-kit[config,dlt,packs,plugins,service,sql]",
     "pack-contracts",
     "market-ports[all]",
     "aiosqlite>=0.21",
@@ -53,6 +54,8 @@ types = [
     "pyright[nodejs]>=1.1.414",
     "pytest>=9.2",
     "pytest-asyncio>=1.4",
+    "pyyaml>=6.0",
+    "types-pyyaml>=6.0",
 ]
 
 [tool.pytest.ini_options]
@@ -105,6 +108,12 @@ convention = "google"
 "packages/{primitives-kit,platform-kit,pack-contracts}/**" = ["D"]
 "packages/market-ports/tests/**" = ["D"]
 "tests/**" = ["D"]
+# Windmill infers a step's input schema from main()'s signature; the shipped templates keep the
+# `param: dict = None` form Windmill scripts use (RUF013 would rewrite the schema), and main()'s
+# inputs stay positional-or-keyword, one per form field (PLR0917).
+"packages/platform-kit/src/platform_kit/windmill/_templates/*" = ["RUF013", "PLR0917"]
+# The lane verdict tables are written as dict(...) rows, one reading per line.
+"packages/platform-kit/tests/lanes/*" = ["C408", "E501"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports"]
@@ -131,6 +140,11 @@ files = [
     "tests",
 ]
 plugins = ["pydantic.mypy"]
+# The shipped Windmill step templates are DATA: copied into a consumer's Windmill tree and run there
+# (Windmill supplies httpx and wmill, and infers the step's input form from main()'s untyped
+# `param: dict = None` signature). The package never imports them; their test loads one by path.
+# The directory is private (`_templates`), which also keeps it out of `pyright --verifytypes`.
+exclude = ["packages/platform-kit/src/platform_kit/windmill/_templates/"]
 
 # platform-kit's suite came over from its first home with untyped test signatures. The bodies are
 # still checked (`check_untyped_defs`); only the signature rules are off, for that suite alone.

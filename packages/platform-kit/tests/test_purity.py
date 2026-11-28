@@ -36,6 +36,7 @@ DECLARED: dict[str | None, set[str]] = {
     "service": {"fastapi", "pydantic", "pydantic-settings", "sqlalchemy", "structlog"},
     "plugins": {"pluggy"},
     "packs": {"pluggy", "pack-contracts"},
+    "dlt": {"dlt", "structlog"},
 }
 
 #: module path (relative to the package, "/"-separated, no ".py"; a trailing "/" = the subpackage) -> its extra
@@ -48,6 +49,8 @@ MODULE_EXTRA: dict[str, str] = {
     "plugins": "plugins",
     "packs": "packs",
     "testing/plugin_conformance": "plugins",
+    "lanes/land": "dlt",
+    "lanes/destination": "dlt",
 }
 
 #: import root -> the distribution that installs it (a declared dependency, or the one that pulls it in)
@@ -62,14 +65,20 @@ ROOT_DIST: dict[str, str] = {
     "structlog": "structlog",
     "pluggy": "pluggy",
     "pack_contracts": "pack-contracts",
+    "dlt": "dlt",
 }
+
+#: shipped Windmill step templates: DATA the package copies into a consumer's tree and never imports
+#: (they run inside Windmill, which provides their imports). Every other file is checked.
+TEMPLATE_DIR = "windmill/_templates/"
 
 #: the conformance suite is a test helper: it runs under the consumer's pytest, never in production
 TEST_HELPER_ROOTS: dict[str, frozenset[str]] = {"testing/plugin_conformance": frozenset({"pytest"})}
 
 _CORE_PROBE = ["platform_kit", "platform_kit.registry", "platform_kit.stamp", "platform_kit.sqlkit",
                "platform_kit.notify", "platform_kit.watch", "platform_kit.watch.runner",
-               "platform_kit.watch.pager"]  # fmt: skip
+               "platform_kit.watch.pager", "platform_kit.lanes", "platform_kit.lanes.spec",
+               "platform_kit.lanes.gate", "platform_kit.lanes.freshness", "platform_kit.windmill"]  # fmt: skip
 
 
 # -- imports ---------------------------------------------------------------------------------------
@@ -160,7 +169,7 @@ def _loaded_third_party(modules: list[str]) -> list[str]:
 
 
 def test_every_import_is_stdlib_or_its_extras_declared_dependency() -> None:
-    files = sorted(SRC.rglob("*.py"))
+    files = sorted(p for p in SRC.rglob("*.py") if not _rel(p).startswith(TEMPLATE_DIR))
     assert len(files) > 20, f"no source found under {SRC}"
     offenders = set().union(*(_import_offences(p) for p in files))
     assert not offenders, sorted(offenders)
