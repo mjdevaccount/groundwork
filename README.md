@@ -8,7 +8,7 @@ the consumers that pin it.
 |---|---|---|
 | [`primitives-kit`](packages/primitives-kit) | shared contracts with no behaviour: the rate-budget protocol, its error tree, the vendor quota reading | pydantic |
 | [`pack-contracts`](packages/pack-contracts) | what a pack is written against: a pack manifest read without importing the pack, the pluggy hookspecs and markers, a ledger that holds the versioning rule | pydantic, pluggy |
-| [`platform-kit`](packages/platform-kit) | the service platform: typed config, one push path, a watchdog plane, a duplicate-guarded registry, a strict plugin loader, a FastAPI composition root, fingerprints, a Postgres rate budget, declared ingest lanes with a freshness verdict, shipped Windmill step templates | stdlib core; per-extra: sqlalchemy + primitives-kit, pydantic-settings, fastapi + structlog, pluggy, dlt + structlog |
+| [`platform-kit`](packages/platform-kit) | the service platform: typed config, one push path, a watchdog plane, a duplicate-guarded registry, a strict plugin loader, a FastAPI composition root, fingerprints, a Postgres rate budget, declared ingest lanes with a freshness verdict, shipped Windmill step templates, a push-quota policy reader with its CLI | stdlib core; per-extra: sqlalchemy + primitives-kit, pydantic-settings, fastapi + structlog, pluggy, dlt + structlog, pyyaml |
 | [`market-ports`](packages/market-ports) | typed market-data ports: frozen rows, a three-step fetcher, capability-mapped providers, fallback chains that name the answering tier, retries, rate budgets, a plugin registry, a recorded-payload contract kit, and public-vendor adapters | pydantic, httpx, stamina, pyrate-limiter, pluggy, primitives-kit; per-extra: hishel, websockets, yfinance, openpyxl |
 
 ## Layers

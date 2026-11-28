@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "about": [
+    "A push-quota policy, declared once: every sender that shares one push server's quota reads THIS",
+    "file instead of carrying its own copy of the numbers. Each reader's CI runs the shared cases file",
+    "through its own library, and the cases file pins this file by sha256 (LF-normalised), so an edit",
+    "here without its cases fails. To change the policy: edit here, update policy_sha256 in the cases",
+    "file (and the cases the change moves) in the same change.",
+    "WHY: a public push server gives an anonymous publisher a fixed number of messages per UTC day PER",
+    "SOURCE IP, shared by every sender behind that IP; spent by midday, every real page is refused."
+  ],
+  "quota": {
+    "daily_messages": 250,
+    "basis": "source ip, UTC day",
+    "account_path": "/v1/account",
+    "reserve": 75,
+    "reserve_note": "an ordinary push may not spend the last `reserve` messages of the UTC day; read from the destination (GET <base>/v1/account -> stats.messages_remaining). A probe that cannot answer is BLIND and blind fails OPEN: a lost page is worse than a noisy one.",
+    "reserve_exempt": {
+      "pager-heartbeat": "pager health: the page the reserve is kept FOR. A low quota is when the pager's own heartbeat is refused, so holding this page would hide the outage exactly when it is happening.",
+      "delivery-canary": "pager health: says the paging path is broken; it fires at most once per drill."
+    }
+  },
+  "publisher_cap": {
+    "per_utc_day": 40,
+    "counted_from": "the send ledger (layout.ledger_dir): one line per ACCEPTED push",
+    "exempt": {
+      "high-volume-feed": "a measured high-volume feed on its own topic: a cap of 40 would drop real messages. Bounded by the reserve instead."
+    }
+  },
+  "night": {
+    "tz": "Europe/Berlin",
+    "start_hour": 22,
+    "end_hour": 7,
+    "note": "start inclusive, end exclusive. A p2 inside the window is deferred to the 07:00 flush, where the replay budget (reserve) applies. Only a sender with a flush defers; one with none pushes."
+  },
+  "tiers": {
+    "p1": {"pushes": true, "capped": false, "reserve": false, "night_gate": false, "cooldown_s": 900,
+           "note": "wake the operator: never capped, never held. It is what the reserve is FOR. Nothing defaults to p1."},
+    "p2": {"pushes": true, "capped": true, "reserve": true, "night_gate": true, "cooldown_s": 3600,
+           "note": "ops attention: order is cap -> night defer -> reserve -> push. A hold needs somewhere to land (digest / held log); with none it pushes."},
+    "p3": {"pushes": false, "capped": false, "reserve": false, "night_gate": false, "cooldown_s": 0,
+           "note": "digest material: appended to the daily digest, never pushed on its own; with no digest to write it pushes at low priority."}
+  },
+  "layout": {
+    "state_dir": "the consumer's state directory",
+    "ledger_dir": "sent",
+    "ledger_path": "<state>/<ledger_dir>/<UTC YYYYMMDD>/<publisher>",
+    "ledger_line": "<UTC HH:MM:SS> <priority>",
+    "publisher_safe_chars": "A-Za-z0-9._-",
+    "publisher_max_len": 60,
+    "deferred_dir": "deferred",
+    "undelivered_dir": "undelivered",
+    "digest_file": "digest/lines"
+  }
+}

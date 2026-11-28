@@ -15,7 +15,7 @@ market-ports = { workspace = true }
 [dependency-groups]
 dev = [
     "primitives-kit",
-    "platform-kit[config,dlt,packs,plugins,service,sql]",
+    "platform-kit[alertmanager,config,dlt,packs,plugins,service,sql]",
     "pack-contracts",
     "market-ports[all]",
     "aiosqlite>=0.21",
@@ -32,7 +32,7 @@ lint = [
     "ruff>=0.14",
     "import-linter>=2.5",
     "primitives-kit",
-    "platform-kit[config,dlt,packs,plugins,service,sql]",
+    "platform-kit[alertmanager,config,dlt,packs,plugins,service,sql]",
     "pack-contracts",
     "market-ports[all]",
     "twine>=7.0",
@@ -42,7 +42,7 @@ lint = [
 ]
 types = [
     "primitives-kit",
-    "platform-kit[config,dlt,packs,plugins,service,sql]",
+    "platform-kit[alertmanager,config,dlt,packs,plugins,service,sql]",
     "pack-contracts",
     "market-ports[all]",
     "aiosqlite>=0.21",

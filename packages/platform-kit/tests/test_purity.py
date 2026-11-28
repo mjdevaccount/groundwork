@@ -37,6 +37,7 @@ DECLARED: dict[str | None, set[str]] = {
     "plugins": {"pluggy"},
     "packs": {"pluggy", "pack-contracts"},
     "dlt": {"dlt", "structlog"},
+    "alertmanager": {"pyyaml"},
 }
 
 #: module path (relative to the package, "/"-separated, no ".py"; a trailing "/" = the subpackage) -> its extra
@@ -51,6 +52,7 @@ MODULE_EXTRA: dict[str, str] = {
     "testing/plugin_conformance": "plugins",
     "lanes/land": "dlt",
     "lanes/destination": "dlt",
+    "notify/alertmanager": "alertmanager",
 }
 
 #: import root -> the distribution that installs it (a declared dependency, or the one that pulls it in)
@@ -66,17 +68,26 @@ ROOT_DIST: dict[str, str] = {
     "pluggy": "pluggy",
     "pack_contracts": "pack-contracts",
     "dlt": "dlt",
+    "yaml": "pyyaml",
 }
 
 #: shipped Windmill step templates: DATA the package copies into a consumer's tree and never imports
 #: (they run inside Windmill, which provides their imports). Every other file is checked.
 TEMPLATE_DIR = "windmill/_templates/"
 
+#: core module -> the extra modules it may reach INSIDE A FUNCTION BODY: a stdlib CLI
+#: whose one subcommand needs an extra (the CLI turns the missing extra into exit 2, never a pass).
+#: A module-level import along one of these edges is still an offence.
+#: The check is SYNTACTIC: a function CALLED at module scope is not caught here; the fresh-interpreter
+#: probe `_CORE_PROBE` (which imports notify.cli and notify.alertmanager) is what catches that load.
+LAZY_EXTRA_EDGES: dict[str, frozenset[str]] = {"notify/cli": frozenset({"notify/alertmanager"})}
+
 #: the conformance suite is a test helper: it runs under the consumer's pytest, never in production
 TEST_HELPER_ROOTS: dict[str, frozenset[str]] = {"testing/plugin_conformance": frozenset({"pytest"})}
 
 _CORE_PROBE = ["platform_kit", "platform_kit.registry", "platform_kit.stamp", "platform_kit.sqlkit",
-               "platform_kit.notify", "platform_kit.watch", "platform_kit.watch.runner",
+               "platform_kit.notify", "platform_kit.notify.cli", "platform_kit.notify.alertmanager",
+               "platform_kit.watch", "platform_kit.watch.runner",
                "platform_kit.watch.pager", "platform_kit.lanes", "platform_kit.lanes.spec",
                "platform_kit.lanes.gate", "platform_kit.lanes.freshness", "platform_kit.windmill"]  # fmt: skip
 
@@ -93,9 +104,22 @@ def _extra_of(rel: str) -> str | None:
     return None
 
 
-def _imports(path: pathlib.Path, rel: str) -> tuple[set[str], set[str]]:
+def _module_level(tree: ast.Module) -> list[ast.AST]:
+    """Every node outside a function or lambda body: what runs when the module is imported."""
+    out: list[ast.AST] = []
+    todo: list[ast.AST] = list(tree.body)
+    while todo:
+        node = todo.pop()
+        out.append(node)
+        if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda):
+            todo.extend(ast.iter_child_nodes(node))
+    return out
+
+
+def _imports(path: pathlib.Path, rel: str, *, module_level: bool = False) -> tuple[set[str], set[str]]:
     """(third-party roots, first-party module paths) imported ANYWHERE in the file, function bodies
-    included. Relative imports resolve against the module's package."""
+    included (`module_level=True`: only what runs at import time). Relative imports resolve against
+    the module's package."""
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     pkg = rel.split("/")[:-1]  # a module's package; for `x/__init__` that is `x` itself
     roots: set[str] = set()
@@ -104,7 +128,7 @@ def _imports(path: pathlib.Path, rel: str) -> tuple[set[str], set[str]]:
     def own(parts: list[str]) -> None:
         first.add("/".join(p for p in parts if p) or "__init__")
 
-    for node in ast.walk(tree):
+    for node in _module_level(tree) if module_level else ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 top, *rest = alias.name.split(".")
@@ -147,14 +171,17 @@ def _roots_for(rel: str) -> frozenset[str]:
     return frozenset(granted | TEST_HELPER_ROOTS.get(rel, frozenset()))
 
 
-def _import_offences(path: pathlib.Path) -> set[str]:
-    rel = _rel(path)
+def _import_offences(path: pathlib.Path, rel: str | None = None) -> set[str]:
+    rel = rel or _rel(path)
     roots, first = _imports(path, rel)
     allowed = set(sys.stdlib_module_names) | {"__future__"} | _roots_for(rel)
     bad = {f"{rel}: imports {r}" for r in roots if r not in allowed}
     src_extra = _extra_of(rel)
+    lazy = LAZY_EXTRA_EDGES.get(rel, frozenset())
     bad |= {f"{rel}: reaches into {t} ([{_module_extra(t)}])" for t in first
-            if not _may_use(src_extra, _module_extra(t))}  # fmt: skip
+            if not _may_use(src_extra, _module_extra(t)) and t not in lazy}  # fmt: skip
+    eager = _imports(path, rel, module_level=True)[1] & lazy
+    bad |= {f"{rel}: imports {t} ([{_module_extra(t)}]) at import time; only a function may" for t in eager}
     return bad
 
 
@@ -197,6 +224,27 @@ def test_the_import_checks_fire(tmp_path: pathlib.Path) -> None:
     assert "sqlalchemy" not in _roots_for("registry") and "sqlalchemy" in _roots_for("service/db")
     assert "pytest" in _roots_for("testing/plugin_conformance") and "pytest" not in _roots_for("plugins")
     assert "sqlalchemy" in _loaded_third_party(["platform_kit.budget"])
+
+
+def test_a_lazy_extra_edge_is_allowed_only_inside_a_function(tmp_path: pathlib.Path) -> None:
+    """Must-fire both ways for `LAZY_EXTRA_EDGES`: the CLI may reach the extra's module inside a
+    function, an import-time reach along the same edge is an offence, and the edge grants nothing
+    else (a function-body reach into another extra's module still fails)."""
+    cli = SRC / "notify" / "cli.py"
+    assert "notify/alertmanager" in _imports(cli, "notify/cli")[1], "the CLI no longer reaches the extra"
+    assert "notify/alertmanager" not in _imports(cli, "notify/cli", module_level=True)[1]
+    assert not _import_offences(cli)
+    eager = tmp_path / "notify" / "cli.py"
+    eager.parent.mkdir()
+    eager.write_text("from .alertmanager import am_night_findings\n", encoding="utf-8")
+    assert _imports(eager, "notify/cli", module_level=True)[1] == {"notify/alertmanager"}
+    assert _import_offences(eager, "notify/cli") == {
+        "notify/cli: imports notify/alertmanager ([alertmanager]) at import time; only a function may"
+    }
+    other = tmp_path / "other.py"
+    other.write_text("def f():\n    from .ledger import SqlLedger\ng = lambda: 1\n", encoding="utf-8")
+    assert _imports(other, "notify/cli", module_level=True) == (set(), set())
+    assert _import_offences(other, "notify/cli") == {"notify/cli: reaches into notify/ledger ([sql])"}
 
 
 # -- metadata --------------------------------------------------------------------------------------

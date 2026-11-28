@@ -6,6 +6,49 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.4.0]
+
+### Added
+
+- `platform_kit.notify.policy`, standard library only: THE reader of a push-quota policy file (a
+  daily quota with a reserve, a per-publisher cap, a night window, three tiers, the send-ledger
+  layout). `parse()` validates the union of every reader's refusals (every name that becomes a path
+  is one segment, the account path is one safe absolute URL path, counts are at most one day's
+  quota, the night window wraps midnight; `strict_night=True` for a 0..23 reader); `NtfyPolicy`
+  answers `decide()` (cap -> night defer -> reserve -> push; a blind quota probe fails open, a hold
+  with nowhere to land pushes), `wants_probe()`, `replay_budget()`, `ledger_rel()` and
+  `sent_today()` (None when the ledger cannot be read, never zero). `check_pin()` / `sha256_lf()`
+  hold a shared cases file's `policy_sha256` to the policy's LF-folded bytes; `run_case()`,
+  `case_failures()` and `case_rows()` run those cases here and flatten them for a shell test;
+  `shell_lines()` renders `_ENP_<NAME>='<v>'` lines for a shell library to eval.
+- `platform_kit.notify.publishers`, standard library only: the declared sender registry (`Sender`:
+  route, mode, the ledger publisher names it owns; an `uncounted` sender only with `owed`, a
+  `counted` one only with `counted_by`), `policy_findings()` (every exemption in the policy names a
+  declared publisher) and `uncounted()`.
+- `platform_kit.notify.alertmanager` (new extra `[alertmanager]`: PyYAML, imported only when a file
+  is judged): `am_night_findings()` holds an Alertmanager config's night mute to the policy's night
+  window minute by minute, and routes synthetic p1 / p2 / unlabelled alerts (plus every label value
+  the tree routes on) through the tree the way Alertmanager does, so a mute no alert lands on fails.
+  `landing_routes()` and `PROBES` are public.
+- `platform-kit-notify` (console script; also `python -m platform_kit.notify.cli`), standard library
+  only: `shell [POLICY]`, `rows CASES`, `check-pin POLICY CASES`, `check-copy FILE [POLICY]` (FILE compared with itself is BLIND, exit 2),
+  `am-night ALERTMANAGER_YML [--policy] [--interval]`, `senders [--registry] [--policy]`. Exit 0
+  clean, 1 findings, 2 BLIND (unreadable or invalid input, nothing configured, the missing extra);
+  a usage error is 2, never 1.
+- `platform_kit.notify` re-exports `NtfyPolicy`, `TierRule`, `Sender`, `POLICY_ENV` and
+  `REGISTRY_ENV`.
+
+### Notes
+
+- The package ships NO policy, cases file or registry: they are the consumer's data. A reader takes
+  a path, else `$PLATFORM_KIT_NOTIFY_POLICY` / `$PLATFORM_KIT_NOTIFY_PUBLISHERS`; neither is a
+  `ValueError` (the CLI's exit 2), never a packaged default. The CLI's `path` subcommand of the
+  earlier home of this code is gone with the packaged files, and `check-copy` compares FILE with
+  POLICY (or the env var's file), refusing as BLIND a FILE that IS that file.
+- `tests/test_purity.py` gains `LAZY_EXTRA_EDGES`: the stdlib CLI may reach `notify.alertmanager`
+  inside a function only (an import-time reach is still an offence, proven both ways).
+- Names the same sibling tags as 0.3.0 (pack-contracts-v0.1.0, primitives-kit-v0.1.0).
+
 ## [0.3.0]
 
 ### Added

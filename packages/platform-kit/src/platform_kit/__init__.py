@@ -6,7 +6,8 @@ Standard library only (import without an extra):
 - `stamp`: canonical JSON fingerprints.
 - `sqlkit`: table-name validation, one SAVEPOINT per fan-out member, jsonb text.
 - `notify`: `Notifier.notify(Notice) -> Delivery`, the one push path (dedup, budget, record, never
-  raises), with an in-memory fallback ledger.
+  raises), with an in-memory fallback ledger; the push-quota policy reader, the sender registry and
+  the `platform-kit-notify` CLI.
 - `watch`: the watchdog plane (spec, runner, pager).
 
 Behind an extra:
@@ -16,6 +17,7 @@ Behind an extra:
 - `[config]`: `config` (typed knobs with a class, a source and a fingerprint).
 - `[service]`: `service` (the FastAPI composition root).
 - `[plugins]`: `plugins` (the strict entry-point loader) and `testing.plugin_conformance`.
+- `[alertmanager]`: `notify.alertmanager` (an Alertmanager night mute judged against the policy).
 """
 
 from importlib.metadata import version
