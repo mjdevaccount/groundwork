@@ -1,0 +1,63 @@
+[project]
+name = "content-data"
+version = "0.4.0"
+description = "A content-source registry as data: content.yaml validated against kinds that plugins register, prompt-pack pins with one fingerprint, a conformance kit a domain runs over its own registry, a Gmail source, embed-result helpers and a session-bound SQL repository base."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+keywords = ["content", "ingest", "registry", "rag", "gmail", "pluggy", "pydantic"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Framework :: Pydantic :: 2",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
+]
+# The core: the registry (model, loader, kinds, plugins, packs, schema, configs), the ports, the
+# report hook and the test fakes. Every heavier integration is an extra, and an extra's library is
+# imported at module scope only by that extra's modules (the `content-core-is-light` contract).
+dependencies = [
+    "pydantic>=2.14",
+    "pyyaml>=6.0",
+    # The plugin loader, the Registry and the lane core (`platform_kit.lanes`).
+    "platform-kit[plugins] @ git+https://github.com/mjdevaccount/groundwork@platform-kit-v0.4.2#subdirectory=packages/platform-kit",
+    # Content items and data classes, prompt packs, the Embedder port.
+    "llm-ports>=1.26.0",
+]
+
+[project.urls]
+Repository = "https://github.com/mjdevaccount/groundwork"
+Changelog = "https://github.com/mjdevaccount/groundwork/blob/base/packages/content-data/CHANGELOG.md"
+
+[project.optional-dependencies]
+# `repositories.base.SqlRepository`.
+db = ["sqlalchemy[asyncio]>=2.0.36"]
+# The Gmail dlt source (`mail.sources`): the Google client, its transport, dlt, retries.
+gmail = [
+    "dlt>=1.27.2",
+    "google-auth[requests]>=2.40",
+    "google-api-python-client>=2.170",
+    "httplib2>=0.22",
+    "tenacity>=9.0",
+    "structlog>=24.4",
+]
+# A pack's golden-set grader and agent.yaml snapshot (`registry.packs`, imported inside functions).
+evals = ["pydantic-evals>=2.67", "pydantic-ai-slim>=2.67"]
+all = ["content-data[db,gmail,evals]"]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.metadata]
+# platform-kit above is a direct reference (no index carries it)
+allow-direct-references = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/content_data"]
