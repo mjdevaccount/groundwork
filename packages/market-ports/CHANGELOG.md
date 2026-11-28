@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.9.0]
+
+### Added
+
+- A response-body cap: `FetchContext.max_body` (and `Provider.max_body`, passed through `bind`),
+  `MAX_BODY_BYTES` (64 MiB) by default, None for no cap. `request` now reads each body (a redirect
+  hop's included) as a stream and refuses one over the cap as a `VendorError`, never retried,
+  reported to `on_attempt_failed` as `BodyTooLarge`; the response still reaches the observer and
+  its connection is released. The cap counts DECODED bytes, so a compressed body is held to what
+  it inflates to (a decompression bomb stops at the cap). A `Content-Length` over the cap is
+  refused before the body is read, except on a HEAD, a 204 or a 304, which carry no body. Before,
+  a body was read whole into memory whatever its size. The cap bounds `request` (and `get_json` /
+  `post_json`) only: a fetcher whose vendor library makes its own requests (yfinance) is outside
+  it. A `Provider` refuses a `max_body` below 1.
+
 ## [0.8.0]
 
 ### Changed
