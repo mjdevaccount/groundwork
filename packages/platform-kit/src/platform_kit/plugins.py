@@ -48,7 +48,7 @@ import logging
 from dataclasses import dataclass, field
 from importlib.metadata import entry_points as _installed
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, TypeVar
 
 import pluggy
 
@@ -58,6 +58,9 @@ if TYPE_CHECKING:
     from platform_kit.registry import Registry
 
 log: logging.Logger = logging.getLogger("platform_kit.plugins")
+
+#: collect()'s spec type. A TypeVar, not PEP 695 `def collect[S]`: the package's floor is 3.11.
+S = TypeVar("S")
 
 Stage = Literal["import", "register", "hook", "duplicate", "pin", "pending"]
 STAGES: tuple[str, ...] = ("import", "register", "hook", "duplicate", "pin", "pending")
@@ -164,7 +167,7 @@ def load(
     return loaded
 
 
-def collect[S](
+def collect(  # noqa: UP047 -- the 3.11 floor (S, above)
     pm: pluggy.PluginManager,
     hook: str,
     store: Registry[S],

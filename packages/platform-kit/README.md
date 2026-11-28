@@ -12,6 +12,10 @@ to its declared imports. The one exception is the notify CLI's file lookup: a po
 `$PLATFORM_KIT_NOTIFY_POLICY`, and a sender-registry path, else `$PLATFORM_KIT_NOTIFY_PUBLISHERS`
 (the package ships neither file; neither given is exit 2, never a default).
 
+Python 3.11 or newer. On 3.11 every extra installs except `sql` and `packs`: those name the
+first-party `primitives-kit` and `pack-contracts`, which require 3.12. CI runs the suite on 3.11
+(`py311`) as well as 3.12-3.14.
+
 ## The planes
 
 | module | what it is | extra |

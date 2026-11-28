@@ -223,7 +223,9 @@ def test_the_import_checks_fire(tmp_path: pathlib.Path) -> None:
     assert not _may_use("service", "sql")  # service does not install primitives-kit
     assert "sqlalchemy" not in _roots_for("registry") and "sqlalchemy" in _roots_for("service/db")
     assert "pytest" in _roots_for("testing/plugin_conformance") and "pytest" not in _roots_for("plugins")
-    assert "sqlalchemy" in _loaded_third_party(["platform_kit.budget"])
+    # notify.ledger, not budget: an [sql] module that loads without primitives-kit, so this check
+    # also runs on the 3.11 leg (where the first-party siblings, at >=3.12, are not installed).
+    assert "sqlalchemy" in _loaded_third_party(["platform_kit.notify.ledger"])
 
 
 def test_a_lazy_extra_edge_is_allowed_only_inside_a_function(tmp_path: pathlib.Path) -> None:

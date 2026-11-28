@@ -1,10 +1,10 @@
 [project]
 name = "platform-kit"
-version = "0.4.1"
+version = "0.4.2"
 description = "The general service platform: typed config knobs, a duplicate-guarded registry, a strict plugin loader, the push-notification pipeline and its quota-policy reader, the watchdog plane, a shared Postgres rate window, ingest lanes, shipped Windmill step templates and a FastAPI service chassis."
 readme = "README.md"
 license = "MIT"
-requires-python = ">=3.12"
+requires-python = ">=3.11"
 keywords = ["config", "registry", "plugins", "packs", "notifications", "watchdog", "rate-limit", "fastapi", "ingest", "dlt", "windmill", "alertmanager"]
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -14,6 +14,7 @@ classifiers = [
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",

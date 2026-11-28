@@ -4,7 +4,7 @@ The bool is `Delivery.delivered`, so a failed page leaves last_page_at NULL and 
 from __future__ import annotations
 
 import asyncio
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeVar
 
 import pytest
 
@@ -20,7 +20,10 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable
 
 
-def run[R](aw: Awaitable[R]) -> R:
+R = TypeVar("R")
+
+
+def run(aw: Awaitable[R]) -> R:  # noqa: UP047 -- the package's 3.11 floor (CI's py311 leg)
     async def _go() -> R:
         return await aw
 

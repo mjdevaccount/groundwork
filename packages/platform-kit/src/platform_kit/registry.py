@@ -28,9 +28,14 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator, MutableMapping
 from operator import attrgetter
+from typing import Generic, TypeVar
+
+# A TypeVar, not PEP 695 `class Registry[S]`: the package's floor is Python 3.11 (CI's py311 leg
+# imports every module there, so the newer syntax fails that leg at collection).
+S = TypeVar("S")
 
 
-class Registry[S](MutableMapping[str, S]):
+class Registry(MutableMapping[str, S], Generic[S]):  # noqa: UP046 -- the 3.11 floor (above)
     """Insertion-ordered id -> spec table with the duplicate guard on `add()`.
 
     `label` names the thing in the error ("watchdog id", "loop", ...); `key` extracts the id from a
