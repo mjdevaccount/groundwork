@@ -1,0 +1,276 @@
+{
+ "cases": [
+  {
+   "name": "an equity: every field, the percent dividend yield as a fraction",
+   "params": {
+    "symbols": [
+     "AAPL"
+    ]
+   },
+   "received_at": "2026-11-27T20:27:03Z",
+   "source": "yfinance",
+   "payload": {
+    "symbols": [
+     {
+      "symbol": "AAPL",
+      "vendor_symbol": "AAPL",
+      "found": true,
+      "info": {
+       "quoteType": "EQUITY",
+       "currency": "USD",
+       "currentPrice": 358.54,
+       "regularMarketPrice": 358.54,
+       "marketCap": 5210368901120,
+       "sharesOutstanding": 14532182000,
+       "averageVolume": 44086500,
+       "fiftyTwoWeekHigh": 360.83,
+       "fiftyTwoWeekLow": 243.42,
+       "trailingPE": 39.926506,
+       "forwardPE": 33.91177,
+       "beta": 1.089,
+       "dividendYield": 0.3,
+       "trailingAnnualDividendYield": 0.002981045,
+       "shortPercentOfFloat": 0.0099,
+       "profitMargins": 0.27604,
+       "revenueGrowth": 0.117
+      }
+     }
+    ]
+   },
+   "expect": [
+    {
+     "symbol": "AAPL",
+     "vendor_symbol": "AAPL",
+     "instrument_type": "EQUITY",
+     "currency": "USD",
+     "price": "358.54",
+     "market_cap": "5210368901120",
+     "shares_outstanding": 14532182000,
+     "average_volume": 44086500,
+     "high_52w": "360.83",
+     "low_52w": "243.42",
+     "pe_trailing": "39.926506",
+     "pe_forward": "33.91177",
+     "beta": "1.089",
+     "dividend_yield": "0.003",
+     "trailing_dividend_yield": "0.002981045",
+     "short_pct_float": "0.0099",
+     "profit_margin": "0.27604",
+     "revenue_growth": "0.117"
+    }
+   ]
+  },
+  {
+   "name": "a fund: no current price (the regular-market price stands in), no market cap or margins",
+   "params": {
+    "symbols": [
+     "ABC"
+    ]
+   },
+   "received_at": "2026-11-27T20:27:03Z",
+   "source": "yfinance",
+   "payload": {
+    "symbols": [
+     {
+      "symbol": "ABC",
+      "vendor_symbol": "ABC",
+      "found": true,
+      "info": {
+       "quoteType": "ETF",
+       "currency": "USD",
+       "regularMarketPrice": 728.32,
+       "sharesOutstanding": 917782016,
+       "averageVolume": 48869536,
+       "fiftyTwoWeekHigh": 781.62,
+       "fiftyTwoWeekLow": 629.28,
+       "trailingPE": 23.171015,
+       "dividendYield": 1.0,
+       "trailingAnnualDividendYield": 0.007900097
+      }
+     }
+    ]
+   },
+   "expect": [
+    {
+     "symbol": "ABC",
+     "vendor_symbol": "ABC",
+     "instrument_type": "ETF",
+     "currency": "USD",
+     "price": "728.32",
+     "shares_outstanding": 917782016,
+     "average_volume": 48869536,
+     "high_52w": "781.62",
+     "low_52w": "629.28",
+     "pe_trailing": "23.171015",
+     "dividend_yield": "0.01",
+     "trailing_dividend_yield": "0.007900097"
+    }
+   ]
+  },
+  {
+   "name": "a symbol Yahoo's summary answered 404 for: not_found",
+   "params": {
+    "symbols": [
+     "NOSUCHZZQ"
+    ]
+   },
+   "received_at": "2026-11-27T20:27:03Z",
+   "source": "yfinance",
+   "payload": {
+    "symbols": [
+     {
+      "symbol": "NOSUCHZZQ",
+      "vendor_symbol": "NOSUCHZZQ",
+      "found": false,
+      "info": {}
+     }
+    ]
+   },
+   "expect": [
+    {
+     "symbol": "NOSUCHZZQ",
+     "vendor_symbol": "NOSUCHZZQ",
+     "state": "not_found",
+     "detail": "Yahoo has no summary for the symbol"
+    }
+   ]
+  },
+  {
+   "name": "a non-finite ratio Yahoo writes as a string is unknown, not a number",
+   "params": {
+    "symbols": [
+     "AAPL"
+    ]
+   },
+   "received_at": "2026-11-27T20:27:03Z",
+   "source": "yfinance",
+   "payload": {
+    "symbols": [
+     {
+      "symbol": "AAPL",
+      "vendor_symbol": "AAPL",
+      "found": true,
+      "info": {
+       "quoteType": "EQUITY",
+       "currency": "USD",
+       "currentPrice": 358.54,
+       "regularMarketPrice": 358.54,
+       "marketCap": 5210368901120,
+       "sharesOutstanding": 14532182000,
+       "averageVolume": 44086500,
+       "fiftyTwoWeekHigh": 360.83,
+       "fiftyTwoWeekLow": 243.42,
+       "trailingPE": "Infinity",
+       "forwardPE": 33.91177,
+       "beta": 1.089,
+       "dividendYield": 0.3,
+       "trailingAnnualDividendYield": 0.002981045,
+       "shortPercentOfFloat": 0.0099,
+       "profitMargins": 0.27604,
+       "revenueGrowth": 0.117
+      }
+     }
+    ]
+   },
+   "expect": [
+    {
+     "symbol": "AAPL",
+     "vendor_symbol": "AAPL",
+     "instrument_type": "EQUITY",
+     "currency": "USD",
+     "price": "358.54",
+     "market_cap": "5210368901120",
+     "shares_outstanding": 14532182000,
+     "average_volume": 44086500,
+     "high_52w": "360.83",
+     "low_52w": "243.42",
+     "pe_forward": "33.91177",
+     "beta": "1.089",
+     "dividend_yield": "0.003",
+     "trailing_dividend_yield": "0.002981045",
+     "short_pct_float": "0.0099",
+     "profit_margin": "0.27604",
+     "revenue_growth": "0.117"
+    }
+   ]
+  },
+  {
+   "name": "drift: a market cap that is not a number",
+   "params": {
+    "symbols": [
+     "AAPL"
+    ]
+   },
+   "received_at": "2026-11-27T20:27:03Z",
+   "source": "yfinance",
+   "payload": {
+    "symbols": [
+     {
+      "symbol": "AAPL",
+      "vendor_symbol": "AAPL",
+      "found": true,
+      "info": {
+       "quoteType": "EQUITY",
+       "currency": "USD",
+       "currentPrice": 358.54,
+       "regularMarketPrice": 358.54,
+       "marketCap": "N/A",
+       "sharesOutstanding": 14532182000,
+       "averageVolume": 44086500,
+       "fiftyTwoWeekHigh": 360.83,
+       "fiftyTwoWeekLow": 243.42,
+       "trailingPE": 39.926506,
+       "forwardPE": 33.91177,
+       "beta": 1.089,
+       "dividendYield": 0.3,
+       "trailingAnnualDividendYield": 0.002981045,
+       "shortPercentOfFloat": 0.0099,
+       "profitMargins": 0.27604,
+       "revenueGrowth": 0.117
+      }
+     }
+    ]
+   },
+   "expect_violation": "not a number"
+  },
+  {
+   "name": "drift: a negative share count",
+   "params": {
+    "symbols": [
+     "AAPL"
+    ]
+   },
+   "received_at": "2026-11-27T20:27:03Z",
+   "source": "yfinance",
+   "payload": {
+    "symbols": [
+     {
+      "symbol": "AAPL",
+      "vendor_symbol": "AAPL",
+      "found": true,
+      "info": {
+       "quoteType": "EQUITY",
+       "currency": "USD",
+       "currentPrice": 358.54,
+       "regularMarketPrice": 358.54,
+       "marketCap": 5210368901120,
+       "sharesOutstanding": -1,
+       "averageVolume": 44086500,
+       "fiftyTwoWeekHigh": 360.83,
+       "fiftyTwoWeekLow": 243.42,
+       "trailingPE": 39.926506,
+       "forwardPE": 33.91177,
+       "beta": 1.089,
+       "dividendYield": 0.3,
+       "trailingAnnualDividendYield": 0.002981045,
+       "shortPercentOfFloat": 0.0099,
+       "profitMargins": 0.27604,
+       "revenueGrowth": 0.117
+      }
+     }
+    ]
+   },
+   "expect_violation": "sharesOutstanding"
+  }
+ ]
+}

@@ -1,9 +1,9 @@
 # The workspace gate. Every job starts from `permissions: {}` and grants only what it needs.
 #
 #   lint         ruff check + ruff format --check, import-linter (the layers between packages),
-#                actionlint + zizmor over the workflows
+#                vulture (market-ports), actionlint + zizmor over the workflows
 #   types        mypy --strict; pyright --verifytypes: every public name of every package typed
-#   pytest       the locked suite on 3.12 / 3.13 / 3.14, with a coverage floor (raised only), the
+#   pytest       the locked suite on 3.12 / 3.13 / 3.14, with coverage floors (raised only), the
 #                SQL stores against a real Postgres service (a missing database FAILS, never skips)
 #   test-lowest  each package at its declared dependency lower bounds (`--resolution lowest-direct`)
 #   build        an sdist + wheel per package, `twine check --strict`
@@ -49,6 +49,8 @@ jobs:
         run: uv run --no-sync lint-imports
       - name: actionlint
         run: uv run --no-sync actionlint
+      - name: vulture (market-ports dead code)
+        run: uv run --no-sync vulture
       - name: zizmor
         env:
           GH_TOKEN: ${{ github.token }} # online audits (impostor commits, known-vulnerable actions)
@@ -74,6 +76,8 @@ jobs:
         run: uv run --no-sync pyright --verifytypes platform_kit --ignoreexternal
       - name: pyright --verifytypes pack_contracts
         run: uv run --no-sync pyright --verifytypes pack_contracts --ignoreexternal
+      - name: pyright --verifytypes market_ports
+        run: uv run --no-sync pyright --verifytypes market_ports --ignoreexternal
 
   pytest:
     name: pytest (${{ matrix.python }})
@@ -114,12 +118,20 @@ jobs:
           PLATFORM_KIT_TEST_PG_REQUIRED: "1"
           PACK_CONTRACTS_LEDGER_HISTORY_REQUIRED: "1"
           GROUNDWORK_TAG_HISTORY_REQUIRED: "1" # tests/test_internal_deps.py: pip/uv sibling parity per release tag
-        run: uv run --no-sync pytest -q --cov --cov-report=term
+        run: uv run --no-sync pytest -q --cov --cov-report= --cov-fail-under=0
+      # One run, two floors (raised only): every package but market-ports at the pyproject's
+      # `fail_under`; market-ports at its own until it reaches that one.
+      - name: coverage floor (workspace)
+        run: uv run --no-sync coverage report --omit="packages/market-ports/*"
+      - name: coverage floor (market-ports)
+        env:
+          MARKET_PORTS_COVERAGE_FLOOR: "98.9"
+        run: uv run --no-sync coverage report --include="packages/market-ports/*" --precision=1 --fail-under="${MARKET_PORTS_COVERAGE_FLOOR}"
 
   # A plain (non-editable) install of each package at its lowest declared bounds, so the test
   # imports the built package, not the checkout, and a lower bound nobody ever ran is caught.
   test-lowest:
-    name: test-lowest (${{ matrix.package }}, 3.12)
+    name: test-lowest (${{ matrix.package }}${{ matrix.extras }}, 3.12)
     runs-on: *runner
     timeout-minutes: 10
     permissions:
@@ -141,6 +153,14 @@ jobs:
             with: ./packages/primitives-kit ./packages/pack-contracts
             test_deps: aiosqlite asyncpg httpx
             ignore_warning: "The anyio.abc.BlockingPortal alias is deprecated"
+          # Every extra at its floor, primitives-kit from the checkout; the suite is async.
+          - package: market-ports
+            extras: "[all]"
+            with: ./packages/primitives-kit
+          # The core alone, no extra: every core module imports and loads no extra's vendor.
+          - package: market-ports
+            with: ./packages/primitives-kit
+            tests: tests/market_ports_tests/contract/test_core_imports.py
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -155,7 +175,8 @@ jobs:
           MATRIX_EXTRAS: ${{ matrix.extras }}
           MATRIX_WITH: ${{ matrix.with }}
         run: |
-          reqs=("./packages/${MATRIX_PACKAGE}${MATRIX_EXTRAS}" "pytest>=9.2")
+          # pytest-asyncio in every leg: the root pytest config sets its `asyncio_mode` (--strict-config).
+          reqs=("./packages/${MATRIX_PACKAGE}${MATRIX_EXTRAS}" "pytest>=9.2" "pytest-asyncio>=1.4")
           read -ra with <<< "${MATRIX_WITH}"
           reqs=("${with[@]}" "${reqs[@]}")
           uv pip install --resolution lowest-direct "${reqs[@]}"
@@ -171,10 +192,11 @@ jobs:
         env:
           MATRIX_PACKAGE: ${{ matrix.package }}
           MATRIX_IGNORE_WARNING: ${{ matrix.ignore_warning }}
+          MATRIX_TESTS: ${{ matrix.tests || 'tests' }}
         run: |
           args=()
           if [ -n "${MATRIX_IGNORE_WARNING}" ]; then args=(-W "ignore:${MATRIX_IGNORE_WARNING}:DeprecationWarning"); fi
-          .venv/bin/python -m pytest -q -p no:cacheprovider "${args[@]}" "packages/${MATRIX_PACKAGE}/tests"
+          .venv/bin/python -m pytest -q -p no:cacheprovider "${args[@]}" "packages/${MATRIX_PACKAGE}/${MATRIX_TESTS}"
 
   build:
     name: build

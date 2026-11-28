@@ -1,0 +1,309 @@
+{
+ "cases": [
+  {
+   "name": "one-minute bars; epoch-second timestamps; volume kept",
+   "why": "the series body's bar list, plus vwap",
+   "params": {
+    "symbols": [
+     "abc"
+    ],
+    "start": "2025-05-31T00:00:00Z",
+    "end": "2025-06-01T00:00:00Z",
+    "interval_s": 60
+   },
+   "received_at": "2025-05-31T14:02:00Z",
+   "source": "tradier",
+   "payload": {
+    "bars": [
+     {
+      "symbol": "ABC",
+      "body": {
+       "series": {
+        "data": [
+         {
+          "time": "2025-05-31T10:00:00",
+          "timestamp": 1748700000,
+          "price": 590.2,
+          "open": 590.1,
+          "high": 590.5,
+          "low": 589.9,
+          "close": 590.3,
+          "volume": 12000,
+          "vwap": 590.21
+         },
+         {
+          "time": "2025-05-31T10:01:00",
+          "timestamp": 1748700060,
+          "price": 590.5,
+          "open": 590.3,
+          "high": 590.8,
+          "low": 590.2,
+          "close": 590.7,
+          "volume": 9000,
+          "vwap": 590.52
+         }
+        ]
+       }
+      }
+     }
+    ]
+   },
+   "expect": [
+    {
+     "symbol": "ABC",
+     "vendor_symbol": "ABC",
+     "interval_s": 60,
+     "ts_event": "2025-05-31T14:00:00Z",
+     "adjustment": "raw",
+     "open": "590.1",
+     "high": "590.5",
+     "low": "589.9",
+     "close": "590.3",
+     "vwap": "590.21",
+     "volume": 12000
+    },
+    {
+     "symbol": "ABC",
+     "vendor_symbol": "ABC",
+     "interval_s": 60,
+     "ts_event": "2025-05-31T14:01:00Z",
+     "adjustment": "raw",
+     "open": "590.3",
+     "high": "590.8",
+     "low": "590.2",
+     "close": "590.7",
+     "vwap": "590.52",
+     "volume": 9000
+    }
+   ]
+  },
+  {
+   "name": "one bar as a bare object; five-minute interval; no volume is None",
+   "why": "the single-object shape",
+   "params": {
+    "symbols": [
+     "ABC"
+    ],
+    "start": "2025-05-31T00:00:00Z",
+    "end": "2025-06-01T00:00:00Z",
+    "interval_s": 300
+   },
+   "received_at": "2025-05-31T14:10:00Z",
+   "source": "tradier",
+   "payload": {
+    "bars": [
+     {
+      "symbol": "ABC",
+      "body": {
+       "series": {
+        "data": {
+         "timestamp": 1748700000,
+         "open": 1,
+         "high": 2,
+         "low": 1,
+         "close": 2
+        }
+       }
+      }
+     }
+    ]
+   },
+   "expect": [
+    {
+     "symbol": "ABC",
+     "vendor_symbol": "ABC",
+     "interval_s": 300,
+     "ts_event": "2025-05-31T14:00:00Z",
+     "adjustment": "raw",
+     "open": "1",
+     "high": "2",
+     "low": "1",
+     "close": "2"
+    }
+   ]
+  },
+  {
+   "name": "no bar in range is a no_data status; a bar with no timestamp is left out and counted",
+   "why": "an empty series, and a bar with no timestamp",
+   "params": {
+    "symbols": [
+     "ABC"
+    ],
+    "start": "2026-11-10T00:00:00Z",
+    "end": "2026-11-11T00:00:00Z",
+    "interval_s": 60
+   },
+   "received_at": "2025-05-31T14:10:00Z",
+   "source": "tradier",
+   "payload": {
+    "bars": [
+     {
+      "symbol": "ABC",
+      "body": {
+       "series": {
+        "data": [
+         {
+          "open": 1
+         }
+        ]
+       }
+      }
+     }
+    ]
+   },
+   "expect": [
+    {
+     "symbol": "ABC",
+     "vendor_symbol": "ABC",
+     "state": "no_data",
+     "detail": "Tradier /markets/timesales answered no bar in the range"
+    }
+   ],
+   "expect_dropped": {
+    "no_timestamp": 1
+   }
+  },
+  {
+   "name": "series: null is a no_data status",
+   "params": {
+    "symbols": [
+     "ABC"
+    ],
+    "start": "2026-11-10T00:00:00Z",
+    "end": "2026-11-11T00:00:00Z",
+    "interval_s": 60
+   },
+   "received_at": "2025-05-31T14:10:00Z",
+   "source": "tradier",
+   "payload": {
+    "bars": [
+     {
+      "symbol": "ABC",
+      "body": {
+       "series": null
+      }
+     }
+    ]
+   },
+   "expect": [
+    {
+     "symbol": "ABC",
+     "vendor_symbol": "ABC",
+     "state": "no_data",
+     "detail": "Tradier /markets/timesales answered no bar in the range"
+    }
+   ]
+  },
+  {
+   "name": "high below low is not a bar",
+   "params": {
+    "symbols": [
+     "ABC"
+    ],
+    "start": "2025-05-31T00:00:00Z",
+    "end": "2025-06-01T00:00:00Z",
+    "interval_s": 60
+   },
+   "received_at": "2025-05-31T14:10:00Z",
+   "source": "tradier",
+   "payload": {
+    "bars": [
+     {
+      "symbol": "ABC",
+      "body": {
+       "series": {
+        "data": [
+         {
+          "timestamp": 1748700000,
+          "open": 1,
+          "high": 1,
+          "low": 2,
+          "close": 1
+         }
+        ]
+       }
+      }
+     }
+    ]
+   },
+   "expect_violation": "high"
+  },
+  {
+   "name": "boundary: a bar at `start` is in, a bar at `end` is out (half-open)",
+   "why": "Tradier's timesales bounds are inclusive minutes; the adapter filters to [start, end)",
+   "params": {
+    "symbols": [
+     "ABC"
+    ],
+    "start": "2026-11-10T14:30:00Z",
+    "end": "2026-11-10T14:32:00Z",
+    "interval_s": 60
+   },
+   "received_at": "2026-11-10T21:00:00Z",
+   "source": "tradier",
+   "payload": {
+    "bars": [
+     {
+      "symbol": "ABC",
+      "body": {
+       "series": {
+        "data": [
+         {
+          "timestamp": 1794321000,
+          "open": 1,
+          "high": 1,
+          "low": 1,
+          "close": 1,
+          "volume": 10
+         },
+         {
+          "timestamp": 1794321060,
+          "open": 1,
+          "high": 1,
+          "low": 1,
+          "close": 1,
+          "volume": 10
+         },
+         {
+          "timestamp": 1794321120,
+          "open": 1,
+          "high": 1,
+          "low": 1,
+          "close": 1,
+          "volume": 10
+         }
+        ]
+       }
+      }
+     }
+    ]
+   },
+   "expect": [
+    {
+     "symbol": "ABC",
+     "vendor_symbol": "ABC",
+     "interval_s": 60,
+     "ts_event": "2026-11-10T14:30:00Z",
+     "adjustment": "raw",
+     "open": "1",
+     "high": "1",
+     "low": "1",
+     "close": "1",
+     "volume": 10
+    },
+    {
+     "symbol": "ABC",
+     "vendor_symbol": "ABC",
+     "interval_s": 60,
+     "ts_event": "2026-11-10T14:31:00Z",
+     "adjustment": "raw",
+     "open": "1",
+     "high": "1",
+     "low": "1",
+     "close": "1",
+     "volume": 10
+    }
+   ]
+  }
+ ]
+}

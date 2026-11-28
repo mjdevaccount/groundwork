@@ -10,17 +10,20 @@ members = ["packages/*"]
 primitives-kit = { workspace = true }
 platform-kit = { workspace = true }
 pack-contracts = { workspace = true }
+market-ports = { workspace = true }
 
 [dependency-groups]
 dev = [
     "primitives-kit",
     "platform-kit[config,packs,plugins,service,sql]",
     "pack-contracts",
+    "market-ports[all]",
     "aiosqlite>=0.21",
     "asyncpg>=0.30",
     "httpx2",
     "packaging>=24",
     "pytest>=9.2",
+    "pytest-asyncio>=1.4",
     "pytest-cov>=7.0",
     "testcontainers[postgres]>=4.10",
 ]
@@ -30,7 +33,9 @@ lint = [
     "primitives-kit",
     "platform-kit[config,packs,plugins,service,sql]",
     "pack-contracts",
+    "market-ports[all]",
     "twine>=7.0",
+    "vulture>=2.16",
     "actionlint-py==1.7.12.25",
     "zizmor==1.33.1",
 ]
@@ -38,6 +43,7 @@ types = [
     "primitives-kit",
     "platform-kit[config,packs,plugins,service,sql]",
     "pack-contracts",
+    "market-ports[all]",
     "aiosqlite>=0.21",
     "asyncpg>=0.30",
     "httpx2",
@@ -46,20 +52,26 @@ types = [
     "packaging>=24",
     "pyright[nodejs]>=1.1.414",
     "pytest>=9.2",
+    "pytest-asyncio>=1.4",
 ]
 
 [tool.pytest.ini_options]
 addopts = ["--strict-markers", "--strict-config", "-ra", "--import-mode=importlib"]
 testpaths = ["packages", "tests"]
 xfail_strict = true
+# market-ports' suite is async (pytest-asyncio); no other package has an async test.
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 filterwarnings = ["error"]
 
 [tool.coverage.run]
 branch = true
-source = ["primitives_kit", "platform_kit", "pack_contracts"]
+source = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports"]
 
 [tool.coverage.report]
-# Raised only, never lowered.
+# Raised only, never lowered. It holds every package but market-ports, which arrived at 98.9% and
+# keeps its own floor until it reaches this one: CI's `pytest` job reports the two apart
+# (`--omit` here, `--include` with MARKET_PORTS_COVERAGE_FLOOR there, also raised only).
 fail_under = 100
 show_missing = true
 skip_covered = true
@@ -70,8 +82,12 @@ line-length = 120
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "PT", "DTZ", "PL", "C4", "PIE", "RET", "TC"]
-ignore = ["PLR2004", "PT018"]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "PT", "DTZ", "PL", "C4", "PIE", "RET", "TC", "D"]
+# D105/D107: magic methods and `__init__` are documented on the class (Google style).
+ignore = ["PLR2004", "PT018", "D105", "D107"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
 
 [tool.ruff.lint.per-file-ignores]
 # platform-kit: public signatures whose keyword arguments are the API (argument count), and imports
@@ -80,9 +96,25 @@ ignore = ["PLR2004", "PT018"]
 # FastAPI and pydantic read these annotations at runtime, so the imports cannot move under
 # TYPE_CHECKING.
 "packages/platform-kit/src/platform_kit/{config,service}/*" = ["TC001", "TC002", "TC003"]
+# market-ports: frozen pydantic rows and queries read their annotations at runtime (TC); each adapter
+# imports its vendor library on first fetch so every entry point loads on a core-only install
+# (PLC0415); public factory signatures whose keyword arguments are the API (PLR0913); long table
+# rows in docstrings (E501). Its docstrings follow the Google convention (D), source only.
+"packages/market-ports/**" = ["TC001", "TC002", "TC003", "PLC0415", "PLR0913", "E501"]
+# The docstring rules (D) hold market-ports' source alone: the other packages never carried them.
+"packages/{primitives-kit,platform-kit,pack-contracts}/**" = ["D"]
+"packages/market-ports/tests/**" = ["D"]
+"tests/**" = ["D"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["primitives_kit", "platform_kit", "pack_contracts"]
+known-first-party = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports"]
+
+# Dead code in market-ports (its first home's gate): the package and its tests (tests count as use).
+# At 80% it reports unreachable code and unused arguments; public row fields read only by consumers
+# sit below that line by design.
+[tool.vulture]
+paths = ["packages/market-ports/src", "packages/market-ports/tests"]
+min_confidence = 80
 
 [tool.mypy]
 strict = true
@@ -94,6 +126,8 @@ files = [
     "packages/platform-kit/tests",
     "packages/pack-contracts/src",
     "packages/pack-contracts/tests",
+    "packages/market-ports/src",
+    "packages/market-ports/tests",
     "tests",
 ]
 plugins = ["pydantic.mypy"]
@@ -110,11 +144,23 @@ disallow_incomplete_defs = false
 disallow_untyped_calls = false
 check_untyped_defs = true
 
+# market-ports' suite came over from its first home with its tests outside mypy. They are checked
+# now, with the error codes they still raise switched off for that suite alone (36 findings on the
+# move). Ratchet: fix a code's findings and drop it from the list; this override shrinks, never grows.
+[[tool.mypy.overrides]]
+module = ["market_ports_tests", "market_ports_tests.*"]
+disable_error_code = ["arg-type", "attr-defined", "import-untyped", "no-any-return", "override", "union-attr", "unused-ignore", "var-annotated"]
+
+# market-ports' adapters import these vendor libraries lazily and treat them as untyped.
+[[tool.mypy.overrides]]
+module = ["yfinance.*", "openpyxl.*"]
+ignore_missing_imports = true
+
 # The layers between the workspace packages (bottom-up). primitives-kit is the floor: it imports no
 # other first-party package, so any library can depend on it without a cycle. A package added
 # here joins the contract in the same change that adds it.
 [tool.importlinter]
-root_packages = ["primitives_kit", "platform_kit", "pack_contracts"]
+root_packages = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports"]
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
@@ -141,3 +187,55 @@ name = "pack_contracts imports no first-party library but the floor"
 type = "forbidden"
 source_modules = ["pack_contracts"]
 forbidden_modules = ["platform_kit", "llm_ports", "content_data", "market_ports"]
+
+# market_ports sits on the floor alone: a market-data library needs no service platform and no pack.
+[[tool.importlinter.contracts]]
+id = "market"
+name = "market_ports imports no first-party library but the floor"
+type = "forbidden"
+source_modules = ["market_ports"]
+forbidden_modules = ["platform_kit", "pack_contracts", "llm_ports", "content_data"]
+
+# market-ports' own layers, bottom-up. `|` separates siblings that may not import each other.
+[[tool.importlinter.contracts]]
+id = "market-layers"
+name = "market_ports layers: adapters | testing > chain | registry > provider > fetcher > http | credentials > hooks > queries | incremental > errors | models | capabilities"
+type = "layers"
+containers = ["market_ports"]
+layers = [
+    "adapters | testing",
+    "chain | registry",
+    "provider",
+    "fetcher",
+    "http | credentials",
+    "hooks",
+    "queries | incremental",
+    "errors | models | capabilities",
+]
+
+[[tool.importlinter.contracts]]
+id = "market-rows-are-pure"
+name = "market_ports rows, capabilities and errors import no I/O library"
+type = "forbidden"
+source_modules = [
+    "market_ports.models",
+    "market_ports.capabilities",
+    "market_ports.errors",
+    "market_ports.hooks",
+    "market_ports.queries",
+    "market_ports.incremental",
+]
+forbidden_modules = ["httpx", "stamina", "pyrate_limiter", "pluggy", "hishel", "websockets"]
+
+[[tool.importlinter.contracts]]
+id = "market-adapters-independent"
+name = "one market_ports adapter never imports another"
+type = "independence"
+modules = [
+    "market_ports.adapters.tradier",
+    "market_ports.adapters.yahoo",
+    "market_ports.adapters.fred",
+    "market_ports.adapters.cboe",
+    "market_ports.adapters.ssga",
+    "market_ports.adapters.forexfactory",
+]

@@ -1,0 +1,480 @@
+{
+ "cases": [
+  {
+   "name": "OHLC files and a one-column file (VVIX), newest sessions",
+   "params": {
+    "symbols": [
+     "VIX",
+     "VIX9D",
+     "VIX3M",
+     "VIX1D",
+     "VVIX"
+    ],
+    "start": "2000-01-03T00:00:00Z",
+    "end": "2026-11-12T00:00:00Z",
+    "interval_s": 86400
+   },
+   "received_at": "2026-11-11T17:41:17Z",
+   "source": "cboe",
+   "payload": {
+    "VIX": "DATE,OPEN,HIGH,LOW,CLOSE\n11/03/2026,21.660000,21.910000,20.290000,20.830000\n11/04/2026,19.200000,19.220000,16.570000,16.610000\n11/05/2026,17.140000,28.360000,16.700000,28.180000\n11/06/2026,27.680000,27.760000,23.470000,25.640000\n11/09/2026,25.080000,25.080000,19.640000,19.920000\n11/10/2026,19.760000,21.610000,19.290000,19.460000\n",
+    "VIX9D": "DATE,OPEN,HIGH,LOW,CLOSE\n11/03/2026,22.000000,22.230000,21.100000,21.960000\n11/04/2026,17.480000,18.120000,15.150000,15.190000\n11/05/2026,16.350000,32.950000,16.350000,32.660000\n11/06/2026,29.580000,29.800000,24.940000,27.180000\n11/09/2026,24.710000,24.710000,19.400000,19.880000\n11/10/2026,21.630000,21.760000,18.340000,18.540000\n",
+    "VIX3M": "DATE,OPEN,HIGH,LOW,CLOSE\n11/03/2026,21.470000,21.550000,21.010000,21.270000\n11/04/2026,19.660000,19.740000,18.770000,18.800000\n11/05/2026,19.230000,25.650000,19.230000,25.550000\n11/06/2026,24.600000,24.710000,22.980000,24.600000\n11/09/2026,23.200000,23.200000,20.780000,20.850000\n11/10/2026,21.780000,21.850000,20.540000,20.640000\n",
+    "VIX1D": "DATE,OPEN,HIGH,LOW,CLOSE\n11/03/2026,12.540000,23.220000,12.160000,23.220000\n11/04/2026,12.910000,13.540000,11.030000,12.080000\n11/05/2026,10.780000,36.810000,10.720000,36.800000\n11/06/2026,23.070000,31.010000,20.750000,28.730000\n11/09/2026,16.300000,17.680000,12.630000,17.310000\n11/10/2026,15.620000,15.900000,12.090000,13.950000\n",
+    "VVIX": "DATE,VVIX\n11/03/2026,107.400000\n11/04/2026,90.410000\n11/05/2026,134.990000\n11/06/2026,121.940000\n11/09/2026,98.430000\n11/10/2026,96.630000\n"
+   },
+   "expect": [
+    {
+     "symbol": "VIX",
+     "vendor_symbol": "VIX",
+     "interval_s": 86400,
+     "ts_event": "2026-11-03T00:00:00Z",
+     "trade_date": "2026-11-03",
+     "adjustment": "raw",
+     "open": "21.660000",
+     "high": "21.910000",
+     "low": "20.290000",
+     "close": "20.830000"
+    },
+    {
+     "symbol": "VIX",
+     "vendor_symbol": "VIX",
+     "interval_s": 86400,
+     "ts_event": "2026-11-04T00:00:00Z",
+     "trade_date": "2026-11-04",
+     "adjustment": "raw",
+     "open": "19.200000",
+     "high": "19.220000",
+     "low": "16.570000",
+     "close": "16.610000"
+    },
+    {
+     "symbol": "VIX",
+     "vendor_symbol": "VIX",
+     "interval_s": 86400,
+     "ts_event": "2026-11-05T00:00:00Z",
+     "trade_date": "2026-11-05",
+     "adjustment": "raw",
+     "open": "17.140000",
+     "high": "28.360000",
+     "low": "16.700000",
+     "close": "28.180000"
+    },
+    {
+     "symbol": "VIX",
+     "vendor_symbol": "VIX",
+     "interval_s": 86400,
+     "ts_event": "2026-11-06T00:00:00Z",
+     "trade_date": "2026-11-06",
+     "adjustment": "raw",
+     "open": "27.680000",
+     "high": "27.760000",
+     "low": "23.470000",
+     "close": "25.640000"
+    },
+    {
+     "symbol": "VIX",
+     "vendor_symbol": "VIX",
+     "interval_s": 86400,
+     "ts_event": "2026-11-09T00:00:00Z",
+     "trade_date": "2026-11-09",
+     "adjustment": "raw",
+     "open": "25.080000",
+     "high": "25.080000",
+     "low": "19.640000",
+     "close": "19.920000"
+    },
+    {
+     "symbol": "VIX",
+     "vendor_symbol": "VIX",
+     "interval_s": 86400,
+     "ts_event": "2026-11-10T00:00:00Z",
+     "trade_date": "2026-11-10",
+     "adjustment": "raw",
+     "open": "19.760000",
+     "high": "21.610000",
+     "low": "19.290000",
+     "close": "19.460000"
+    },
+    {
+     "symbol": "VIX9D",
+     "vendor_symbol": "VIX9D",
+     "interval_s": 86400,
+     "ts_event": "2026-11-03T00:00:00Z",
+     "trade_date": "2026-11-03",
+     "adjustment": "raw",
+     "open": "22.000000",
+     "high": "22.230000",
+     "low": "21.100000",
+     "close": "21.960000"
+    },
+    {
+     "symbol": "VIX9D",
+     "vendor_symbol": "VIX9D",
+     "interval_s": 86400,
+     "ts_event": "2026-11-04T00:00:00Z",
+     "trade_date": "2026-11-04",
+     "adjustment": "raw",
+     "open": "17.480000",
+     "high": "18.120000",
+     "low": "15.150000",
+     "close": "15.190000"
+    },
+    {
+     "symbol": "VIX9D",
+     "vendor_symbol": "VIX9D",
+     "interval_s": 86400,
+     "ts_event": "2026-11-05T00:00:00Z",
+     "trade_date": "2026-11-05",
+     "adjustment": "raw",
+     "open": "16.350000",
+     "high": "32.950000",
+     "low": "16.350000",
+     "close": "32.660000"
+    },
+    {
+     "symbol": "VIX9D",
+     "vendor_symbol": "VIX9D",
+     "interval_s": 86400,
+     "ts_event": "2026-11-06T00:00:00Z",
+     "trade_date": "2026-11-06",
+     "adjustment": "raw",
+     "open": "29.580000",
+     "high": "29.800000",
+     "low": "24.940000",
+     "close": "27.180000"
+    },
+    {
+     "symbol": "VIX9D",
+     "vendor_symbol": "VIX9D",
+     "interval_s": 86400,
+     "ts_event": "2026-11-09T00:00:00Z",
+     "trade_date": "2026-11-09",
+     "adjustment": "raw",
+     "open": "24.710000",
+     "high": "24.710000",
+     "low": "19.400000",
+     "close": "19.880000"
+    },
+    {
+     "symbol": "VIX9D",
+     "vendor_symbol": "VIX9D",
+     "interval_s": 86400,
+     "ts_event": "2026-11-10T00:00:00Z",
+     "trade_date": "2026-11-10",
+     "adjustment": "raw",
+     "open": "21.630000",
+     "high": "21.760000",
+     "low": "18.340000",
+     "close": "18.540000"
+    },
+    {
+     "symbol": "VIX3M",
+     "vendor_symbol": "VIX3M",
+     "interval_s": 86400,
+     "ts_event": "2026-11-03T00:00:00Z",
+     "trade_date": "2026-11-03",
+     "adjustment": "raw",
+     "open": "21.470000",
+     "high": "21.550000",
+     "low": "21.010000",
+     "close": "21.270000"
+    },
+    {
+     "symbol": "VIX3M",
+     "vendor_symbol": "VIX3M",
+     "interval_s": 86400,
+     "ts_event": "2026-11-04T00:00:00Z",
+     "trade_date": "2026-11-04",
+     "adjustment": "raw",
+     "open": "19.660000",
+     "high": "19.740000",
+     "low": "18.770000",
+     "close": "18.800000"
+    },
+    {
+     "symbol": "VIX3M",
+     "vendor_symbol": "VIX3M",
+     "interval_s": 86400,
+     "ts_event": "2026-11-05T00:00:00Z",
+     "trade_date": "2026-11-05",
+     "adjustment": "raw",
+     "open": "19.230000",
+     "high": "25.650000",
+     "low": "19.230000",
+     "close": "25.550000"
+    },
+    {
+     "symbol": "VIX3M",
+     "vendor_symbol": "VIX3M",
+     "interval_s": 86400,
+     "ts_event": "2026-11-06T00:00:00Z",
+     "trade_date": "2026-11-06",
+     "adjustment": "raw",
+     "open": "24.600000",
+     "high": "24.710000",
+     "low": "22.980000",
+     "close": "24.600000"
+    },
+    {
+     "symbol": "VIX3M",
+     "vendor_symbol": "VIX3M",
+     "interval_s": 86400,
+     "ts_event": "2026-11-09T00:00:00Z",
+     "trade_date": "2026-11-09",
+     "adjustment": "raw",
+     "open": "23.200000",
+     "high": "23.200000",
+     "low": "20.780000",
+     "close": "20.850000"
+    },
+    {
+     "symbol": "VIX3M",
+     "vendor_symbol": "VIX3M",
+     "interval_s": 86400,
+     "ts_event": "2026-11-10T00:00:00Z",
+     "trade_date": "2026-11-10",
+     "adjustment": "raw",
+     "open": "21.780000",
+     "high": "21.850000",
+     "low": "20.540000",
+     "close": "20.640000"
+    },
+    {
+     "symbol": "VIX1D",
+     "vendor_symbol": "VIX1D",
+     "interval_s": 86400,
+     "ts_event": "2026-11-03T00:00:00Z",
+     "trade_date": "2026-11-03",
+     "adjustment": "raw",
+     "open": "12.540000",
+     "high": "23.220000",
+     "low": "12.160000",
+     "close": "23.220000"
+    },
+    {
+     "symbol": "VIX1D",
+     "vendor_symbol": "VIX1D",
+     "interval_s": 86400,
+     "ts_event": "2026-11-04T00:00:00Z",
+     "trade_date": "2026-11-04",
+     "adjustment": "raw",
+     "open": "12.910000",
+     "high": "13.540000",
+     "low": "11.030000",
+     "close": "12.080000"
+    },
+    {
+     "symbol": "VIX1D",
+     "vendor_symbol": "VIX1D",
+     "interval_s": 86400,
+     "ts_event": "2026-11-05T00:00:00Z",
+     "trade_date": "2026-11-05",
+     "adjustment": "raw",
+     "open": "10.780000",
+     "high": "36.810000",
+     "low": "10.720000",
+     "close": "36.800000"
+    },
+    {
+     "symbol": "VIX1D",
+     "vendor_symbol": "VIX1D",
+     "interval_s": 86400,
+     "ts_event": "2026-11-06T00:00:00Z",
+     "trade_date": "2026-11-06",
+     "adjustment": "raw",
+     "open": "23.070000",
+     "high": "31.010000",
+     "low": "20.750000",
+     "close": "28.730000"
+    },
+    {
+     "symbol": "VIX1D",
+     "vendor_symbol": "VIX1D",
+     "interval_s": 86400,
+     "ts_event": "2026-11-09T00:00:00Z",
+     "trade_date": "2026-11-09",
+     "adjustment": "raw",
+     "open": "16.300000",
+     "high": "17.680000",
+     "low": "12.630000",
+     "close": "17.310000"
+    },
+    {
+     "symbol": "VIX1D",
+     "vendor_symbol": "VIX1D",
+     "interval_s": 86400,
+     "ts_event": "2026-11-10T00:00:00Z",
+     "trade_date": "2026-11-10",
+     "adjustment": "raw",
+     "open": "15.620000",
+     "high": "15.900000",
+     "low": "12.090000",
+     "close": "13.950000"
+    },
+    {
+     "symbol": "VVIX",
+     "vendor_symbol": "VVIX",
+     "interval_s": 86400,
+     "ts_event": "2026-11-03T00:00:00Z",
+     "trade_date": "2026-11-03",
+     "adjustment": "raw",
+     "close": "107.400000"
+    },
+    {
+     "symbol": "VVIX",
+     "vendor_symbol": "VVIX",
+     "interval_s": 86400,
+     "ts_event": "2026-11-04T00:00:00Z",
+     "trade_date": "2026-11-04",
+     "adjustment": "raw",
+     "close": "90.410000"
+    },
+    {
+     "symbol": "VVIX",
+     "vendor_symbol": "VVIX",
+     "interval_s": 86400,
+     "ts_event": "2026-11-05T00:00:00Z",
+     "trade_date": "2026-11-05",
+     "adjustment": "raw",
+     "close": "134.990000"
+    },
+    {
+     "symbol": "VVIX",
+     "vendor_symbol": "VVIX",
+     "interval_s": 86400,
+     "ts_event": "2026-11-06T00:00:00Z",
+     "trade_date": "2026-11-06",
+     "adjustment": "raw",
+     "close": "121.940000"
+    },
+    {
+     "symbol": "VVIX",
+     "vendor_symbol": "VVIX",
+     "interval_s": 86400,
+     "ts_event": "2026-11-09T00:00:00Z",
+     "trade_date": "2026-11-09",
+     "adjustment": "raw",
+     "close": "98.430000"
+    },
+    {
+     "symbol": "VVIX",
+     "vendor_symbol": "VVIX",
+     "interval_s": 86400,
+     "ts_event": "2026-11-10T00:00:00Z",
+     "trade_date": "2026-11-10",
+     "adjustment": "raw",
+     "close": "96.630000"
+    }
+   ]
+  },
+  {
+   "name": "start/end filter the history locally",
+   "params": {
+    "symbols": [
+     "VIX"
+    ],
+    "start": "2026-11-05T00:00:00Z",
+    "end": "2026-11-07T00:00:00Z",
+    "interval_s": 86400
+   },
+   "received_at": "2026-11-11T17:41:17Z",
+   "source": "cboe",
+   "payload": {
+    "VIX": "DATE,OPEN,HIGH,LOW,CLOSE\n11/03/2026,21.660000,21.910000,20.290000,20.830000\n11/04/2026,19.200000,19.220000,16.570000,16.610000\n11/05/2026,17.140000,28.360000,16.700000,28.180000\n11/06/2026,27.680000,27.760000,23.470000,25.640000\n11/09/2026,25.080000,25.080000,19.640000,19.920000\n11/10/2026,19.760000,21.610000,19.290000,19.460000\n"
+   },
+   "expect": [
+    {
+     "symbol": "VIX",
+     "vendor_symbol": "VIX",
+     "interval_s": 86400,
+     "ts_event": "2026-11-05T00:00:00Z",
+     "trade_date": "2026-11-05",
+     "adjustment": "raw",
+     "open": "17.140000",
+     "high": "28.360000",
+     "low": "16.700000",
+     "close": "28.180000"
+    },
+    {
+     "symbol": "VIX",
+     "vendor_symbol": "VIX",
+     "interval_s": 86400,
+     "ts_event": "2026-11-06T00:00:00Z",
+     "trade_date": "2026-11-06",
+     "adjustment": "raw",
+     "open": "27.680000",
+     "high": "27.760000",
+     "low": "23.470000",
+     "close": "25.640000"
+    }
+   ]
+  },
+  {
+   "name": "drift: no DATE column",
+   "params": {
+    "symbols": [
+     "VIX"
+    ],
+    "start": "2026-11-05T00:00:00Z",
+    "end": "2026-11-07T00:00:00Z",
+    "interval_s": 86400
+   },
+   "received_at": "2026-11-11T17:41:17Z",
+   "source": "cboe",
+   "payload": {
+    "VIX": "DAY,OPEN,HIGH,LOW,CLOSE\n11/03/2026,21.660000,21.910000,20.290000,20.830000\n11/04/2026,19.200000,19.220000,16.570000,16.610000\n11/05/2026,17.140000,28.360000,16.700000,28.180000\n11/06/2026,27.680000,27.760000,23.470000,25.640000\n11/09/2026,25.080000,25.080000,19.640000,19.920000\n11/10/2026,19.760000,21.610000,19.290000,19.460000\n"
+   },
+   "why": "the VIX file with DATE renamed DAY",
+   "expect_violation": "DATE"
+  },
+  {
+   "name": "drift: no CLOSE and several value columns",
+   "params": {
+    "symbols": [
+     "VIX"
+    ],
+    "start": "2026-11-05T00:00:00Z",
+    "end": "2026-11-07T00:00:00Z",
+    "interval_s": 86400
+   },
+   "received_at": "2026-11-11T17:41:17Z",
+   "source": "cboe",
+   "payload": {
+    "VIX": "DATE,OPEN,HIGH,LOW,SETTLE\n11/03/2026,21.660000,21.910000,20.290000,20.830000\n11/04/2026,19.200000,19.220000,16.570000,16.610000\n11/05/2026,17.140000,28.360000,16.700000,28.180000\n11/06/2026,27.680000,27.760000,23.470000,25.640000\n11/09/2026,25.080000,25.080000,19.640000,19.920000\n11/10/2026,19.760000,21.610000,19.290000,19.460000\n"
+   },
+   "why": "the VIX file with CLOSE renamed SETTLE",
+   "expect_violation": "CLOSE"
+  },
+  {
+   "name": "boundary: the session AT start is in, the session AT end is out (half-open)",
+   "params": {
+    "symbols": [
+     "VIX"
+    ],
+    "start": "2026-11-05T00:00:00Z",
+    "end": "2026-11-06T00:00:00Z",
+    "interval_s": 86400
+   },
+   "received_at": "2026-11-11T17:41:17Z",
+   "source": "cboe",
+   "payload": {
+    "VIX": "DATE,OPEN,HIGH,LOW,CLOSE\n11/03/2026,21.660000,21.910000,20.290000,20.830000\n11/04/2026,19.200000,19.220000,16.570000,16.610000\n11/05/2026,17.140000,28.360000,16.700000,28.180000\n11/06/2026,27.680000,27.760000,23.470000,25.640000\n11/09/2026,25.080000,25.080000,19.640000,19.920000\n11/10/2026,19.760000,21.610000,19.290000,19.460000\n"
+   },
+   "expect": [
+    {
+     "symbol": "VIX",
+     "vendor_symbol": "VIX",
+     "interval_s": 86400,
+     "ts_event": "2026-11-05T00:00:00Z",
+     "trade_date": "2026-11-05",
+     "adjustment": "raw",
+     "open": "17.140000",
+     "high": "28.360000",
+     "low": "16.700000",
+     "close": "28.180000"
+    }
+   ]
+  }
+ ]
+}

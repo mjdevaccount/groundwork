@@ -1,0 +1,222 @@
+{
+ "cases": [
+  {
+   "name": "keyless graph CSV from a start date, blank = None",
+   "params": {
+    "series_ids": [
+     "DGS2"
+    ],
+    "start": "2026-10-01",
+    "end": "2026-11-12"
+   },
+   "received_at": "2026-11-11T17:41:16Z",
+   "source": "fred_graph",
+   "payload": {
+    "DGS2": "observation_date,DGS2\n2026-10-01,4.78\n2026-10-02,4.83\n2026-10-05,4.84\n2026-10-06,4.79\n2026-10-07,4.77\n2026-10-08,4.75\n2026-10-09,4.80\n2026-10-12,\n2026-10-13,4.79\n2026-10-14,4.82\n2026-10-15,4.77\n2026-10-16,4.74\n2026-10-19,4.77\n2026-10-20,4.79\n2026-10-21,4.81\n2026-10-22,4.65\n2026-10-23,4.69\n2026-10-26,4.68\n2026-10-27,4.70\n2026-10-28,4.67\n2026-10-29,4.61\n2026-10-30,4.56\n2026-11-02,4.59\n2026-11-03,4.61\n2026-11-04,4.58\n2026-11-05,4.46\n2026-11-06,4.51\n2026-11-09,4.56\n"
+   },
+   "expect": [
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-01",
+     "value": "4.78",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-02",
+     "value": "4.83",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-05",
+     "value": "4.84",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-06",
+     "value": "4.79",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-07",
+     "value": "4.77",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-08",
+     "value": "4.75",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-09",
+     "value": "4.80",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-12",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-13",
+     "value": "4.79",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-14",
+     "value": "4.82",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-15",
+     "value": "4.77",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-16",
+     "value": "4.74",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-19",
+     "value": "4.77",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-20",
+     "value": "4.79",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-21",
+     "value": "4.81",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-22",
+     "value": "4.65",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-23",
+     "value": "4.69",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-26",
+     "value": "4.68",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-27",
+     "value": "4.70",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-28",
+     "value": "4.67",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-29",
+     "value": "4.61",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-10-30",
+     "value": "4.56",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-11-02",
+     "value": "4.59",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-11-03",
+     "value": "4.61",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-11-04",
+     "value": "4.58",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-11-05",
+     "value": "4.46",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-11-06",
+     "value": "4.51",
+     "units": "lin"
+    },
+    {
+     "series_id": "DGS2",
+     "obs_date": "2026-11-09",
+     "value": "4.56",
+     "units": "lin"
+    }
+   ]
+  },
+  {
+   "name": "drift: an empty body",
+   "params": {
+    "series_ids": [
+     "DGS2"
+    ],
+    "start": "2026-10-01",
+    "end": "2026-11-12"
+   },
+   "received_at": "2026-11-11T17:41:16Z",
+   "source": "fred_graph",
+   "payload": {
+    "DGS2": ""
+   },
+   "why": "the graph case, body emptied",
+   "expect_violation": "header"
+  },
+  {
+   "name": "drift: a date in another format",
+   "params": {
+    "series_ids": [
+     "DGS2"
+    ],
+    "start": "2026-10-01",
+    "end": "2026-11-12"
+   },
+   "received_at": "2026-11-11T17:41:16Z",
+   "source": "fred_graph",
+   "payload": {
+    "DGS2": "observation_date,DGS2\n10/01/2026,4.78\n2026-10-02,4.83\n2026-10-05,4.84\n2026-10-06,4.79\n2026-10-07,4.77\n2026-10-08,4.75\n2026-10-09,4.80\n2026-10-12,\n2026-10-13,4.79\n2026-10-14,4.82\n2026-10-15,4.77\n2026-10-16,4.74\n2026-10-19,4.77\n2026-10-20,4.79\n2026-10-21,4.81\n2026-10-22,4.65\n2026-10-23,4.69\n2026-10-26,4.68\n2026-10-27,4.70\n2026-10-28,4.67\n2026-10-29,4.61\n2026-10-30,4.56\n2026-11-02,4.59\n2026-11-03,4.61\n2026-11-04,4.58\n2026-11-05,4.46\n2026-11-06,4.51\n2026-11-09,4.56\n"
+   },
+   "why": "first row's date written MM/DD/YYYY",
+   "expect_violation": "date"
+  }
+ ]
+}

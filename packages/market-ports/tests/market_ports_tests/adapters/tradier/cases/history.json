@@ -1,0 +1,336 @@
+{
+ "cases": [
+  {
+   "name": "daily bars; a day with no close is left out and counted; session date kept",
+   "why": "the history body's day list",
+   "params": {
+    "symbols": [
+     "abc"
+    ],
+    "start": "2026-08-27T00:00:00Z",
+    "end": "2026-08-29T00:00:00Z",
+    "interval_s": 86400
+   },
+   "received_at": "2026-08-29T01:00:00Z",
+   "source": "tradier",
+   "payload": {
+    "bars": [
+     {
+      "symbol": "ABC",
+      "body": {
+       "history": {
+        "day": [
+         {
+          "date": "2026-08-27",
+          "open": 10.0,
+          "high": 11.0,
+          "low": 9.5,
+          "close": null,
+          "volume": 2000
+         },
+         {
+          "date": "2026-08-28",
+          "open": 10.0,
+          "high": 11.0,
+          "low": 9.5,
+          "close": 10.5,
+          "volume": 2000
+         }
+        ]
+       }
+      }
+     }
+    ]
+   },
+   "expect": [
+    {
+     "symbol": "ABC",
+     "vendor_symbol": "ABC",
+     "interval_s": 86400,
+     "ts_event": "2026-08-28T00:00:00Z",
+     "trade_date": "2026-08-28",
+     "adjustment": "split",
+     "open": "10.0",
+     "high": "11.0",
+     "low": "9.5",
+     "close": "10.5",
+     "volume": 2000
+    }
+   ],
+   "expect_dropped": {
+    "no_close": 1
+   }
+  },
+  {
+   "name": "one day as a bare object; a price past any column bound is still exact",
+   "why": "a pre-reverse-split price: a column ceiling is the consumer's, not the vendor contract's",
+   "params": {
+    "symbols": [
+     "ABC"
+    ],
+    "start": "2010-03-11T00:00:00Z",
+    "end": "2010-03-12T00:00:00Z",
+    "interval_s": 86400
+   },
+   "received_at": "2026-08-29T01:00:00Z",
+   "source": "tradier",
+   "payload": {
+    "bars": [
+     {
+      "symbol": "ABC",
+      "body": {
+       "history": {
+        "day": {
+         "date": "2010-03-11",
+         "open": 3182592000000.0,
+         "high": 3455232000000.0,
+         "low": 3000000000000.0,
+         "close": 3093504000000.0,
+         "volume": 1000
+        }
+       }
+      }
+     }
+    ]
+   },
+   "expect": [
+    {
+     "symbol": "ABC",
+     "vendor_symbol": "ABC",
+     "interval_s": 86400,
+     "ts_event": "2010-03-11T00:00:00Z",
+     "trade_date": "2010-03-11",
+     "adjustment": "split",
+     "open": "3182592000000.0",
+     "high": "3455232000000.0",
+     "low": "3000000000000.0",
+     "close": "3093504000000.0",
+     "volume": 1000
+    }
+   ]
+  },
+  {
+   "name": "history: null is a no_data status",
+   "params": {
+    "symbols": [
+     "ABC"
+    ],
+    "start": "2026-11-10T00:00:00Z",
+    "end": "2026-11-11T00:00:00Z",
+    "interval_s": 86400
+   },
+   "received_at": "2026-08-29T01:00:00Z",
+   "source": "tradier",
+   "payload": {
+    "bars": [
+     {
+      "symbol": "ABC",
+      "body": {
+       "history": null
+      }
+     }
+    ]
+   },
+   "expect": [
+    {
+     "symbol": "ABC",
+     "vendor_symbol": "ABC",
+     "state": "no_data",
+     "detail": "Tradier /markets/history answered no bar in the range"
+    }
+   ]
+  },
+  {
+   "name": "a day with no date is drift",
+   "params": {
+    "symbols": [
+     "ABC"
+    ],
+    "start": "2026-11-10T00:00:00Z",
+    "end": "2026-11-11T00:00:00Z",
+    "interval_s": 86400
+   },
+   "received_at": "2026-08-29T01:00:00Z",
+   "source": "tradier",
+   "payload": {
+    "bars": [
+     {
+      "symbol": "ABC",
+      "body": {
+       "history": {
+        "day": [
+         {
+          "open": 1,
+          "close": 1
+         }
+        ]
+       }
+      }
+     }
+    ]
+   },
+   "expect_violation": "date"
+  },
+  {
+   "name": "boundary: the session at `start` is in, the session at `end` is out (half-open)",
+   "why": "Tradier's history bounds are inclusive; the adapter asks for end - 1 day and filters to [start, end)",
+   "params": {
+    "symbols": [
+     "ABC"
+    ],
+    "start": "2026-11-02T00:00:00Z",
+    "end": "2026-11-04T00:00:00Z",
+    "interval_s": 86400
+   },
+   "received_at": "2026-11-05T12:00:00Z",
+   "source": "tradier",
+   "payload": {
+    "bars": [
+     {
+      "symbol": "ABC",
+      "body": {
+       "history": {
+        "day": [
+         {
+          "date": "2026-11-02",
+          "open": 100,
+          "high": 101,
+          "low": 99,
+          "close": 100.5,
+          "volume": 1000
+         },
+         {
+          "date": "2026-11-03",
+          "open": 100,
+          "high": 101,
+          "low": 99,
+          "close": 100.5,
+          "volume": 1000
+         },
+         {
+          "date": "2026-11-04",
+          "open": 100,
+          "high": 101,
+          "low": 99,
+          "close": 100.5,
+          "volume": 1000
+         }
+        ]
+       }
+      }
+     }
+    ]
+   },
+   "expect": [
+    {
+     "symbol": "ABC",
+     "vendor_symbol": "ABC",
+     "interval_s": 86400,
+     "ts_event": "2026-11-02T00:00:00Z",
+     "trade_date": "2026-11-02",
+     "adjustment": "split",
+     "open": "100",
+     "high": "101",
+     "low": "99",
+     "close": "100.5",
+     "volume": 1000
+    },
+    {
+     "symbol": "ABC",
+     "vendor_symbol": "ABC",
+     "interval_s": 86400,
+     "ts_event": "2026-11-03T00:00:00Z",
+     "trade_date": "2026-11-03",
+     "adjustment": "split",
+     "open": "100",
+     "high": "101",
+     "low": "99",
+     "close": "100.5",
+     "volume": 1000
+    }
+   ]
+  },
+  {
+   "name": "a session with NaN open/high/low beside a real close: those are None and counted, the bar and its neighbours stand; a NaN close is no close",
+   "why": "Tradier's history holds such sessions (the string \"NaN\"); refusing the body loses every other day of the symbol, on every fetch that covers it",
+   "params": {
+    "symbols": [
+     "ABC"
+    ],
+    "start": "2030-01-01T00:00:00Z",
+    "end": "2030-01-04T00:00:00Z",
+    "interval_s": 86400
+   },
+   "received_at": "2030-01-03T21:20:00Z",
+   "source": "tradier",
+   "payload": {
+    "bars": [
+     {
+      "symbol": "ABC",
+      "body": {
+       "history": {
+        "day": [
+         {
+          "date": "2030-01-01",
+          "open": 10.0,
+          "high": 11.0,
+          "low": 9.5,
+          "close": NaN,
+          "volume": 0
+         },
+         {
+          "date": "2030-01-02",
+          "open": 10.0,
+          "high": 11.0,
+          "low": 9.5,
+          "close": 10.5,
+          "volume": 2000
+         },
+         {
+          "date": "2030-01-03",
+          "open": NaN,
+          "high": NaN,
+          "low": "NaN",
+          "close": 10.75,
+          "volume": 2100
+         }
+        ]
+       }
+      }
+     }
+    ]
+   },
+   "expect": [
+    {
+     "symbol": "ABC",
+     "vendor_symbol": "ABC",
+     "interval_s": 86400,
+     "ts_event": "2030-01-02T00:00:00Z",
+     "trade_date": "2030-01-02",
+     "adjustment": "split",
+     "open": "10.0",
+     "high": "11.0",
+     "low": "9.5",
+     "close": "10.5",
+     "volume": 2000
+    },
+    {
+     "symbol": "ABC",
+     "vendor_symbol": "ABC",
+     "interval_s": 86400,
+     "ts_event": "2030-01-03T00:00:00Z",
+     "trade_date": "2030-01-03",
+     "adjustment": "split",
+     "close": "10.75",
+     "volume": 2100
+    }
+   ],
+   "expect_dropped": {
+    "no_close": 1,
+    "out_of_range:open": 1,
+    "out_of_range:high": 1,
+    "out_of_range:low": 1
+   }
+  }
+ ]
+}

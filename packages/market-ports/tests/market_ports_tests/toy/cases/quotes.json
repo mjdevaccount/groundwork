@@ -1,0 +1,42 @@
+{
+  "cases": [
+    {
+      "name": "two quotes, exact decimals, epoch trade time",
+      "params": {"symbols": ["aaa", "bbb"]},
+      "received_at": "2030-01-02T15:00:05Z",
+      "source": "toy",
+      "payload": {"data": [
+        {"sym": "AAA", "bid": 10.05, "ask": 10.07, "px": 10.06, "t": 1893596400, "extra_vendor_field": "ignored"},
+        {"sym": "BBB", "bid": 0.0, "ask": 0.05, "px": null, "t": 0}
+      ]},
+      "expect": [
+        {"symbol": "AAA", "vendor_symbol": "AAA", "bid": "10.05", "ask": "10.07", "last": "10.06", "ts_event": "2030-01-02T15:00:00Z"},
+        {"symbol": "BBB", "vendor_symbol": "BBB", "bid": "0", "ask": "0.05", "last": null, "ts_event": null}
+      ]
+    },
+    {
+      "name": "empty data list is zero rows, not an error",
+      "params": {"symbols": ["AAA"]},
+      "received_at": "2030-01-02T15:00:05Z",
+      "source": "toy",
+      "payload": {"data": []},
+      "expect": []
+    },
+    {
+      "name": "the vendor renamed sym -> symbol: drift fails loud",
+      "params": {"symbols": ["AAA"]},
+      "received_at": "2030-01-02T15:00:05Z",
+      "source": "toy",
+      "payload": {"data": [{"symbol": "AAA", "bid": 1.0}]},
+      "expect_violation": "data.0.sym"
+    },
+    {
+      "name": "a NaN-like string price is refused",
+      "params": {"symbols": ["AAA"]},
+      "received_at": "2030-01-02T15:00:05Z",
+      "source": "toy",
+      "payload": {"data": [{"sym": "AAA", "bid": "NaN"}]},
+      "expect_violation": "bid"
+    }
+  ]
+}

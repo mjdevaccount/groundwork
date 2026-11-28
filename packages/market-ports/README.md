@@ -1,0 +1,130 @@
+# market-ports
+
+Typed market-data ports for Python. Vendor payloads become frozen, strictly validated rows; every
+fetch through a fallback chain says which tier answered; retries, rate budgets, plugin discovery
+and HTTP caching come from small, well-known libraries rather than hand-rolled loops.
+
+> Status: pre-1.0. A package of the [groundwork](https://github.com/mjdevaccount/groundwork) workspace, released by the tag
+> `market-ports-vX.Y.Z`. Pin the tag and the subdirectory:
+>
+> ```toml
+> [tool.uv.sources]
+> market-ports = { git = "https://github.com/mjdevaccount/groundwork", tag = "market-ports-v0.8.0", subdirectory = "packages/market-ports" }
+> ```
+>
+> or, for pip: `market-ports @ git+https://github.com/mjdevaccount/groundwork@market-ports-v0.8.0#subdirectory=packages/market-ports`.
+
+## The pieces
+
+| module | what it is | built on |
+|---|---|---|
+| `models` | `Bar`, `Quote`, `Trade`, `OptionQuote`, `ChainSnapshot`, `Expiration`, `Instrument`: frozen, `extra="forbid"`, `Decimal` prices, unknown = `None` (never 0), `ts_event` + `ts_recv`, `source` + `vendor_symbol` | pydantic 2 |
+| `queries` | ONE query model per capability (`QUERY_FOR`): `BarsQuery(symbols, start, end, interval_s)`, `QuotesQuery(symbols)`, `ChainQuery(symbol, expiration)`, ... Every range is half-open `[start, end)`; `Provider` refuses a fetcher with any other query model, so a chain can send one query to every tier | pydantic 2 |
+| `fetcher` | `Fetcher[Q, R]`: `transform_query` -> async `extract` -> pure `transform`, optional `stream`. A fetcher with no `extract` is refused when its class is created | (pattern from OpenBB's provider fetchers) |
+| `provider` | `Provider(name, credential_names, has={Capability: Fetcher})`; `provider.bind(...)` attaches credentials, client, budget, retry policy, hooks | (ccxt-style capability map) |
+| `chain` | `FallbackChain(capability, [bound, ...]).fetch(params)` -> `Result(rows, tier, tiers, provider, freshness, failures, missing)`; per symbol, a later tier is asked only for the symbols earlier ones missed; tiers of a bar capability must share one price basis unless `mixed_basis="per_source"`; an exhausted chain says `empty`, `blind` or `broken` | — |
+| `http` | `RetryPolicy` (a 429 honours `Retry-After`; a vendor's own quota refusal, recognised by a `ThrottleDetector`, waits the vendor's reset), the `Budget` protocol (`LimiterBudget` over an injected pyrate-limiter bucket: in-memory, SQLite, Redis or Postgres), `FetchContext`, redirects pinned per provider (https only), query-string credentials injected in the transport at `bind` and redacted from every httpx/httpcore logger (`RedactQueryFilter`, `HTTP_LOGGERS`), credentials with embedded whitespace, control or non-ASCII characters refused at `bind` (`InvalidCredential`), `cached_transport` (extra `cache`) | httpx, stamina, pyrate-limiter, hishel |
+| `registry` | `register_providers(register)` plugins over the `market_ports` entry-point group; a failed load raises; `MARKET_PORTS_PLUGINS=` pins the set | pluggy |
+| `hooks` | `Hooks(on_result, on_exhausted, on_contract_violation, on_dropped, on_limiter_wait, on_attempt_failed, on_quota)`: callbacks your app wires to its metrics. An adapter never drops a row or nulls a field silently: it is counted through `on_dropped` | — |
+| `testing` | the contract kit: recorded payload JSON -> expected rows, plus `replay_client` for `extract` | httpx `MockTransport` |
+
+## Adapters (one entry point each)
+
+Every adapter takes its capability's common query; vendor knobs are factory arguments, fixed when
+the provider is built, so each tier's price basis is stated once (`Fetcher.basis`).
+
+| entry point | provider(s) | capabilities (basis) | factory knobs | extra | key |
+|---|---|---|---|---|---|
+| `tradier` | `tradier` | `quotes` (REST + market-events stream), `option_expirations`, `option_chain`, `bars_daily` (`split`), `bars_intraday` 1/5/15 min (`raw`) | `session_filter`, `underlying_price`, `include_all_roots`, `base_url` | `ws` (stream) | `token` |
+| `yfinance` | `yfinance` | `bars_daily`, `bars_intraday` (`split`, or `split_div` with `auto_adjust=True`), `corporate_actions`, `fundamentals`, `earnings`; plus a quote stream (`adapters.yahoo.stream`) and a seedable timezone cache (`adapters.yahoo.tzcache`) | `auto_adjust`, `repair`, `rounding`, `prepost`, `timeout_s`, `proxy` | `yfinance` | — |
+| `fred` | `fred`, `fred_graph` | `series` (any ALFRED vintage via `as_of`), `series_vintages`; `fred_graph` = keyless latest-vintage CSV | `units`, `max_pages` | — | `api_key` (`fred` only) |
+| `cboe` | `cboe` | `bars_daily` (`raw`) from the index history CSVs (VIX family and other Cboe indexes) | — | — | — |
+| `ssga` | `ssga` | `index_weights` from the SPDR daily holdings workbook | — | `ssga` | — |
+| `forexfactory` | `forexfactory` | `econ_calendar` (this week's file; a range outside it is `Unverified`, never empty) | — | — | — |
+
+A symbol a vendor answered for with nothing comes back as one `InstrumentStatus` row (`no_data`:
+known, nothing in the range; `not_found`: no such symbol), which a fallback chain treats as
+missing and asks the next tier for. Zero rows with no evidence that the vendor answered (yfinance
+swallows its own network errors; the adapter watches the wire) is `Unverified`: a chain reads it
+as `blind`, never as empty. Canonical symbols map to Yahoo's through one table, `YAHOO_ALIASES`.
+
+## Use
+
+```python
+from market_ports import Capability, FallbackChain, Hooks
+from market_ports.registry import load_registry
+
+registry = load_registry()  # every installed provider plugin
+hooks = Hooks(on_result=lambda e: print(e.provider, "answered at tier", e.tier))
+primary = registry.get("vendor_a").bind(credentials={"token": "..."}, hooks=hooks)
+backup = registry.get("vendor_b").bind(hooks=hooks)
+
+chain = FallbackChain(Capability.QUOTES, [primary, backup], hooks=hooks)
+result = await chain.fetch({"symbols": ["ABC", "DEF"]})
+result.rows, result.tiers, result.freshness  # {"ABC": 0, "DEF": 1}: the backup answered DEF
+
+week = BarsQuery.daily(["ABC"], date(2026, 1, 5), date(2026, 1, 10))  # sessions Mon..Fri, [start, end)
+bars = await FallbackChain(Capability.BARS_DAILY, [tradier, yfinance]).fetch(week.model_dump())
+```
+
+### Tradier
+
+`tradier` registers itself through the `market_ports` entry point, so `load_registry()` finds it.
+For the sandbox, build your own: `tradier_provider(name="tradier_sandbox", base_url=SANDBOX_URL)`.
+
+```python
+from market_ports.adapters.tradier import TRADIER
+
+async with TRADIER.bind(credentials={"token": token}) as tradier:
+    (snapshot,) = await tradier.fetch(Capability.OPTION_CHAIN, {"symbol": "ABC"})  # nearest expiration
+    async for row in tradier.stream(Capability.QUOTES, {"symbols": ["ABC"]}):  # Trade and Quote rows
+        ...
+```
+
+Tradier refuses an over-limit request with HTTP 400 `Quota Violation`, never a 429:
+`quota_violation` turns it into `RateLimited` with the wait until `X-Ratelimit-Expiry`, the default
+policy retries once the window resets, and the refusal reaches the budget and `on_quota` as a
+`QuotaEvent(refused=True, category="market")` even when no count header came with it.
+
+The option mapping is characterised against a reference ingester's own output for the same
+recorded payloads (`tests/market_ports_tests/adapters/tradier/cases/characterization.json`); the four deliberate
+differences are listed in `market_ports/adapters/tradier/_rows.py` and asserted.
+
+## Write an adapter
+
+```python
+class MyQuotes(Fetcher[QuotesQuery, Quote]):  # the capability's common query, nothing else
+    query_model = QuotesQuery
+
+    async def extract(self, query, ctx):  # I/O: through ctx (budget + retries + hooks)
+        return await ctx.get_json(URL, params={"s": ",".join(query.symbols)})
+
+    def transform(self, query, data, receipt):  # pure: payload -> rows
+        return [Quote(symbol=..., vendor_symbol=..., source=receipt.source, ts_recv=receipt.received_at)]
+
+
+MY_VENDOR = Provider(name="my_vendor", credential_names=("token",), has={Capability.QUOTES: MyQuotes()})
+
+
+@hookimpl
+def register_providers(register):
+    register(MY_VENDOR)
+```
+
+Declare it under `[project.entry-points.market_ports]`, record a payload, and pin its rows with
+`market_ports.testing.check_cases(MyQuotes(), load_cases("cases/quotes.json"))`.
+
+## Develop
+
+From the workspace root (the gates are the workspace's, see its README):
+
+```bash
+uv sync --all-groups
+uv run pytest -q packages/market-ports/tests
+uv run ruff check . && uv run ruff format --check . && uv run lint-imports && uv run vulture
+uv run mypy && uv run pyright --verifytypes market_ports --ignoreexternal
+```
+
+## License
+
+MIT, see the workspace [LICENSE](https://github.com/mjdevaccount/groundwork/blob/base/LICENSE).

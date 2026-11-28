@@ -1,0 +1,17 @@
+"""Vendor adapters shipped with market-ports. Each is a `market_ports` entry-point plugin.
+
+| plugin | provider(s) | capabilities | extra |
+|---|---|---|---|
+| `tradier` | `tradier` | quotes, expirations, option chains, intraday / daily bars, market-events stream | `ws` (stream) |
+| `yfinance` | `yfinance` | `BARS_DAILY`, `BARS_INTRADAY` (+ corporate actions, instrument status) | `yfinance` |
+| `fred` | `fred` (key), `fred_graph` (keyless) | `SERIES_OBSERVATIONS`, `SERIES_VINTAGES` | none |
+| `cboe` | `cboe` | `BARS_DAILY` (index history files) | none |
+| `ssga` | `ssga` | `FUND_HOLDINGS` | `ssga` |
+| `forexfactory` | `forexfactory` | `ECONOMIC_CALENDAR` | none |
+
+A vendor library (yfinance, openpyxl, websockets) is imported when its adapter first uses it, never
+at import time, so the registry loads every plugin on a core-only install and a missing extra
+surfaces as an `ImportError` naming the extra.
+"""
+
+__all__: list[str] = []

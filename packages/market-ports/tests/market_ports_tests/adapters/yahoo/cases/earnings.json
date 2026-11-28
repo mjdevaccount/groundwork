@@ -1,0 +1,695 @@
+{
+ "cases": [
+  {
+   "name": "scheduled and reported releases inside the range",
+   "params": {
+    "symbols": [
+     "AAPL"
+    ],
+    "start": "2025-07-01",
+    "end": "2027-03-01"
+   },
+   "received_at": "2026-11-27T20:27:03Z",
+   "source": "yfinance",
+   "payload": {
+    "symbols": [
+     {
+      "symbol": "AAPL",
+      "vendor_symbol": "AAPL",
+      "found": true,
+      "rows": [
+       {
+        "t": "2027-01-28T16:00:00-05:00",
+        "EPS Estimate": 2.91,
+        "Reported EPS": null,
+        "Surprise(%)": null
+       },
+       {
+        "t": "2026-11-02T16:00:00-05:00",
+        "EPS Estimate": 1.98,
+        "Reported EPS": 2.1,
+        "Surprise(%)": 5.8
+       },
+       {
+        "t": "2026-07-30T16:00:00-04:00",
+        "EPS Estimate": 1.89,
+        "Reported EPS": 2.02,
+        "Surprise(%)": 6.74
+       },
+       {
+        "t": "2026-04-30T16:00:00-04:00",
+        "EPS Estimate": 1.94,
+        "Reported EPS": 2.01,
+        "Surprise(%)": 3.46
+       },
+       {
+        "t": "2026-01-29T16:00:00-05:00",
+        "EPS Estimate": 2.67,
+        "Reported EPS": 2.84,
+        "Surprise(%)": 6.25
+       },
+       {
+        "t": "2025-10-30T16:00:00-04:00",
+        "EPS Estimate": 1.77,
+        "Reported EPS": 1.85,
+        "Surprise(%)": 4.52
+       },
+       {
+        "t": "2025-07-31T16:00:00-04:00",
+        "EPS Estimate": 1.43,
+        "Reported EPS": 1.57,
+        "Surprise(%)": 9.48
+       },
+       {
+        "t": "2025-05-01T16:00:00-04:00",
+        "EPS Estimate": 1.62,
+        "Reported EPS": 1.65,
+        "Surprise(%)": 1.69
+       },
+       {
+        "t": "2025-01-30T16:00:00-05:00",
+        "EPS Estimate": 2.35,
+        "Reported EPS": 2.4,
+        "Surprise(%)": 2.26
+       },
+       {
+        "t": "2024-10-31T16:00:00-04:00",
+        "EPS Estimate": 0.95,
+        "Reported EPS": 0.97,
+        "Surprise(%)": 2.48
+       },
+       {
+        "t": "2024-08-01T16:00:00-04:00",
+        "EPS Estimate": 1.34,
+        "Reported EPS": 1.4,
+        "Surprise(%)": 4.36
+       },
+       {
+        "t": "2024-05-02T16:00:00-04:00",
+        "EPS Estimate": 1.51,
+        "Reported EPS": 1.53,
+        "Surprise(%)": 1.46
+       },
+       {
+        "t": "2024-02-01T16:00:00-05:00",
+        "EPS Estimate": 2.1,
+        "Reported EPS": 2.18,
+        "Surprise(%)": 3.66
+       },
+       {
+        "t": "2023-11-02T16:00:00-04:00",
+        "EPS Estimate": 1.39,
+        "Reported EPS": 1.46,
+        "Surprise(%)": 4.82
+       },
+       {
+        "t": "2023-08-03T16:00:00-04:00",
+        "EPS Estimate": 1.19,
+        "Reported EPS": 1.26,
+        "Surprise(%)": 5.66
+       },
+       {
+        "t": "2023-05-04T16:00:00-04:00",
+        "EPS Estimate": 1.43,
+        "Reported EPS": 1.52,
+        "Surprise(%)": 6.28
+       },
+       {
+        "t": "2023-02-02T16:00:00-05:00",
+        "EPS Estimate": 1.95,
+        "Reported EPS": 1.88,
+        "Surprise(%)": -3.78
+       },
+       {
+        "t": "2022-10-27T16:00:00-04:00",
+        "EPS Estimate": 1.27,
+        "Reported EPS": 1.29,
+        "Surprise(%)": 1.44
+       },
+       {
+        "t": "2022-07-28T16:00:00-04:00",
+        "EPS Estimate": 1.15,
+        "Reported EPS": 1.2,
+        "Surprise(%)": 3.93
+       },
+       {
+        "t": "2022-04-28T16:00:00-04:00",
+        "EPS Estimate": 1.43,
+        "Reported EPS": 1.52,
+        "Surprise(%)": 6.48
+       },
+       {
+        "t": "2022-01-27T16:00:00-05:00",
+        "EPS Estimate": 1.89,
+        "Reported EPS": 2.1,
+        "Surprise(%)": 11.2
+       },
+       {
+        "t": "2021-10-28T16:00:00-04:00",
+        "EPS Estimate": 1.24,
+        "Reported EPS": 1.24,
+        "Surprise(%)": 0.17
+       },
+       {
+        "t": "2021-07-27T16:00:00-04:00",
+        "EPS Estimate": 1.01,
+        "Reported EPS": 1.3,
+        "Surprise(%)": 28.18
+       },
+       {
+        "t": "2021-04-28T16:00:00-04:00",
+        "EPS Estimate": 0.98,
+        "Reported EPS": 1.4,
+        "Surprise(%)": 42.16
+       },
+       {
+        "t": "2021-01-27T16:00:00-05:00",
+        "EPS Estimate": 1.42,
+        "Reported EPS": 1.68,
+        "Surprise(%)": 18.67
+       }
+      ]
+     }
+    ]
+   },
+   "expect": [
+    {
+     "symbol": "AAPL",
+     "vendor_symbol": "AAPL",
+     "ts_event": "2027-01-28T21:00:00Z",
+     "event_date": "2027-01-28",
+     "eps_estimate": "2.91"
+    },
+    {
+     "symbol": "AAPL",
+     "vendor_symbol": "AAPL",
+     "ts_event": "2026-11-02T21:00:00Z",
+     "event_date": "2026-11-02",
+     "eps_estimate": "1.98",
+     "eps_reported": "2.1",
+     "surprise_pct": "5.8"
+    },
+    {
+     "symbol": "AAPL",
+     "vendor_symbol": "AAPL",
+     "ts_event": "2026-07-30T20:00:00Z",
+     "event_date": "2026-07-30",
+     "eps_estimate": "1.89",
+     "eps_reported": "2.02",
+     "surprise_pct": "6.74"
+    },
+    {
+     "symbol": "AAPL",
+     "vendor_symbol": "AAPL",
+     "ts_event": "2026-04-30T20:00:00Z",
+     "event_date": "2026-04-30",
+     "eps_estimate": "1.94",
+     "eps_reported": "2.01",
+     "surprise_pct": "3.46"
+    },
+    {
+     "symbol": "AAPL",
+     "vendor_symbol": "AAPL",
+     "ts_event": "2026-01-29T21:00:00Z",
+     "event_date": "2026-01-29",
+     "eps_estimate": "2.67",
+     "eps_reported": "2.84",
+     "surprise_pct": "6.25"
+    },
+    {
+     "symbol": "AAPL",
+     "vendor_symbol": "AAPL",
+     "ts_event": "2025-10-30T20:00:00Z",
+     "event_date": "2025-10-30",
+     "eps_estimate": "1.77",
+     "eps_reported": "1.85",
+     "surprise_pct": "4.52"
+    },
+    {
+     "symbol": "AAPL",
+     "vendor_symbol": "AAPL",
+     "ts_event": "2025-07-31T20:00:00Z",
+     "event_date": "2025-07-31",
+     "eps_estimate": "1.43",
+     "eps_reported": "1.57",
+     "surprise_pct": "9.48"
+    }
+   ]
+  },
+  {
+   "name": "boundary: a release on start is in, one on end is out",
+   "params": {
+    "symbols": [
+     "AAPL"
+    ],
+    "start": "2025-07-31",
+    "end": "2026-11-02"
+   },
+   "received_at": "2026-11-27T20:27:03Z",
+   "source": "yfinance",
+   "payload": {
+    "symbols": [
+     {
+      "symbol": "AAPL",
+      "vendor_symbol": "AAPL",
+      "found": true,
+      "rows": [
+       {
+        "t": "2027-01-28T16:00:00-05:00",
+        "EPS Estimate": 2.91,
+        "Reported EPS": null,
+        "Surprise(%)": null
+       },
+       {
+        "t": "2026-11-02T16:00:00-05:00",
+        "EPS Estimate": 1.98,
+        "Reported EPS": 2.1,
+        "Surprise(%)": 5.8
+       },
+       {
+        "t": "2026-07-30T16:00:00-04:00",
+        "EPS Estimate": 1.89,
+        "Reported EPS": 2.02,
+        "Surprise(%)": 6.74
+       },
+       {
+        "t": "2026-04-30T16:00:00-04:00",
+        "EPS Estimate": 1.94,
+        "Reported EPS": 2.01,
+        "Surprise(%)": 3.46
+       },
+       {
+        "t": "2026-01-29T16:00:00-05:00",
+        "EPS Estimate": 2.67,
+        "Reported EPS": 2.84,
+        "Surprise(%)": 6.25
+       },
+       {
+        "t": "2025-10-30T16:00:00-04:00",
+        "EPS Estimate": 1.77,
+        "Reported EPS": 1.85,
+        "Surprise(%)": 4.52
+       },
+       {
+        "t": "2025-07-31T16:00:00-04:00",
+        "EPS Estimate": 1.43,
+        "Reported EPS": 1.57,
+        "Surprise(%)": 9.48
+       },
+       {
+        "t": "2025-05-01T16:00:00-04:00",
+        "EPS Estimate": 1.62,
+        "Reported EPS": 1.65,
+        "Surprise(%)": 1.69
+       },
+       {
+        "t": "2025-01-30T16:00:00-05:00",
+        "EPS Estimate": 2.35,
+        "Reported EPS": 2.4,
+        "Surprise(%)": 2.26
+       },
+       {
+        "t": "2024-10-31T16:00:00-04:00",
+        "EPS Estimate": 0.95,
+        "Reported EPS": 0.97,
+        "Surprise(%)": 2.48
+       },
+       {
+        "t": "2024-08-01T16:00:00-04:00",
+        "EPS Estimate": 1.34,
+        "Reported EPS": 1.4,
+        "Surprise(%)": 4.36
+       },
+       {
+        "t": "2024-05-02T16:00:00-04:00",
+        "EPS Estimate": 1.51,
+        "Reported EPS": 1.53,
+        "Surprise(%)": 1.46
+       },
+       {
+        "t": "2024-02-01T16:00:00-05:00",
+        "EPS Estimate": 2.1,
+        "Reported EPS": 2.18,
+        "Surprise(%)": 3.66
+       },
+       {
+        "t": "2023-11-02T16:00:00-04:00",
+        "EPS Estimate": 1.39,
+        "Reported EPS": 1.46,
+        "Surprise(%)": 4.82
+       },
+       {
+        "t": "2023-08-03T16:00:00-04:00",
+        "EPS Estimate": 1.19,
+        "Reported EPS": 1.26,
+        "Surprise(%)": 5.66
+       },
+       {
+        "t": "2023-05-04T16:00:00-04:00",
+        "EPS Estimate": 1.43,
+        "Reported EPS": 1.52,
+        "Surprise(%)": 6.28
+       },
+       {
+        "t": "2023-02-02T16:00:00-05:00",
+        "EPS Estimate": 1.95,
+        "Reported EPS": 1.88,
+        "Surprise(%)": -3.78
+       },
+       {
+        "t": "2022-10-27T16:00:00-04:00",
+        "EPS Estimate": 1.27,
+        "Reported EPS": 1.29,
+        "Surprise(%)": 1.44
+       },
+       {
+        "t": "2022-07-28T16:00:00-04:00",
+        "EPS Estimate": 1.15,
+        "Reported EPS": 1.2,
+        "Surprise(%)": 3.93
+       },
+       {
+        "t": "2022-04-28T16:00:00-04:00",
+        "EPS Estimate": 1.43,
+        "Reported EPS": 1.52,
+        "Surprise(%)": 6.48
+       },
+       {
+        "t": "2022-01-27T16:00:00-05:00",
+        "EPS Estimate": 1.89,
+        "Reported EPS": 2.1,
+        "Surprise(%)": 11.2
+       },
+       {
+        "t": "2021-10-28T16:00:00-04:00",
+        "EPS Estimate": 1.24,
+        "Reported EPS": 1.24,
+        "Surprise(%)": 0.17
+       },
+       {
+        "t": "2021-07-27T16:00:00-04:00",
+        "EPS Estimate": 1.01,
+        "Reported EPS": 1.3,
+        "Surprise(%)": 28.18
+       },
+       {
+        "t": "2021-04-28T16:00:00-04:00",
+        "EPS Estimate": 0.98,
+        "Reported EPS": 1.4,
+        "Surprise(%)": 42.16
+       },
+       {
+        "t": "2021-01-27T16:00:00-05:00",
+        "EPS Estimate": 1.42,
+        "Reported EPS": 1.68,
+        "Surprise(%)": 18.67
+       }
+      ]
+     }
+    ]
+   },
+   "expect": [
+    {
+     "symbol": "AAPL",
+     "vendor_symbol": "AAPL",
+     "ts_event": "2026-07-30T20:00:00Z",
+     "event_date": "2026-07-30",
+     "eps_estimate": "1.89",
+     "eps_reported": "2.02",
+     "surprise_pct": "6.74"
+    },
+    {
+     "symbol": "AAPL",
+     "vendor_symbol": "AAPL",
+     "ts_event": "2026-04-30T20:00:00Z",
+     "event_date": "2026-04-30",
+     "eps_estimate": "1.94",
+     "eps_reported": "2.01",
+     "surprise_pct": "3.46"
+    },
+    {
+     "symbol": "AAPL",
+     "vendor_symbol": "AAPL",
+     "ts_event": "2026-01-29T21:00:00Z",
+     "event_date": "2026-01-29",
+     "eps_estimate": "2.67",
+     "eps_reported": "2.84",
+     "surprise_pct": "6.25"
+    },
+    {
+     "symbol": "AAPL",
+     "vendor_symbol": "AAPL",
+     "ts_event": "2025-10-30T20:00:00Z",
+     "event_date": "2025-10-30",
+     "eps_estimate": "1.77",
+     "eps_reported": "1.85",
+     "surprise_pct": "4.52"
+    },
+    {
+     "symbol": "AAPL",
+     "vendor_symbol": "AAPL",
+     "ts_event": "2025-07-31T20:00:00Z",
+     "event_date": "2025-07-31",
+     "eps_estimate": "1.43",
+     "eps_reported": "1.57",
+     "surprise_pct": "9.48"
+    }
+   ]
+  },
+  {
+   "name": "a fund Yahoo lists no releases for: no_data",
+   "params": {
+    "symbols": [
+     "ABC"
+    ],
+    "start": "2025-07-01",
+    "end": "2027-03-01"
+   },
+   "received_at": "2026-11-27T20:27:03Z",
+   "source": "yfinance",
+   "payload": {
+    "symbols": [
+     {
+      "symbol": "ABC",
+      "vendor_symbol": "ABC",
+      "found": true,
+      "rows": []
+     }
+    ]
+   },
+   "expect": [
+    {
+     "symbol": "ABC",
+     "vendor_symbol": "ABC",
+     "state": "no_data",
+     "detail": "no earnings releases in the range"
+    }
+   ]
+  },
+  {
+   "name": "a page Yahoo answered 404: not_found",
+   "params": {
+    "symbols": [
+     "NOSUCHZZQ"
+    ],
+    "start": "2025-07-01",
+    "end": "2027-03-01"
+   },
+   "received_at": "2026-11-27T20:27:03Z",
+   "source": "yfinance",
+   "payload": {
+    "symbols": [
+     {
+      "symbol": "NOSUCHZZQ",
+      "vendor_symbol": "NOSUCHZZQ",
+      "found": false,
+      "rows": []
+     }
+    ]
+   },
+   "expect": [
+    {
+     "symbol": "NOSUCHZZQ",
+     "vendor_symbol": "NOSUCHZZQ",
+     "state": "not_found",
+     "detail": "no earnings releases in the range"
+    }
+   ],
+   "why": "the found=false shape extract writes on a 404; Yahoo answers an unknown symbol's page 200 with no table, which is the no_data case"
+  },
+  {
+   "name": "drift: a release time without its offset",
+   "params": {
+    "symbols": [
+     "AAPL"
+    ],
+    "start": "2025-07-01",
+    "end": "2027-03-01"
+   },
+   "received_at": "2026-11-27T20:27:03Z",
+   "source": "yfinance",
+   "payload": {
+    "symbols": [
+     {
+      "symbol": "AAPL",
+      "vendor_symbol": "AAPL",
+      "found": true,
+      "rows": [
+       {
+        "t": "2027-01-28T16:00:00",
+        "EPS Estimate": 2.91,
+        "Reported EPS": null,
+        "Surprise(%)": null
+       },
+       {
+        "t": "2026-11-02T16:00:00-05:00",
+        "EPS Estimate": 1.98,
+        "Reported EPS": 2.1,
+        "Surprise(%)": 5.8
+       },
+       {
+        "t": "2026-07-30T16:00:00-04:00",
+        "EPS Estimate": 1.89,
+        "Reported EPS": 2.02,
+        "Surprise(%)": 6.74
+       },
+       {
+        "t": "2026-04-30T16:00:00-04:00",
+        "EPS Estimate": 1.94,
+        "Reported EPS": 2.01,
+        "Surprise(%)": 3.46
+       },
+       {
+        "t": "2026-01-29T16:00:00-05:00",
+        "EPS Estimate": 2.67,
+        "Reported EPS": 2.84,
+        "Surprise(%)": 6.25
+       },
+       {
+        "t": "2025-10-30T16:00:00-04:00",
+        "EPS Estimate": 1.77,
+        "Reported EPS": 1.85,
+        "Surprise(%)": 4.52
+       },
+       {
+        "t": "2025-07-31T16:00:00-04:00",
+        "EPS Estimate": 1.43,
+        "Reported EPS": 1.57,
+        "Surprise(%)": 9.48
+       },
+       {
+        "t": "2025-05-01T16:00:00-04:00",
+        "EPS Estimate": 1.62,
+        "Reported EPS": 1.65,
+        "Surprise(%)": 1.69
+       },
+       {
+        "t": "2025-01-30T16:00:00-05:00",
+        "EPS Estimate": 2.35,
+        "Reported EPS": 2.4,
+        "Surprise(%)": 2.26
+       },
+       {
+        "t": "2024-10-31T16:00:00-04:00",
+        "EPS Estimate": 0.95,
+        "Reported EPS": 0.97,
+        "Surprise(%)": 2.48
+       },
+       {
+        "t": "2024-08-01T16:00:00-04:00",
+        "EPS Estimate": 1.34,
+        "Reported EPS": 1.4,
+        "Surprise(%)": 4.36
+       },
+       {
+        "t": "2024-05-02T16:00:00-04:00",
+        "EPS Estimate": 1.51,
+        "Reported EPS": 1.53,
+        "Surprise(%)": 1.46
+       },
+       {
+        "t": "2024-02-01T16:00:00-05:00",
+        "EPS Estimate": 2.1,
+        "Reported EPS": 2.18,
+        "Surprise(%)": 3.66
+       },
+       {
+        "t": "2023-11-02T16:00:00-04:00",
+        "EPS Estimate": 1.39,
+        "Reported EPS": 1.46,
+        "Surprise(%)": 4.82
+       },
+       {
+        "t": "2023-08-03T16:00:00-04:00",
+        "EPS Estimate": 1.19,
+        "Reported EPS": 1.26,
+        "Surprise(%)": 5.66
+       },
+       {
+        "t": "2023-05-04T16:00:00-04:00",
+        "EPS Estimate": 1.43,
+        "Reported EPS": 1.52,
+        "Surprise(%)": 6.28
+       },
+       {
+        "t": "2023-02-02T16:00:00-05:00",
+        "EPS Estimate": 1.95,
+        "Reported EPS": 1.88,
+        "Surprise(%)": -3.78
+       },
+       {
+        "t": "2022-10-27T16:00:00-04:00",
+        "EPS Estimate": 1.27,
+        "Reported EPS": 1.29,
+        "Surprise(%)": 1.44
+       },
+       {
+        "t": "2022-07-28T16:00:00-04:00",
+        "EPS Estimate": 1.15,
+        "Reported EPS": 1.2,
+        "Surprise(%)": 3.93
+       },
+       {
+        "t": "2022-04-28T16:00:00-04:00",
+        "EPS Estimate": 1.43,
+        "Reported EPS": 1.52,
+        "Surprise(%)": 6.48
+       },
+       {
+        "t": "2022-01-27T16:00:00-05:00",
+        "EPS Estimate": 1.89,
+        "Reported EPS": 2.1,
+        "Surprise(%)": 11.2
+       },
+       {
+        "t": "2021-10-28T16:00:00-04:00",
+        "EPS Estimate": 1.24,
+        "Reported EPS": 1.24,
+        "Surprise(%)": 0.17
+       },
+       {
+        "t": "2021-07-27T16:00:00-04:00",
+        "EPS Estimate": 1.01,
+        "Reported EPS": 1.3,
+        "Surprise(%)": 28.18
+       },
+       {
+        "t": "2021-04-28T16:00:00-04:00",
+        "EPS Estimate": 0.98,
+        "Reported EPS": 1.4,
+        "Surprise(%)": 42.16
+       },
+       {
+        "t": "2021-01-27T16:00:00-05:00",
+        "EPS Estimate": 1.42,
+        "Reported EPS": 1.68,
+        "Surprise(%)": 18.67
+       }
+      ]
+     }
+    ]
+   },
+   "expect_violation": "t"
+  }
+ ]
+}
