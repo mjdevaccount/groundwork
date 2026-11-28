@@ -75,9 +75,11 @@ ROOT_DIST: dict[str, str] = {
 #: (they run inside Windmill, which provides their imports). Every other file is checked.
 TEMPLATE_DIR = "windmill/_templates/"
 
-#: core module -> the extra modules it may reach INSIDE A FUNCTION, never at import time: a stdlib CLI
+#: core module -> the extra modules it may reach INSIDE A FUNCTION BODY: a stdlib CLI
 #: whose one subcommand needs an extra (the CLI turns the missing extra into exit 2, never a pass).
 #: A module-level import along one of these edges is still an offence.
+#: The check is SYNTACTIC: a function CALLED at module scope is not caught here; the fresh-interpreter
+#: probe `_CORE_PROBE` (which imports notify.cli and notify.alertmanager) is what catches that load.
 LAZY_EXTRA_EDGES: dict[str, frozenset[str]] = {"notify/cli": frozenset({"notify/alertmanager"})}
 
 #: the conformance suite is a test helper: it runs under the consumer's pytest, never in production

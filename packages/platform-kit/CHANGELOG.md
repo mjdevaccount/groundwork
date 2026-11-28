@@ -31,7 +31,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   the tree routes on) through the tree the way Alertmanager does, so a mute no alert lands on fails.
   `landing_routes()` and `PROBES` are public.
 - `platform-kit-notify` (console script; also `python -m platform_kit.notify.cli`), standard library
-  only: `shell [POLICY]`, `rows CASES`, `check-pin POLICY CASES`, `check-copy FILE [POLICY]`,
+  only: `shell [POLICY]`, `rows CASES`, `check-pin POLICY CASES`, `check-copy FILE [POLICY]` (FILE compared with itself is BLIND, exit 2),
   `am-night ALERTMANAGER_YML [--policy] [--interval]`, `senders [--registry] [--policy]`. Exit 0
   clean, 1 findings, 2 BLIND (unreadable or invalid input, nothing configured, the missing extra);
   a usage error is 2, never 1.
@@ -43,8 +43,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - The package ships NO policy, cases file or registry: they are the consumer's data. A reader takes
   a path, else `$PLATFORM_KIT_NOTIFY_POLICY` / `$PLATFORM_KIT_NOTIFY_PUBLISHERS`; neither is a
   `ValueError` (the CLI's exit 2), never a packaged default. The CLI's `path` subcommand of the
-  earlier home of this code is gone with the packaged files, and `check-copy` compares two given
-  files.
+  earlier home of this code is gone with the packaged files, and `check-copy` compares FILE with
+  POLICY (or the env var's file), refusing as BLIND a FILE that IS that file.
 - `tests/test_purity.py` gains `LAZY_EXTRA_EDGES`: the stdlib CLI may reach `notify.alertmanager`
   inside a function only (an import-time reach is still an offence, proven both ways).
 - Names the same sibling tags as 0.3.0 (pack-contracts-v0.1.0, primitives-kit-v0.1.0).

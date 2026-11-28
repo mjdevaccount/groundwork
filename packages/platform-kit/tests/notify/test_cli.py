@@ -84,6 +84,7 @@ def test_am_night_without_the_extra_is_blind(capsys, monkeypatch, tmp_path):
         ("am-night", "{missing}"),
         ("check-copy", "{missing}"),
         ("check-copy", str(POLICY), "{garbage}"),
+        ("check-copy", str(POLICY), str(POLICY)),  # FILE compared with itself proves nothing
         ("am-night", "{garbage}"),
         ("shell", "{garbage}"),
         ("rows", "{missing}"),
@@ -143,3 +144,11 @@ def test_the_module_runs_as_a_script(monkeypatch: pytest.MonkeyPatch, capsys) ->
         runpy.run_module("platform_kit.notify.cli", run_name="__main__", alter_sys=True)
     assert exited.value.code == 0
     assert "_ENP_RESERVE='75'" in capsys.readouterr().out
+
+
+def test_check_copy_refuses_the_env_policy_compared_with_itself(capsys, monkeypatch):
+    """The env var names the consumer's own copy, so `check-copy <that copy>` would compare a file
+    with itself and always pass: a check that cannot fail. It is BLIND (2), never OK."""
+    monkeypatch.setenv(pol.POLICY_ENV, str(POLICY))
+    rc, out = _run(capsys, "check-copy", str(POLICY))
+    assert rc == 2 and "itself" in out

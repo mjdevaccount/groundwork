@@ -76,6 +76,9 @@ def _run(a: argparse.Namespace) -> int:
         return _report("notify policy pin", [msg] if msg else [], pol.sha256_lf(a.policy)[:12])
     if a.cmd == "check-copy":
         released = pol.policy_path(a.policy)
+        if a.file.exists() and released.exists() and a.file.samefile(released):
+            # FILE compared with itself (POLICY or the env var naming FILE) proves nothing: BLIND.
+            raise ValueError(f"check-copy compares {a.file} with itself; give the released policy as POLICY")
         pol.load(a.file)
         pol.load(released)
         got, want = pol.sha256_lf(a.file), pol.sha256_lf(released)

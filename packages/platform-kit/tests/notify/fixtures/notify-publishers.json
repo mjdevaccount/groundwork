@@ -14,7 +14,7 @@
     {
       "name": "shell-library",
       "repo": "ops-scripts",
-      "where": ["scripts/lib-notify.sh"],
+      "where": ["bin/notify.sh"],
       "route": "library",
       "mode": "gated",
       "publishers": ["pager-heartbeat", "delivery-canary"],
@@ -24,7 +24,7 @@
     {
       "name": "shell-library-fallback",
       "repo": "ops-scripts",
-      "where": ["scripts/lib-notify-fallback.sh"],
+      "where": ["bin/notify-fallback.sh"],
       "route": "direct",
       "mode": "exempt",
       "publishers": [],
