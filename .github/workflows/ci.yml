@@ -6,6 +6,7 @@
 #   pytest       the locked suite on 3.12 / 3.13 / 3.14, with coverage floors (raised only), the
 #                SQL stores against a real Postgres service (a missing database FAILS, never skips)
 #   test-lowest  each package at its declared dependency lower bounds (`--resolution lowest-direct`)
+#   py311        platform-kit's suite on its 3.11 floor (a plain install; the lock is 3.12+)
 #   build        an sdist + wheel per package, `twine check --strict`
 #   test         the one required check: green only when every job above is
 #   gitleaks / dup-code / doc-refs   ci-kit's reusable workflows
@@ -198,6 +199,39 @@ jobs:
           if [ -n "${MATRIX_IGNORE_WARNING}" ]; then args=(-W "ignore:${MATRIX_IGNORE_WARNING}:DeprecationWarning"); fi
           .venv/bin/python -m pytest -q -p no:cacheprovider "${args[@]}" "packages/${MATRIX_PACKAGE}/${MATRIX_TESTS}"
 
+  # platform-kit's floor is 3.11, below the workspace's 3.12 (the lock and the jobs above cannot run
+  # it). A plain install from the checkout on 3.11, every extra whose dependencies install there:
+  # `sql` and `packs` name primitives-kit and pack-contracts, which require 3.12, so their suites
+  # (budget, packs) are left out and the locked jobs above cover them. 3.12-only syntax fails here at
+  # collection, and a 3.12-only stdlib call fails here because the suite covers every line.
+  py311:
+    name: py311 (platform-kit)
+    runs-on: *runner
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.11"
+      - run: uv venv
+      - name: install platform-kit on 3.11
+        run: |
+          uv pip install "./packages/platform-kit[alertmanager,config,dlt,plugins,service]" \
+            "pytest>=9.2" "pytest-asyncio>=1.4" aiosqlite asyncpg httpx2 pyyaml
+      - run: uv pip list
+      - name: pytest
+        run: |
+          .venv/bin/python -c 'import sys; assert sys.version_info[:2] == (3, 11), sys.version'
+          .venv/bin/python -m pytest -q -p no:cacheprovider packages/platform-kit/tests \
+            --ignore=packages/platform-kit/tests/test_budget.py \
+            --ignore=packages/platform-kit/tests/test_budget_edges.py \
+            --ignore=packages/platform-kit/tests/test_budget_hardening.py \
+            --ignore=packages/platform-kit/tests/test_packs.py
+
   build:
     name: build
     runs-on: *runner
@@ -229,7 +263,7 @@ jobs:
   test:
     name: test
     if: always()
-    needs: [lint, types, pytest, test-lowest, build]
+    needs: [lint, types, pytest, test-lowest, py311, build]
     runs-on: *runner
     timeout-minutes: 5
     permissions: {}

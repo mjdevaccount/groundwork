@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.4.2]
+
+### Changed
+
+- `requires-python` is `>=3.11` (was `>=3.12`), for a consumer pinned to a 3.11 interpreter. The
+  only 3.12-only code was PEP 695 generic syntax in three places (`Registry`, `plugins.collect`, a
+  test helper); they now declare a `TypeVar`. No behaviour or public signature changes. CI's new
+  `py311` job installs the package (every extra but `sql` and `packs`, whose first-party
+  dependencies require 3.12) on 3.11 and runs its suite, so newer syntax or a 3.12-only stdlib call
+  fails that job. `test_purity`'s import probe reads `notify.ledger` instead of `budget`, the same
+  `[sql]` check without primitives-kit.
+
 ## [0.4.1]
 
 ### Fixed
