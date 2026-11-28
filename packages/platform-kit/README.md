@@ -8,7 +8,9 @@ Windmill step templates. One subpackage per plane.
 Every consumer fact is an argument. The package names no table, environment variable, host,
 schedule or vocabulary of its own: the state table, the owner list, the push transport, the env
 names and the market gate are all passed in. `tests/test_purity.py` holds the package to that, and
-to its declared imports.
+to its declared imports. The one exception is the notify CLI's file lookup: a policy path, else
+`$PLATFORM_KIT_NOTIFY_POLICY`, and a sender-registry path, else `$PLATFORM_KIT_NOTIFY_PUBLISHERS`
+(the package ships neither file; neither given is exit 2, never a default).
 
 ## The planes
 
@@ -19,6 +21,10 @@ to its declared imports.
 | `sqlkit` | `qualified()` for a consumer-supplied `schema.table`, `savepoint()` per fan-out member, `json_text()` for a jsonb bind | none |
 | `notify` | `Notifier.notify(Notice) -> Delivery`: dedup, budget, publish, record, never raises; `LocalLedger` holds the same rules in memory when the ledger is down | none |
 | `notify.ledger` | `SqlLedger` over the consumer's three tables, with `ddl()` and `outcome_series()` | `sql` |
+| `notify.policy` | `NtfyPolicy`, THE reader of a push-quota policy file: validation, `decide()` (cap, night defer, reserve), the send-ledger path, `sent_today()`, the sha256 pin a shared cases file holds, `shell_lines()` for a shell library | none |
+| `notify.publishers` | `Sender`, the declared sender registry, checked against the policy's exemptions | none |
+| `notify.alertmanager` | `am_night_findings()`: an Alertmanager config's night mute vs the policy's night, minute by minute, with synthetic alerts routed through the tree | `alertmanager` |
+| `notify.cli` | `platform-kit-notify shell\|rows\|check-pin\|check-copy\|am-night\|senders` (also `python -m platform_kit.notify.cli`): 0 clean, 1 findings, 2 blind | none (`am-night`: `alertmanager`) |
 | `watch` | `WatchRegistry`, `WatchRunner` (probe per savepoint, transition dedup, re-alert, a never-raising pager), `notify_pager` | none |
 | `watch.state` | `WatchdogStateStore` over the consumer's state table, with `ddl()` | `sql` |
 | `budget` | `PgWindowBudget`: one fixed-window rate budget per vendor account, shared through a Postgres row; its errors are [primitives-kit](../primitives-kit)'s budget tree | `sql` |
@@ -44,7 +50,7 @@ pack loader on top of it), [`rate-budget.md`](docs/rate-budget.md) and [`config.
 
 Every plane that can fail says so somewhere a caller can watch: `Delivery.recorded` and an
 `on_degraded` hook for notify, `BudgetStats` for the budget, an exit code of 2 ("did not finish
-looking") for the watch runner and the config CLI, never 0.
+looking") for the watch runner, the config CLI and the notify CLI, never 0.
 
 ## A budget refusal is a primitives-kit error
 

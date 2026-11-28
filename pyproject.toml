@@ -14,7 +14,7 @@ pack-contracts = { workspace = true }
 [dependency-groups]
 dev = [
     "primitives-kit",
-    "platform-kit[config,dlt,packs,plugins,service,sql]",
+    "platform-kit[alertmanager,config,dlt,packs,plugins,service,sql]",
     "pack-contracts",
     "aiosqlite>=0.21",
     "asyncpg>=0.30",
@@ -29,7 +29,7 @@ lint = [
     "ruff>=0.14",
     "import-linter>=2.5",
     "primitives-kit",
-    "platform-kit[config,dlt,packs,plugins,service,sql]",
+    "platform-kit[alertmanager,config,dlt,packs,plugins,service,sql]",
     "pack-contracts",
     "twine>=7.0",
     "actionlint-py==1.7.12.25",
@@ -37,7 +37,7 @@ lint = [
 ]
 types = [
     "primitives-kit",
-    "platform-kit[config,dlt,packs,plugins,service,sql]",
+    "platform-kit[alertmanager,config,dlt,packs,plugins,service,sql]",
     "pack-contracts",
     "aiosqlite>=0.21",
     "asyncpg>=0.30",

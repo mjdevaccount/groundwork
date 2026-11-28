@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "about": [
+    "EVERY sender that can post to the shared push server from one source IP, declared once. The",
+    "policy says HOW MUCH may be spent; this file says WHO spends it.",
+    "route: library = calls a policy reader before each push; direct = posts itself; am-webhook =",
+    "Alertmanager's own webhook; gatus = an uptime monitor's alert provider; ci = a CI job step.",
+    "mode: gated = reads the policy and decides before every push, and writes the send ledger;",
+    "counted = lands in the ledger after the fact (counted_by says where); exempt = declared not to",
+    "need either, with the reason; uncounted = KNOWN to spend the quota with nothing counting it --",
+    "allowed only with `owed`. Every name in the policy's exemptions must be a publisher declared here."
+  ],
+  "senders": [
+    {
+      "name": "shell-library",
+      "repo": "ops-scripts",
+      "where": ["scripts/lib-notify.sh"],
+      "route": "library",
+      "mode": "gated",
+      "publishers": ["pager-heartbeat", "delivery-canary"],
+      "publisher_rule": "the calling script's basename",
+      "why": "the shell library every ops script sources; flush/drain/digest replay its spools under the same budget."
+    },
+    {
+      "name": "shell-library-fallback",
+      "repo": "ops-scripts",
+      "where": ["scripts/lib-notify-fallback.sh"],
+      "route": "direct",
+      "mode": "exempt",
+      "publishers": [],
+      "why": "the LOUD fallback for a script whose library would not source: the policy reader is exactly what failed."
+    },
+    {
+      "name": "service-client",
+      "repo": "app-service",
+      "where": ["service/adapters/push_client.py"],
+      "route": "library",
+      "mode": "gated",
+      "publishers": ["service", "high-volume-feed"],
+      "why": "the one push path in the service containers; writes the shared ledger through a mounted state dir."
+    },
+    {
+      "name": "alertmanager",
+      "repo": "infra",
+      "where": ["alertmanager/alertmanager.yml"],
+      "route": "am-webhook",
+      "mode": "counted",
+      "publishers": ["alertmanager"],
+      "counted_by": "a heartbeat watcher appends notifications_total - failed_total to the ledger as publisher alertmanager",
+      "why": "Alertmanager posts by webhook and reads no policy; its night mute is checked by `platform-kit-notify am-night`."
+    },
+    {
+      "name": "grafana-contact-points",
+      "repo": "infra",
+      "where": ["grafana/provisioning/alerting/notifications.yaml"],
+      "route": "am-webhook",
+      "mode": "counted",
+      "publishers": [],
+      "counted_by": "Alertmanager: Grafana hands paged alerts to Alertmanager, whose pushes land in the ledger as publisher alertmanager.",
+      "why": "Grafana-native alert rules reach the phone through Alertmanager."
+    },
+    {
+      "name": "gatus",
+      "repo": "observer",
+      "where": ["gatus/config.yaml"],
+      "route": "gatus",
+      "mode": "counted",
+      "publishers": ["gatus"],
+      "counted_by": "a log counter exported to Prometheus; the heartbeat watcher appends the delta to the ledger as publisher gatus.",
+      "why": "the off-host observer must page when the main host is down, so it cannot depend on its library."
+    },
+    {
+      "name": "ci-hosted",
+      "repo": "every-repo",
+      "where": ["ci:.github/workflows/ci.yml"],
+      "route": "ci",
+      "mode": "exempt",
+      "publishers": [],
+      "why": "every CI push step runs on a hosted runner whose egress is not the shared IP, so it cannot spend the quota."
+    }
+  ]
+}
