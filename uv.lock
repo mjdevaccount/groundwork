@@ -1473,7 +1473,7 @@ wheels = [
 
 [[package]]
 name = "market-ports"
-version = "0.8.0"
+version = "0.9.0"
 source = { editable = "packages/market-ports" }
 dependencies = [
     { name = "httpx" },

@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.9.0]
+
+### Added
+
+- A response-body cap: `FetchContext.max_body` (and `Provider.max_body`, passed through `bind`),
+  `MAX_BODY_BYTES` (64 MiB) by default, None for no cap. `request` now reads each body (a redirect
+  hop's included) as a stream and refuses one over the cap as a `VendorError`, never retried,
+  reported to `on_attempt_failed` as `BodyTooLarge`; a `Content-Length` over the cap is refused
+  before the body is read. The cap counts bytes on the wire, before content decoding. Before, a
+  body was read whole into memory whatever its size: a wrong or hostile response failed as
+  memory, not as an error. A `Provider` refuses a `max_body` below 1.
+
 ## [0.8.0]
 
 ### Changed

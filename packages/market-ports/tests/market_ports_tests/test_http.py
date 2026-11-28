@@ -252,6 +252,47 @@ class TestRequestShape:
         assert info.value.status is None and "s3cret" not in str(info.value)
 
 
+class TestBodyCap:
+    @staticmethod
+    def _chunked(n: int) -> Any:
+        async def body() -> Any:
+            for _ in range(n):
+                yield b"x" * 10
+
+        return lambda _request: httpx.Response(200, content=body())  # no Content-Length
+
+    async def test_a_body_at_the_cap_is_read(self) -> None:
+        ctx, _ = _ctx({("GET", "/x"): self._chunked(3)}, max_body=30)
+        assert (await ctx.request("GET", URL)).content == b"x" * 30
+
+    async def test_a_streamed_body_over_the_cap_is_refused_and_never_retried(self) -> None:
+        failed: list[AttemptFailedEvent] = []
+        ctx, rec = _ctx({("GET", "/x"): self._chunked(4)}, max_body=30, hooks=Hooks(on_attempt_failed=failed.append))
+        with pytest.raises(VendorError, match=r"40\+ bytes from /x, over the 30 byte cap") as info:
+            await ctx.request("GET", URL)
+        assert info.value.status == 200 and len(rec.requests) == 1
+        assert [(f.attempt, f.error) for f in failed] == [(1, "BodyTooLarge")]
+
+    async def test_a_declared_length_over_the_cap_is_refused_before_the_body_is_read(self) -> None:
+        ctx, _ = _ctx({("GET", "/x"): httpx.Response(200, content=b"x" * 31)}, max_body=30)
+        with pytest.raises(VendorError, match="31\\+ bytes"):
+            await ctx.request("GET", URL)
+
+    async def test_a_redirect_body_counts_too(self) -> None:
+        routes = {
+            ("GET", "/x"): httpx.Response(302, headers={"Location": "https://v.invalid/y"}, content=b"x" * 31),
+            ("GET", "/y"): {"ok": 1},
+        }
+        ctx, rec = _ctx(routes, max_body=30, redirect_hosts=frozenset({"v.invalid"}))
+        with pytest.raises(VendorError, match="over the 30 byte cap"):
+            await ctx.get_json(URL)
+        assert [r.url.path for r in rec.requests] == ["/x"]
+
+    async def test_no_cap_reads_any_body(self) -> None:
+        ctx, _ = _ctx({("GET", "/x"): self._chunked(10)}, max_body=None)
+        assert len((await ctx.request("GET", URL)).content) == 100
+
+
 class TestThrottle:
     @staticmethod
     def _quota(response: httpx.Response, now: dt.datetime) -> float | None:

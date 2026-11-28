@@ -15,6 +15,7 @@ from market_ports import (
     Provider,
     RetryPolicy,
 )
+from market_ports.http import MAX_BODY_BYTES
 from market_ports_tests.toy.adapter import TOY, ToyQuotes
 
 
@@ -94,6 +95,15 @@ async def test_bind_defaults_budget_from_rates_and_owns_its_client() -> None:
         assert bound.context.retry.attempts == 1
         client = bound.context.client
     assert client.is_closed
+
+
+async def test_the_body_cap_reaches_the_context_and_must_be_positive() -> None:
+    async with Provider(name="p").bind() as bound:
+        assert bound.context.max_body == MAX_BODY_BYTES
+    async with Provider(name="p", max_body=None).bind() as bound:
+        assert bound.context.max_body is None
+    with pytest.raises(ValueError, match="max_body must be a positive"):
+        Provider(name="p", max_body=0)
 
 
 async def test_a_supplied_client_is_left_open() -> None:
