@@ -97,8 +97,9 @@ jobs:
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       # Full history and tags: pack-contracts' ledger test compares the committed surface ledger with
-      # the copy at every `pack-contracts-v*` tag and on `base` (append-only); REQUIRED=1 makes a
-      # shallow clone FAIL that test instead of skipping it.
+      # the copy at every `pack-contracts-v*` tag and on `base` (append-only), and the internal-deps
+      # parity test compares each release's siblings with the tags it names; REQUIRED=1 makes a
+      # shallow clone FAIL those tests instead of skipping them.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -112,6 +113,7 @@ jobs:
           PLATFORM_KIT_TEST_PG: postgresql://postgres:test@localhost:5432/postgres
           PLATFORM_KIT_TEST_PG_REQUIRED: "1"
           PACK_CONTRACTS_LEDGER_HISTORY_REQUIRED: "1"
+          GROUNDWORK_TAG_HISTORY_REQUIRED: "1" # tests/test_internal_deps.py: pip/uv sibling parity per release tag
         run: uv run --no-sync pytest -q --cov --cov-report=term
 
   # A plain (non-editable) install of each package at its lowest declared bounds, so the test

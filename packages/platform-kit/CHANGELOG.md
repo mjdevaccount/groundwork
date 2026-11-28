@@ -6,6 +6,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.2.1]
+
+### Fixed
+
+- `Packs.series()` labels an unread version or origin `-` (`packs.UNKNOWN`, also the `list` table's
+  cell), never `""`. Prometheus treats an empty label value as an ABSENT label, so a failed pack's
+  `pack_status` row lost its `version` and `origin` labels instead of saying they were unknown.
+
+### Added
+
+- `packs.UNKNOWN` (`"-"`), the label value for an unread version or origin. An addition in a patch
+  release, permitted while the version is 0.x; nothing else in the public surface moved.
+
+### Notes
+
+- Names the same sibling tags as 0.2.0 (pack-contracts-v0.1.0, primitives-kit-v0.1.0), whose
+  installed code is unchanged at this commit. The repository's release gate now checks that, on
+  every PR and on the tag push (root README, "Consuming several packages").
+
 ## [0.2.0]
 
 ### Added

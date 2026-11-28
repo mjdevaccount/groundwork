@@ -226,6 +226,9 @@ def test_a_broken_manifest_fails_even_when_excluded(site: Callable[..., Site]) -
     report = s.run(pin="berry")
     assert _state(report) == {"apple": ("failed", "manifest"), "berry": ("held", None)}
     assert report.statuses[0].reason.startswith("validate: ")  # type: ignore[union-attr]
+    # the manifest was never read: its labels say UNKNOWN, never "" (Prometheus drops an empty label)
+    (apple_labels,) = [lb for _n, lb, _v in report.series() if lb["pack"] == "apple"]
+    assert apple_labels["version"] == packs.UNKNOWN == "-" and all(v != "" for v in apple_labels.values())
 
 
 def test_a_plugin_without_a_manifest_and_a_manifest_without_a_plugin(site: Callable[..., Site]) -> None:

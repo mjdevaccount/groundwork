@@ -79,6 +79,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "PIN_SUFFIX",
+    "UNKNOWN",
     "PackLoadError",
     "PackStatus",
     "Packs",
@@ -95,6 +96,9 @@ State = Literal["loaded", "excluded", "failed", "held"]
 Stage = Literal["manifest", "pair", "pin", "provides", "needs", "load", "keys"]
 #: a host's allow-list variable is `<PREFIX>` + this; the prefix is the host's
 PIN_SUFFIX = "_LOAD_PACKS"
+#: A label value or table cell that was not read (a pack that failed before its manifest). Not a slug,
+#: so never a pack id, and never "" (an empty Prometheus label is an absent one).
+UNKNOWN = "-"
 Key = tuple[str, str]
 
 
@@ -128,11 +132,14 @@ class Packs:
         return not self.of("failed")
 
     def series(self) -> list[tuple[str, dict[str, str], float]]:
-        """`pack_status{pack,state,version,origin} = 1` per pack, in order ("" = unknown)."""
+        """`pack_status{pack,state,version,origin} = 1` per pack, in order (`UNKNOWN` = not read).
+
+        Never `""`: Prometheus treats an empty label value as the label being ABSENT, so a failed
+        pack's row would lose its version and origin labels instead of saying they are unknown."""
         return [
             (
                 "pack_status",
-                {"pack": s.pack, "state": s.state, "version": s.version or "", "origin": s.origin or ""},
+                {"pack": s.pack, "state": s.state, "version": s.version or UNKNOWN, "origin": s.origin or UNKNOWN},
                 1.0,
             )
             for s in self.statuses
@@ -145,7 +152,7 @@ class Packs:
         rows = [("pack", "state", "version", "origin", "reason")]
         for s in self.statuses:
             why = f"{s.stage}: {s.reason}" if s.stage else (s.reason or "")
-            rows.append((s.pack, s.state, s.version or "-", s.origin or "-", why))
+            rows.append((s.pack, s.state, s.version or UNKNOWN, s.origin or UNKNOWN, why))
         widths = [max(len(r[i]) for r in rows) for i in range(4)]
         lines = ["  ".join([*(c.ljust(w) for c, w in zip(r[:4], widths, strict=True)), r[4]]).rstrip() for r in rows]
         counts = ", ".join(f"{len(self.of(st))} {st}" for st in ("loaded", "excluded", "failed", "held"))
