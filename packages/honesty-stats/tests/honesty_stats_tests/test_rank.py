@@ -96,3 +96,19 @@ def test_fisher_z_test_closed_form_and_guards() -> None:
     assert rank.fisher_z_test(None, 50, 0.1, 50) is None
     assert rank.fisher_z_test(0.1, 3.0, 0.1, 50) is None
     assert rank.fisher_z_test(1.0, 50, 0.1, 50) is None
+
+
+def test_a_fractional_trial_count_still_raises_the_bar() -> None:
+    bar = rank.expected_max_corr(1.9, 50)
+    assert bar is not None
+    assert bar > 0.0
+
+
+def test_non_finite_inputs_are_unknown() -> None:
+    nan = math.nan
+    assert rank.corr_tstat(nan, 50) is None
+    assert rank.corr_tstat(0.3, nan) is None
+    assert rank.fisher_z_test(nan, 50, 0.1, 50) is None
+    assert rank.fisher_z_test(0.1, 50, 0.1, math.inf) is None
+    assert rank.expected_max_corr(nan, 50) is None
+    assert rank.expected_max_corr(10, nan) is None

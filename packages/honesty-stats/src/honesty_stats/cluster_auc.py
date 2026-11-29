@@ -102,7 +102,8 @@ def cluster_bootstrap_auc(
         `auc` (rounded to 4 places, None when undefined), `lo`/`hi` (the interval), `p_le_half` (the
         one-sided share of draws at or below 0.5), `n`, `n_pos`, `n_clusters`, `n_boot` (usable
         draws), `level` and `method`. `lo`, `hi` and `p_le_half` are None, never a narrow guess,
-        below `min_clusters`, for a one-class sample, or when most draws were one-class.
+        below `min_clusters`, for a one-class sample, or when most draws were one-class; `auc` is
+        None too when a score is non-finite (a NaN has no rank).
 
     Raises:
         ValueError: The inputs differ in length.
@@ -115,7 +116,7 @@ def cluster_bootstrap_auc(
     groups: dict[Hashable, list[int]] = {}
     for i, c in enumerate(clusters):
         groups.setdefault(c, []).append(i)
-    point = auc(s, y, st) if len(s) else None
+    point = auc(s, y, st) if len(s) and bool(np.isfinite(s).all()) else None
     out: dict[str, Any] = {
         "auc": None if point is None else round(point, 4),
         "lo": None,

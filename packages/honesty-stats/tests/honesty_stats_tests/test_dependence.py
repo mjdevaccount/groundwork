@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import random
 
 import pytest
@@ -73,3 +74,14 @@ def test_the_bootstraps_refuse_too_little_data_without_the_extra() -> None:
 def test_optimal_block_length_is_deterministic() -> None:
     xs = ar1(150, 0.6)
     assert dep.optimal_block_length(xs) == pytest.approx(dep.optimal_block_length(list(xs)))
+
+
+def test_a_non_finite_value_is_unknown_never_the_full_count() -> None:
+    xs = [float(i % 7) for i in range(40)]
+    xs[5] = math.nan
+    ok = [float(i % 5) for i in range(40)]
+    assert math.isnan(dep.effective_n_pair(xs, ok, 8))
+    assert math.isnan(dep.effective_n_pair(ok, xs, 8))
+    assert math.isnan(dep.effective_n_mean(xs, 8))
+    assert math.isnan(dep.optimal_block_length(xs))
+    assert dep.stationary_bootstrap_mean_ci(xs) is None

@@ -24,7 +24,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `dependence`: Bartlett effective counts for a correlation and for a mean, the Politis-White
   stationary-bootstrap block length, and (`[arch]`) stationary-bootstrap mean intervals.
 - `multitest`: `qvalues` (scipy's `false_discovery_control`, an untested hypothesis kept as None) and
-  `expected_max_z`, which `sharpe.sr0_from_variance` now uses (same arithmetic).
+  `expected_max_z`, which `sharpe.sr0_from_variance` now uses. `expected_max_z` takes a FRACTIONAL
+  count as it is (`trials.effective_trials` returns one; flooring it would under-correct) and floors
+  the result at 0.0: identical for whole counts, and `sr0_from_variance` no longer goes negative for
+  a count just above 1.
 - `snooping` (`[arch]`): Hansen's SPA, Romano-Wolf StepM and a Model Confidence Set summary, the
   differentials studentized once before arch sees them.
 - `mcs` (`[arch]`): the Hansen-Lunde-Nason Model Confidence Set (range statistic) by block, with
@@ -48,6 +51,17 @@ fixture's tolerance). Renamed or reworded on the way:
   the MCS's underpowered reason name models and rows.
 - `spans_from_timestamps` and `effective_n_from_timestamps` take `horizon` (was `horizon_min`): the
   timeline's unit is the caller's.
+
+Fail-closed where the earlier version was not (no parity case reaches these; each has its own test):
+
+- A non-finite input is unknown, never full credit: `dependence`'s effective counts and
+  `optimal_block_length` return NaN (the earlier version returned the raw count, or a block of 1),
+  the stationary-bootstrap intervals return None, `rank.corr_tstat`, `fisher_z_test` and
+  `expected_max_corr` return None, and `cluster_bootstrap_auc` withholds the AUC and its interval
+  (one NaN score used to leave a finite `p_le_half`).
+- `expected_max_z` (and `expected_max_corr`) no longer floor a fractional trial count.
+- `spa_test` and `stepm` read a negative `benchmark_idx` from the end; it used to keep the benchmark
+  among the models it was compared with.
 
 ## [0.1.0]
 

@@ -111,6 +111,13 @@ class TestExpectedMaxZ:
         assert multitest.expected_max_z(1) == 0.0
         assert multitest.expected_max_z(0) == 0.0
 
+    def test_a_fractional_count_is_not_floored(self) -> None:
+        # an effective count (trials.effective_trials) is fractional; flooring it under-corrects
+        assert multitest.expected_max_z(1.9) > 0.0
+        assert multitest.expected_max_z(2) < multitest.expected_max_z(2.5) < multitest.expected_max_z(3)
+        assert multitest.expected_max_z(1.0001) == 0.0  # the approximation's negative tail, floored
+        assert multitest.expected_max_z(float("nan")) == 0.0
+
     def test_grows_with_trials_and_tracks_the_simulated_maximum(self) -> None:
         assert multitest.expected_max_z(1000) > multitest.expected_max_z(10) > 0.0
         rng = np.random.default_rng(3)

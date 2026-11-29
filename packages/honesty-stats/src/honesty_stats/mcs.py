@@ -94,7 +94,8 @@ def arch_block_size(block_len: float, t: int) -> int:
         The block size.
 
     Raises:
-        ValueError: `block_len` is not finite (an estimator bug, never a block length).
+        ValueError: `block_len` is not finite (`optimal_block_length` of a series holding a
+            non-finite value).
     """
     b = float(block_len)
     if not np.isfinite(b):

@@ -100,9 +100,10 @@ def corr_tstat(r: float | None, n: float) -> float | None:
         n: The EFFECTIVE observation count.
 
     Returns:
-        The t statistic with |r| capped at `R_CAP`; None when `r` is None or `n < 3`.
+        The t statistic with |r| capped at `R_CAP`; None when `r` is None, `n < 3`, or either is
+        non-finite.
     """
-    if r is None or n < 3:
+    if r is None or not (math.isfinite(r) and math.isfinite(n)) or n < 3:
         return None
     a = min(abs(r), R_CAP)
     sign = 1.0 if r >= 0 else -1.0
@@ -152,7 +153,7 @@ def two_sided_p(t: float | None, df: float | None) -> float | None:
     return float(2.0 * stats.t.sf(abs(t), df))
 
 
-def expected_max_corr(n_trials: int, n_eff: float) -> float | None:
+def expected_max_corr(n_trials: float, n_eff: float) -> float | None:
     """Return the null's expected maximum |correlation| across `n_trials` independent trials.
 
     The bar a correlation selected from a search must clear (the False Strategy Theorem; Bailey and
@@ -165,9 +166,10 @@ def expected_max_corr(n_trials: int, n_eff: float) -> float | None:
         n_eff: The effective observation count of each trial.
 
     Returns:
-        The bar; 0.0 for one trial (no selection); None when `n_trials < 1` or `n_eff < 3`.
+        The bar; 0.0 for one trial (no selection); None when `n_trials < 1`, `n_eff < 3`, or
+        either is non-finite.
     """
-    if n_trials < 1 or n_eff < 3:
+    if not (math.isfinite(n_trials) and math.isfinite(n_eff)) or n_trials < 1 or n_eff < 3:
         return None
     return (1.0 / math.sqrt(n_eff - 1.0)) * expected_max_z(n_trials)
 
@@ -187,9 +189,12 @@ def fisher_z_test(
         n_b: Its effective count, or None.
 
     Returns:
-        `(z, two-sided normal p)`; None when an input is None, a count is 3 or less, or |r| >= 1.
+        `(z, two-sided normal p)`; None when an input is None or non-finite, a count is 3 or less,
+        or |r| >= 1.
     """
     if r_a is None or r_b is None or n_a is None or n_b is None:
+        return None
+    if not all(math.isfinite(v) for v in (r_a, n_a, r_b, n_b)):
         return None
     if n_a <= 3.0 or n_b <= 3.0 or abs(r_a) >= 1.0 or abs(r_b) >= 1.0:
         return None

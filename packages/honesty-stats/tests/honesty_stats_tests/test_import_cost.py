@@ -21,7 +21,8 @@ print(",".join(sorted({m.split(".")[0] for m in sys.modules if m.split(".")[0] i
 """
 
 #: Modules whose import loads none of scipy, arch, statsmodels or pandas (scipy and the extra are
-#: imported inside the functions that need them).
+#: imported inside the functions that need them). Every module but `basic`, `sharpe` and `pbo`,
+#: which import scipy at module level by design.
 LIGHT = (
     "honesty_stats",
     "honesty_stats.multitest",
@@ -33,6 +34,10 @@ LIGHT = (
     "honesty_stats.cluster_auc",
     "honesty_stats.mcs",
     "honesty_stats.snooping",
+    "honesty_stats.agreement",
+    "honesty_stats.conformal",
+    "honesty_stats.purged_cv",
+    "honesty_stats.forecast",
 )
 
 

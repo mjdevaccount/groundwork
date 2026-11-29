@@ -103,3 +103,15 @@ def test_block_interval_flattens_blocks_in_order() -> None:
     blocks = [_ar1(20, 0.5, seed=s) for s in range(6)]
     flat = [x for b in blocks for x in b]
     assert dep.block_bootstrap_mean_ci([*blocks, []], n_boot=300) == dep.stationary_bootstrap_mean_ci(flat, n_boot=300)
+
+
+def test_a_negative_benchmark_index_counts_from_the_end() -> None:
+    cols = _cols([(0.4, 1.0), (0.0, 1.0), (0.0, 1.0)], 80)
+    labels = ["x", "y", "bench"]
+    for fn in (sn.spa_test, sn.stepm):
+        neg = fn(cols, labels, benchmark_idx=-1, n_boot=200)
+        assert neg == fn(cols, labels, benchmark_idx=2, n_boot=200)
+        assert neg["benchmark"] == "bench"
+    assert sn.spa_test(cols, labels, benchmark_idx=-1, n_boot=200)["best_model"] != "bench"
+    with pytest.raises(IndexError):
+        sn.spa_test(cols, labels, benchmark_idx=3)

@@ -68,6 +68,11 @@ def _studentized(
     return models, ds, ds.mean(axis=0)
 
 
+def _benchmark(cols: Sequence[Sequence[float]], benchmark_idx: int) -> int:
+    # a negative index counts from the end, as a list's does, so the benchmark is never also a model
+    return range(len(cols))[benchmark_idx] if cols else benchmark_idx
+
+
 def _thin(cols: Sequence[Sequence[float]], benchmark_idx: int, name: str) -> dict[str, Any] | None:
     t = len(cols[0]) if cols else 0
     if len(cols) < 2 or t < 4 or not [i for i in range(len(cols)) if i != benchmark_idx]:
@@ -88,7 +93,7 @@ def spa_test(
     Args:
         cols: K series, one per model, each of length T; higher is better.
         labels: One label per series.
-        benchmark_idx: The benchmark's index in `cols`.
+        benchmark_idx: The benchmark's index in `cols` (a negative one counts from the end).
         n_boot: Bootstrap draws.
         seed: The generator seed.
 
@@ -99,6 +104,7 @@ def spa_test(
     """
     from arch.bootstrap import SPA
 
+    benchmark_idx = _benchmark(cols, benchmark_idx)
     if (thin := _thin(cols, benchmark_idx, "SPA")) is not None:
         return thin
     t = len(cols[0])
@@ -160,7 +166,7 @@ def stepm(
     Args:
         cols: K series, one per model, each of length T; higher is better.
         labels: One label per series.
-        benchmark_idx: The benchmark's index in `cols`.
+        benchmark_idx: The benchmark's index in `cols` (a negative one counts from the end).
         alpha: The family-wise error rate.
         n_boot: Bootstrap draws.
         seed: The generator seed.
@@ -171,6 +177,7 @@ def stepm(
     """
     from arch.bootstrap import StepM
 
+    benchmark_idx = _benchmark(cols, benchmark_idx)
     if (thin := _thin(cols, benchmark_idx, "StepM")) is not None:
         return thin
     t = len(cols[0])

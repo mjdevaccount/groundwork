@@ -28,6 +28,10 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
 
+def _finite(xs: Sequence[float]) -> bool:
+    return all(math.isfinite(x) for x in xs)
+
+
 def _autocorr_at(zs: Sequence[float], mean: float, var: float, k: int) -> float:
     # The BIASED autocovariance (divide by n, not n - k), on purpose: the Box-Jenkins estimator
     # keeps the sequence positive semi-definite, so the Bartlett factor never goes non-physical, at
@@ -55,11 +59,14 @@ def effective_n_pair(xs: Sequence[float], ys: Sequence[float], max_lag: int) -> 
         max_lag: The kernel's lag window L (capped at n - 1); 0 means independent rows.
 
     Returns:
-        `n / VIF`; the raw n when n < 3, `max_lag <= 0`, the lengths differ, or a series is constant.
+        `n / VIF`; the raw n when n < 3, `max_lag <= 0`, the lengths differ, or a series is
+        constant; NaN when a value is non-finite (unknown, never the full count).
     """
     n = len(ys)
     if n < 3 or max_lag <= 0 or len(xs) != n:
         return float(n)
+    if not _finite(xs) or not _finite(ys):
+        return math.nan
     mx, my = sum(xs) / n, sum(ys) / n
     vx = sum((x - mx) ** 2 for x in xs) / n
     vy = sum((y - my) ** 2 for y in ys) / n
@@ -86,11 +93,14 @@ def effective_n_mean(xs: Sequence[float], max_lag: int) -> float:
         max_lag: The kernel's lag window L (capped at n - 1); 0 means independent rows.
 
     Returns:
-        `n / VIF`; the raw n when n < 3, `max_lag <= 0`, or the series is constant.
+        `n / VIF`; the raw n when n < 3, `max_lag <= 0`, or the series is constant; NaN when a
+        value is non-finite (unknown, never the full count).
     """
     n = len(xs)
     if n < 3 or max_lag <= 0:
         return float(n)
+    if not _finite(xs):
+        return math.nan
     mx = sum(xs) / n
     vx = sum((x - mx) ** 2 for x in xs) / n
     if vx <= 0:
@@ -122,11 +132,14 @@ def optimal_block_length(series: Sequence[float]) -> float:
         series: The time-ordered series.
 
     Returns:
-        The block length, in [1, n]; 1.0 for fewer than 4 points or a constant series.
+        The block length, in [1, n]; 1.0 for fewer than 4 points or a constant series; NaN when a
+        value is non-finite (`mcs.arch_block_size` refuses it).
     """
     n = len(series)
     if n < 4:
         return 1.0
+    if not _finite(series):
+        return math.nan
     mean = sum(series) / n
     xs = [v - mean for v in series]
     var = sum(v * v for v in xs) / n
@@ -177,15 +190,15 @@ def stationary_bootstrap_mean_ci(
         seed: The generator seed; the same series gives the same interval.
 
     Returns:
-        `(lo, hi)`, or None for fewer than 2 observations.
+        `(lo, hi)`, or None for fewer than 2 observations or a non-finite value.
     """
     n = len(series)
-    if n < 2:
+    if n < 2 or not _finite(series):
         return None
     import numpy as np
     from arch.bootstrap import StationaryBootstrap
 
-    block = max(optimal_block_length(series), 1.0)
+    block = optimal_block_length(series)
     # the stationary bootstrap's MEAN block length is a float (arch types it int; SPA/StepM/MCS need one)
     bs = StationaryBootstrap(block, np.asarray(series, dtype=float), seed=seed)  # type: ignore[arg-type]
     means = bs.apply(np.mean, reps=n_boot).ravel()

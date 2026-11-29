@@ -125,3 +125,10 @@ def test_misaligned_inputs_raise() -> None:
         cluster_bootstrap_auc([0.1, 0.2], [1], [1, 2])
     with pytest.raises(ValueError, match="must align"):
         cluster_bootstrap_auc([0.1, 0.2], [1, 0], [1, 2], strata=["a"])
+
+
+def test_a_non_finite_score_withholds_the_auc_and_the_interval() -> None:
+    p, y, c = _tape(12, seed=4)
+    p[7] = float("nan")
+    got = cluster_bootstrap_auc(p, y, c, n_boot=200)
+    assert (got["auc"], got["lo"], got["hi"], got["p_le_half"]) == (None, None, None, None)

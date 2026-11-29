@@ -94,27 +94,31 @@ def qvalues(pvals: Sequence[float | None], *, dependent: bool = True) -> list[fl
 EULER_MASCHERONI = 0.5772156649015329
 
 
-def expected_max_z(n_trials: int) -> float:
+def expected_max_z(n_trials: float) -> float:
     """Return the expected MAXIMUM of `n_trials` independent standard normals.
 
     `(1 - c) Phi^-1(1 - 1/N) + c Phi^-1(1 - 1/(N e))`, `c` the Euler-Mascheroni constant (the
     two-term form of the False Strategy Theorem). Scale-free: multiply by a statistic's own null
     standard error to get the bar that statistic must clear when chosen as the best of N.
 
+    A fractional count is used as it is, never floored: `trials.effective_trials` returns one, and
+    flooring it would always under-correct (an effective 1.9 trials would clear no bar at all).
+
     Args:
         n_trials: The number of independent trials (`trials.effective_trials` for correlated ones).
 
     Returns:
-        The expected maximum; 0.0 for one trial or fewer (no selection to correct).
+        The expected maximum, floored at 0.0 (the approximation goes negative just above one
+        trial); 0.0 for one trial or fewer (no selection to correct) or a non-finite count.
     """
-    n = int(n_trials)
-    if n <= 1:
+    n = float(n_trials)
+    if not math.isfinite(n) or n <= 1.0:
         return 0.0
     from scipy import stats
 
     z1 = float(stats.norm.ppf(1.0 - 1.0 / n))
     z2 = float(stats.norm.ppf(1.0 - 1.0 / (n * math.e)))
-    return (1.0 - EULER_MASCHERONI) * z1 + EULER_MASCHERONI * z2
+    return max(0.0, (1.0 - EULER_MASCHERONI) * z1 + EULER_MASCHERONI * z2)
 
 
 __all__ = ["EULER_MASCHERONI", "bh_fdr", "expected_max_z", "qvalues"]
