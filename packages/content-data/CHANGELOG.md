@@ -6,6 +6,35 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.5.0]
+
+### Added
+
+- `content_data.contract`: the CONTENT contract 1.0 (id `content`), a further contract on
+  pack-contracts 1.1. `SPEAKS` for `load_packs(contracts=)`, `KINDS`, `check(contributions, owner)`
+  (every `content_*` contribution held to its kind; an unknown `content_*` kind or a wrong type
+  refuses by key and pack), and its own append-only ledger `contract-ledger.json`, held by
+  `pack_contracts.surface.verify_ledger` with this contract's `evolution_errors`
+  (`python -m content_data.contract surface|verify`). 1.0 ships only the kinds with a producer and
+  a consumer today: `content_config`, `content_source_kind`, `content_prompt_packs`.
+- The PACK path: `plugins.discover` / `loader.load` / `configs.load_config` take `contributions=`
+  and `owner=` (a `platform_kit.packs` report's). A `SourceKind` (now carrying `kind`) and the new
+  `PromptPacks` value type arrive under the same checks and duplicate refusal as the hooks.
+- `Plugins.via_hooks`: every plugin but the core's built-in still registering through the
+  deprecated hooks -- the adoption telemetry a host logs at boot.
+- `content_data.gate`: absence as a value (`absent`, `is_absent`, `gated`, `absent_prose`,
+  `absent_notes`) over `InputGate`, the shape `platform_kit.lanes.gate.SourceGate` already has.
+
+### Deprecated
+
+- The `content_data` hooks `register_sources` / `register_packs`: contribute a `SourceKind` /
+  `PromptPacks` instead. No runtime warning yet (it would fail every consumer suite run with
+  `-W error` before any host has moved); removed at 1.0.0.
+
+### Changed
+
+- Depends on `platform-kit[packs,plugins]` at `platform-kit-v0.5.0` (brings pack-contracts 0.2.0).
+
 ## [0.4.0]
 
 The first release from the groundwork workspace (`packages/content-data`). Releases up to 0.3.0

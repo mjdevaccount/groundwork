@@ -1,0 +1,80 @@
+{
+  "rule": "Append-only, one entry per content-contract version, oldest first. Inside a major an entry may only ADD (a kind, a defaulted field on a value type, an optional kind promoted to core); everything already there stays unchanged (content_data.contract). Never edit an entry: the suite checks every released copy is a prefix of this file. Enter a change as a new version.",
+  "entries": [
+    {
+      "contract": "1.0",
+      "id": "content",
+      "kinds": {
+        "content_config": {
+          "tier": "core",
+          "since": "1.0",
+          "shape": {
+            "protocol": {
+              "builtins": "property -> Sequence[tuple[str, object]]",
+              "content_yaml": "property -> Path",
+              "kind": "property -> str",
+              "name": "property -> str",
+              "source_model": "property -> type[SourceBase]"
+            }
+          }
+        },
+        "content_prompt_packs": {
+          "tier": "core",
+          "since": "1.0",
+          "shape": {
+            "value": {
+              "name": {
+                "annotation": "str",
+                "required": true
+              },
+              "root": {
+                "annotation": "Path",
+                "required": true
+              },
+              "kind": {
+                "annotation": "str",
+                "required": false,
+                "default": "'content_prompt_packs'"
+              }
+            }
+          }
+        },
+        "content_source_kind": {
+          "tier": "core",
+          "since": "1.0",
+          "shape": {
+            "value": {
+              "name": {
+                "annotation": "str",
+                "required": true
+              },
+              "attributes": {
+                "annotation": "type[BaseModel]",
+                "required": true
+              },
+              "transport": {
+                "annotation": "str",
+                "required": true
+              },
+              "normalize": {
+                "annotation": "Callable[..., Any] | None",
+                "required": false,
+                "default": "None"
+              },
+              "plugin": {
+                "annotation": "str",
+                "required": false,
+                "default": "''"
+              },
+              "kind": {
+                "annotation": "str",
+                "required": false,
+                "default": "'content_source_kind'"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

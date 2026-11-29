@@ -113,6 +113,8 @@ def load_config(
     path: Path | None = None,
     plugins: _plugins.Plugins | None = None,
     extra_plugins: Iterable[tuple[str, object]] = (),
+    contributions: Mapping[tuple[str, str], object] | None = None,
+    owner: Mapping[tuple[str, str], str] | None = None,
 ) -> _loader.Loaded:
     """`loader.load` over a contributed configuration (`path` overrides its file; `plugins` is an
     already-discovered set, as `loader.load` takes). Raises ContentRegistryError on any defect."""
@@ -124,6 +126,8 @@ def load_config(
         builtins=tuple(config.builtins),
         plugins=plugins,
         extra_plugins=extra_plugins,
+        contributions=contributions,
+        owner=owner,
     )
 
 

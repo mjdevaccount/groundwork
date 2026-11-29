@@ -11,7 +11,7 @@ table, no schedule and no process: the host composes it at its composition root.
 >
 > ```toml
 > [tool.uv.sources]
-> content-data = { git = "https://github.com/mjdevaccount/groundwork", tag = "content-data-v0.4.0", subdirectory = "packages/content-data" }
+> content-data = { git = "https://github.com/mjdevaccount/groundwork", tag = "content-data-v0.5.0", subdirectory = "packages/content-data" }
 > ```
 >
 > content-data names platform-kit, so a uv consumer that also names platform-kit (or
@@ -26,6 +26,8 @@ table, no schedule and no process: the host composes it at its composition root.
 | `registry.plugins`, `registry.hookspecs`, `registry.kinds` | the `content_data` entry-point group (`register_sources`, `register_packs`) over platform-kit's loader; the built-in kinds and their offline normalizers | — |
 | `registry.packs` | a prompt pack as one artifact with one identity, `pack_sha` (sha256 over the pack's file bytes in a fixed order); an `agent.yaml` snapshot and output schema drift-checked at load | `evals` (grader dataset, AgentSpec) |
 | `registry.configs` | a pack-contributed `content_config` (platform-kit's pack loader) as the loader's arguments | — |
+| `contract` | the CONTENT contract: its id, `CONTENT_CONTRACT`, `SPEAKS` (what a host passes the pack loader), `KINDS`, `check()`, and its own append-only ledger (`python -m content_data.contract surface\|verify`) | — |
+| `gate` | absence, the third state: `absent(reason)`, `is_absent`, `gated(gate, session, id, read)`, `absent_prose`, `absent_notes` over an `InputGate` (platform-kit's `SourceGate` conforms) | — |
 | `registry.schema` | `content.schema.json` rendered from the same model the boot validates with | — |
 | `conformance` / `testing` | the kit a domain's CI runs over its own registry and SYNTHETIC fixtures; `FakeRuns`, `unbound()` | — |
 | `ports` | the `RunLedger` port and the once-per-process binding (`bind`, `ports`; unbound RAISES) | — |
@@ -33,6 +35,36 @@ table, no schedule and no process: the host composes it at its composition root.
 | `mail.domain`, `mail.sources` | the `Email` row; a Gmail dlt source with a per-message SKIP / RETRY / FAIL policy | `gmail` |
 | `rag.vectors` | an ok embed result as vectors (`EmbedError` otherwise) and pgvector's input literal | — |
 | `repositories.base` | `SqlRepository`: one session-bound base with four execute shapes | `db` |
+
+## The content contract
+
+One contract every content pack follows, however deep it goes. A content pack is a
+[pack-contracts](../pack-contracts) pack that pins it in its manifest:
+
+```toml
+contract = "1.1"        # pack-contracts 1.1: the `contracts` map
+[provides]
+content_source_kind = ["meter"]
+[contracts]
+content = "1.0"         # at least 1.0, below 2.0
+```
+
+The host speaks it, and holds what the packs contributed to its kinds:
+
+```python
+report = load_packs(pin=pin, contracts=SPEAKS)
+found = check(report.contributions, report.owner)
+registry = loader.load(path, base=..., spec=..., pin="", contributions=report.contributions, owner=report.owner)
+```
+
+A pack's DEPTH is the set of kinds it provides. 1.0 ships only the three kinds that have a producer
+and a consumer today -- `content_config`, `content_source_kind` (a `SourceKind`) and
+`content_prompt_packs` (a `PromptPacks` root) -- each `core`. A further kind enters in the MINOR whose
+adoption step first uses it; a minor only adds (a kind, a defaulted field, optional promoted to
+core), anything else is a major, and the ledger (`contract-ledger.json`, held by pack-contracts'
+one rule) refuses it. The `content_data` hooks (`register_sources`, `register_packs`) still work and
+are DEPRECATED: `Plugins.via_hooks` names every plugin still on them, the warning arrives once the
+hosts have moved, and the hooks go at 1.0.0.
 
 ## Rules it keeps
 

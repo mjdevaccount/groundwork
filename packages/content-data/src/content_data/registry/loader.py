@@ -19,7 +19,7 @@ ingests and nobody pages on.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -100,11 +100,16 @@ def load(
     builtins: Sequence[tuple[str, object]] = (),
     plugins: _plugins.Plugins | None = None,
     extra_plugins: Iterable[tuple[str, object]] = (),
+    contributions: Mapping[tuple[str, str], object] | None = None,
+    owner: Mapping[tuple[str, str], str] | None = None,
 ) -> Loaded:
     """Validate the whole file against `base` and build every `spec`. `pin` and `builtins` are the
-    domain's (plugins.discover). Raises ContentRegistryError on ANY defect."""
+    domain's, `contributions` / `owner` its pack report's (plugins.discover). Raises
+    ContentRegistryError on ANY defect."""
     try:
-        found = plugins or _plugins.discover(pin, builtins=builtins, extra=extra_plugins)
+        found = plugins or _plugins.discover(
+            pin, builtins=builtins, extra=extra_plugins, contributions=contributions, owner=owner
+        )
     except _plugins.ContentPluginError as exc:
         raise ContentRegistryError(f"{path.name}: {exc}") from exc
     raw = read(path)

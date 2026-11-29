@@ -21,13 +21,26 @@ valid pin entry, so a pin written before a plugin became a built-in still loads)
 `ContentPluginError` IS `platform_kit.plugins.PluginLoadError` (an ImportError): the process could
 not import what it was pinned to run. Every failure surfaces at the first `discover()` -- the
 loader's boot read -- so a broken plugin is a crashed boot, never a source quietly dropped.
+
+THE PACK PATH, AND THE SHIM (content contract 1.0). A source kind and a pack root are now
+contribution KINDS of the content contract (`content_data.contract`): a pack registers a
+`SourceKind` as kind `content_source_kind` and a `PromptPacks` as kind `content_prompt_packs`
+through pack-contracts' one hook, and the host hands the pack report's `contributions` (and
+`owner`) to `discover()`. Both paths land in ONE `Plugins`, under the same checks and the same
+duplicate refusal, so a kind moved from a hook to a pack is the same kind. The two `content_data`
+hooks are DEPRECATED and still work. 0.5.0 warns nobody: a warning before any host has moved
+would fail every consumer suite that runs `-W error`, and the strangler moves one host at a time.
+Instead `Plugins.via_hooks` names every plugin (but the core's own built-in) that still registered
+through a hook -- the adoption telemetry a host logs at boot. The runtime DeprecationWarning
+arrives in the minor after the hosts have moved; the `content_data` pluggy project is removed at
+content-data 1.0.0.
 """
 
 from __future__ import annotations
 
 import dataclasses
 import re
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from importlib import metadata
 from pathlib import Path
@@ -44,8 +57,12 @@ from platform_kit.registry import Registry
 #: The core's own built-in plugin, registered first by every discover(): the built-in kinds.
 CORE_BUILTINS: tuple[tuple[str, object], ...] = ((kinds.__name__, kinds),)
 _KIND_RX = r"^[a-z][a-z0-9_]*$"
+#: the content-contract kinds a pack registers a source kind and a pack root under
+SOURCE_KIND = "content_source_kind"
+PROMPT_PACKS = "content_prompt_packs"
 
 ContentPluginError = _ep.PluginLoadError
+_CORE_NAMES = frozenset(name for name, _ in CORE_BUILTINS)
 
 
 @dataclass(frozen=True)
@@ -60,6 +77,19 @@ class SourceKind:
     transport: str
     normalize: Callable[..., Any] | None = None
     plugin: str = ""
+    #: the contribution kind, so a SourceKind is a pack-contracts Contribution as it stands
+    kind: str = SOURCE_KIND
+
+
+@dataclass(frozen=True)
+class PromptPacks:
+    """A directory of prompt packs a pack contributes (kind `content_prompt_packs`): `name` is its
+    key in the pack's manifest, `root` holds `<feature.action>/pack.yaml` (llm-ports' frozen-sha
+    packs). Replaces the deprecated `register_packs` hook."""
+
+    name: str
+    root: Path
+    kind: str = PROMPT_PACKS
 
 
 @dataclass(frozen=True)
@@ -69,6 +99,9 @@ class Plugins:
     kinds: dict[str, SourceKind]
     pack_roots: tuple[Path, ...]
     names: tuple[str, ...]
+    #: plugins (not the core's built-in) that registered through the DEPRECATED hooks, in load order;
+    #: empty once every contribution comes by the pack path
+    via_hooks: tuple[str, ...] = ()
 
 
 def installed() -> frozenset[str]:
@@ -96,16 +129,54 @@ def _root(plugin: str, root: object) -> Path:
     return p
 
 
+def _from_packs(
+    contributions: Mapping[tuple[str, str], object],
+    owner: Mapping[tuple[str, str], str],
+    kinds_by: dict[str, SourceKind],
+    roots: dict[Path, str],
+) -> None:
+    """The pack path: every `content_source_kind` / `content_prompt_packs` contribution, attributed
+    to its pack, under the hook path's checks and duplicate refusal."""
+    for key, thing in sorted(contributions.items(), key=lambda kv: kv[0]):
+        who = owner.get(key, f"pack:{key[1]}")
+        if key[0] == SOURCE_KIND:
+            if not isinstance(thing, SourceKind):
+                raise ContentPluginError(
+                    PROJECT, who, "register", f"{key} is a {type(thing).__name__}, not a SourceKind"
+                )
+            if thing.name != key[1]:
+                raise ContentPluginError(PROJECT, who, "register", f"{key} names kind {thing.name!r}")
+            if thing.name in kinds_by:
+                why = f"kind {thing.name!r} registered by both {kinds_by[thing.name].plugin!r} and {who!r}"
+                raise ContentPluginError(PROJECT, who, "duplicate", why)
+            kinds_by[thing.name] = _kind(who, thing)
+        elif key[0] == PROMPT_PACKS:
+            if not isinstance(thing, PromptPacks):
+                raise ContentPluginError(
+                    PROJECT, who, "register", f"{key} is a {type(thing).__name__}, not PromptPacks"
+                )
+            p = _root(who, thing.root)
+            if p in roots:
+                raise ContentPluginError(
+                    PROJECT, who, "duplicate", f"pack root {p} registered by both {roots[p]!r} and {who!r}"
+                )
+            roots[p] = who
+
+
 def discover(
     pin: str | None = None,
     *,
     builtins: Sequence[tuple[str, object]] = (),
     extra: Iterable[tuple[str, object]] = (),
     entry_points: Callable[[], Iterable[Any]] | None = None,
+    contributions: Mapping[tuple[str, str], object] | None = None,
+    owner: Mapping[tuple[str, str], str] | None = None,
 ) -> Plugins:
     """Load CORE_BUILTINS, the caller's `builtins`, `extra` (in-process plugins: tests), then the
-    pinned entry points; collect every kind and pack root. Raises ContentPluginError on any load
-    failure, refusal or collision."""
+    pinned entry points; collect every kind and pack root; then the PACK path (`contributions`, a
+    `platform_kit.packs` report's, with its `owner`). Raises ContentPluginError on any load
+    failure, refusal or collision. A plugin but the core's built-in that registered through a hook
+    is named in `via_hooks` (the pack path replaces the hooks)."""
     pm = pluggy.PluginManager(PROJECT)
     loaded = _ep.load(
         pm,
@@ -117,6 +188,7 @@ def discover(
     )
     kinds_by: dict[str, SourceKind] = {}
     roots: dict[Path, str] = {}
+    via_hooks: list[str] = []
     for name in loaded.plugins:  # R10: load order, one plugin per collect so every kind is attributed
         one = _ep.Loaded(loaded.group, (name,), loaded.origin)
         got_kinds: Registry[SourceKind] = Registry("source kind", key=lambda k: k.name)
@@ -139,4 +211,7 @@ def discover(
                     PROJECT, name, "duplicate", f"pack root {p} registered by both {roots[p]!r} and {name!r}"
                 )
             roots[p] = name
-    return Plugins(kinds=kinds_by, pack_roots=tuple(roots), names=loaded.plugins)
+        if (got_kinds or got_roots) and name not in _CORE_NAMES:
+            via_hooks.append(name)
+    _from_packs(contributions or {}, owner or {}, kinds_by, roots)
+    return Plugins(kinds=kinds_by, pack_roots=tuple(roots), names=loaded.plugins, via_hooks=tuple(via_hooks))
