@@ -5,9 +5,12 @@ family below ran against BOTH the earlier implementations, adapted to these sign
 package. Every structure, count, flag and decision agreed exactly; every number agreed to the
 precision the earlier implementation reported it at (most of them rounded their results to 4 or 6
 places, which this package does not), and the unrounded ones (the log-likelihood ratios, the
-quantiles, the Harvey-Liu counts) bit for bit. This package's outputs of that run are frozen in
-`parity_030_frozen.json`. Renamed on the way (CHANGELOG 0.3.0): the SPRT's `futile` / `earning` are
-`accept_h0` / `accept_h1`; the lift's `hit_rate` is `rate`, its `ci_lo` / `ci_hi` are `lo` / `hi`.
+quantiles, the Harvey-Liu counts) bit for bit, except where this package departs on purpose (the
+CHANGELOG 0.3.0 list: `sentinel_bar`'s resample index, `mean_pairwise_rho`'s unmeasured pairs,
+`min_trl_count` and `psr_persistence` returning None for unknown). This package's outputs of that
+run, departures included, are frozen in `parity_030_frozen.json`. Renamed on the way (CHANGELOG
+0.3.0): the SPRT's `futile` / `earning` are `accept_h0` / `accept_h1`; the lift's `hit_rate` is
+`rate`, its `ci_lo` / `ci_hi` are `lo` / `hi`.
 
 Regenerate only for a deliberate change: `json.dump({f: canon(fn(current())) for f, fn in
 FAMILIES.items()}, ...)`, one family per line.
