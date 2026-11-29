@@ -1,0 +1,38 @@
+[project]
+name = "honesty-stats"
+version = "0.1.0"
+description = "Statistics that keep a model evaluation honest: deflated and probabilistic Sharpe ratios, purged and embargoed combinatorial cross-validation, the probability of overfitting by CSCV, split-conformal intervals, proper forecast scores, false-discovery control and labeller agreement."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+keywords = ["statistics", "multiple-testing", "cross-validation", "conformal-prediction", "calibration", "forecast-verification", "overfitting"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: Mathematics",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
+]
+# numpy and scipy, nothing else (tests/honesty_stats_tests/test_purity.py reads the source and the
+# installed metadata). The package SCORES; it never fits a model, so no learning library enters the
+# core. The lower bounds are the oldest releases with Python 3.12 wheels, and the suite passes on
+# them (CI `lowest-direct`).
+dependencies = ["numpy>=1.26", "scipy>=1.11.2"]
+
+[project.urls]
+Repository = "https://github.com/mjdevaccount/groundwork"
+Changelog = "https://github.com/mjdevaccount/groundwork/blob/base/packages/honesty-stats/CHANGELOG.md"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/honesty_stats"]

@@ -11,6 +11,7 @@ primitives-kit = { workspace = true }
 platform-kit = { workspace = true }
 pack-contracts = { workspace = true }
 market-ports = { workspace = true }
+honesty-stats = { workspace = true }
 
 [dependency-groups]
 dev = [
@@ -18,6 +19,7 @@ dev = [
     "platform-kit[alertmanager,config,dlt,packs,plugins,service,sql]",
     "pack-contracts",
     "market-ports[all]",
+    "honesty-stats",
     "aiosqlite>=0.21",
     "asyncpg>=0.30",
     "httpx2",
@@ -35,6 +37,7 @@ lint = [
     "platform-kit[alertmanager,config,dlt,packs,plugins,service,sql]",
     "pack-contracts",
     "market-ports[all]",
+    "honesty-stats",
     "twine>=7.0",
     "vulture>=2.16",
     "actionlint-py==1.7.12.25",
@@ -45,6 +48,7 @@ types = [
     "platform-kit[alertmanager,config,dlt,packs,plugins,service,sql]",
     "pack-contracts",
     "market-ports[all]",
+    "honesty-stats",
     "aiosqlite>=0.21",
     "asyncpg>=0.30",
     "httpx2",
@@ -56,6 +60,7 @@ types = [
     "pytest-asyncio>=1.4",
     "pyyaml>=6.0",
     "types-pyyaml>=6.0",
+    "scipy-stubs>=1.16",  # honesty-stats: scipy ships no inline types
 ]
 
 [tool.pytest.ini_options]
@@ -69,7 +74,7 @@ filterwarnings = ["error"]
 
 [tool.coverage.run]
 branch = true
-source = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports"]
+source = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports", "honesty_stats"]
 
 [tool.coverage.report]
 # Raised only, never lowered. It holds every package but market-ports, which arrived at 98.9% and
@@ -107,6 +112,10 @@ convention = "google"
 # The docstring rules (D) hold market-ports' source alone: the other packages never carried them.
 "packages/{primitives-kit,platform-kit,pack-contracts}/**" = ["D"]
 "packages/market-ports/tests/**" = ["D"]
+# honesty-stats: docstrings follow the Google convention (D), source only; public signatures whose
+# arguments are the statistic's parameters (argument count).
+"packages/honesty-stats/src/**" = ["PLR0913"]
+"packages/honesty-stats/tests/**" = ["D"]
 "tests/**" = ["D"]
 # Windmill infers a step's input schema from main()'s signature; the shipped templates keep the
 # `param: dict = None` form Windmill scripts use (RUF013 would rewrite the schema), and main()'s
@@ -116,7 +125,7 @@ convention = "google"
 "packages/platform-kit/tests/lanes/*" = ["C408", "E501"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports"]
+known-first-party = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports", "honesty_stats"]
 
 # Dead code in market-ports (its first home's gate): the package and its tests (tests count as use).
 # At 80% it reports unreachable code and unused arguments; public row fields read only by consumers
@@ -137,6 +146,8 @@ files = [
     "packages/pack-contracts/tests",
     "packages/market-ports/src",
     "packages/market-ports/tests",
+    "packages/honesty-stats/src",
+    "packages/honesty-stats/tests",
     "tests",
 ]
 plugins = ["pydantic.mypy"]
@@ -174,7 +185,7 @@ ignore_missing_imports = true
 # other first-party package, so any library can depend on it without a cycle. A package added
 # here joins the contract in the same change that adds it.
 [tool.importlinter]
-root_packages = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports"]
+root_packages = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports", "honesty_stats"]
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
@@ -182,7 +193,7 @@ id = "floor"
 name = "primitives_kit imports no other first-party library"
 type = "forbidden"
 source_modules = ["primitives_kit"]
-forbidden_modules = ["platform_kit", "pack_contracts", "llm_ports", "content_data", "market_ports"]
+forbidden_modules = ["platform_kit", "pack_contracts", "llm_ports", "content_data", "market_ports", "honesty_stats"]
 
 # platform_kit sits on the floor and on pack_contracts (its `packs` loader is the host side of the
 # contracts a pack is written against; the reverse is the "pack-contracts" contract below).
@@ -201,6 +212,15 @@ name = "pack_contracts imports no first-party library but the floor"
 type = "forbidden"
 source_modules = ["pack_contracts"]
 forbidden_modules = ["platform_kit", "llm_ports", "content_data", "market_ports"]
+
+# honesty_stats is a floor of its own (L0 beside primitives_kit): numpy and scipy, no first-party
+# library at all, so a fitting library above it may import it and it never imports one back.
+[[tool.importlinter.contracts]]
+id = "stats-floor"
+name = "honesty_stats imports no other first-party library"
+type = "forbidden"
+source_modules = ["honesty_stats"]
+forbidden_modules = ["primitives_kit", "platform_kit", "pack_contracts", "llm_ports", "content_data", "market_ports"]
 
 # market_ports sits on the floor alone: a market-data library needs no service platform and no pack.
 [[tool.importlinter.contracts]]

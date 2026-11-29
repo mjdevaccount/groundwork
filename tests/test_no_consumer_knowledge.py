@@ -143,7 +143,9 @@ def _denied_for(package: str) -> frozenset[str]:
 
 def test_no_file_names_a_consumer() -> None:
     packages = members()
-    assert {"primitives-kit", "platform-kit", "pack-contracts", "market-ports"} <= set(packages), packages
+    assert {"primitives-kit", "platform-kit", "pack-contracts", "market-ports", "honesty-stats"} <= set(packages), (
+        packages
+    )
     hits: set[str] = set()
     for pkg_dir in packages.values():
         files = _scanned(pkg_dir)
