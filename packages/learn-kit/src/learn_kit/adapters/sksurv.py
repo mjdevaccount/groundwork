@@ -9,13 +9,14 @@ A pair is comparable when the earlier spell ended in the event and the later one
 censored at the same time (Harrell's convention: a spell censored at an event's time is taken to
 have outlived it). Two events at the same time are not compared.
 
-Checked before choosing: lifelines' `utils.concordance_index` returns the same number on every pair
-convention (a seeded cross-run: no difference), but every lifelines release, and its main branch,
-caps pandas below 3, so it cannot install beside a consumer on pandas 3.
+Checked before choosing: lifelines' `utils.concordance_index` follows the same pair convention (a
+seeded cross-run at the move, 3,000 cases with integer durations and so many tied times: no
+difference), but every lifelines release, and its main branch, caps pandas below 3, so it cannot
+install beside a consumer on pandas 3.
 
 Invariants:
-    - Never raises for a spell: no comparable pair, every spell censored, or a duration, the
-      reference time or a risk that is not finite, is None, never a number.
+    - Never raises for a spell: fewer than two spells, no comparable pair, every spell censored, or
+      a duration, the reference time or a risk that is not finite, is None, never a number.
 """
 
 from __future__ import annotations
@@ -46,13 +47,13 @@ def concordance(model: HazardFit, spells: Iterable[Spell], *, at: float | None =
         at: The reference time each spell's risk is read at; `model.t_max` by default.
 
     Returns:
-        C in [0, 1] (0.5 is no discrimination), or None when no pair is comparable or a duration,
-        the reference time or a risk is not finite.
+        C in [0, 1] (0.5 is no discrimination), or None for fewer than two spells, when no pair is
+        comparable, or when a duration, the reference time or a risk is not finite.
     """
     ref = model.t_max if at is None else at
     rows = list(spells)
     durations = [float(s.duration) for s in rows]
-    if not rows or not math.isfinite(ref) or not all(math.isfinite(d) for d in durations):
+    if len(rows) < 2 or not math.isfinite(ref) or not all(math.isfinite(d) for d in durations):
         return None
     risk = [1.0 - survival(model, ref, s.group) for s in rows]
     events = [bool(s.event) for s in rows]

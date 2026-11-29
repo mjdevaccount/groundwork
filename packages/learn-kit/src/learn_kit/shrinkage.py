@@ -116,7 +116,12 @@ def beta_binomial_strength(n: Sequence[int], k: Sequence[int], *, lo: float, hi:
 
     Returns:
         The strength in `[lo, hi]`.
+
+    Raises:
+        ValueError: A unit has no trials (its rate is undefined).
     """
+    if any(ni <= 0 for ni in n):
+        raise ValueError("every unit needs trials > 0")
     total = sum(n)
     if len(n) < 3 or total == 0:
         return hi
@@ -143,8 +148,13 @@ def normal_pseudo_count(n: Sequence[int], s1: Sequence[float], s2: Sequence[floa
             between-unit variance.
 
     Returns:
-        The pseudo-count in `(0, hi]`.
+        The pseudo-count in `[0, hi]` (0 when every unit's outcome is constant: no within-unit noise).
+
+    Raises:
+        ValueError: A unit has no trials (its mean is undefined).
     """
+    if any(ni <= 0 for ni in n):
+        raise ValueError("every unit needs trials > 0")
     dof = sum(max(ni - 1, 0) for ni in n)
     if dof <= 0:
         return hi
@@ -156,9 +166,11 @@ def normal_pseudo_count(n: Sequence[int], s1: Sequence[float], s2: Sequence[floa
     return min(hi, sigma2 / tau2) if tau2 > _TINY else hi
 
 
-def _toward(raw: float, toward: float, weight_n: int, strength: float) -> float:
-    # the posterior mean under a Beta or normal prior: the parent, moved toward the unit by n / (n + strength)
-    return toward + weight_n / (weight_n + strength) * (raw - toward)
+def _toward(raw: float, toward: float, weight_n: int, strength: float) -> float | None:
+    # the posterior mean under a Beta or normal prior: the parent, moved toward the unit by n / (n + strength);
+    # an overflow (sums near the float ceiling) is unknown, never a NaN or an infinity
+    got = toward + weight_n / (weight_n + strength) * (raw - toward)
+    return got if math.isfinite(got) else None
 
 
 def _measured(rows: Sequence[Cell]) -> list[tuple[int, float, float]]:
@@ -222,6 +234,7 @@ class HierarchicalShrinkage(Params):
             [r[0] for r in m], [r[1] for r in m], [r[2] for r in m], min_n=self.min_n, hi=self.strength_max
         )
         mean = sum(r[1] for r in m) / m_n if m_n else None
+        mean = mean if mean is not None and math.isfinite(mean) else None
         return Prior(Pool(n, k, k / n if n else None, mean), strength, pseudo)
 
     def fit(self, X: Sequence[Cell], y: None = None) -> Self:
@@ -235,9 +248,14 @@ class HierarchicalShrinkage(Params):
             The estimator, fitted. A stratum of `X` with no trials leaves its rows' rates None.
 
         Raises:
-            ValueError: A row has negative trials or successes outside `[0, n]`.
+            ValueError: A row has negative trials or successes outside `[0, n]`, or the strengths are
+                not `0 <= strength_min <= strength_max` and finite (a negative strength would push a
+                rate outside [0, 1]).
         """
         del y
+        lo, hi = self.strength_min, self.strength_max
+        if not (math.isfinite(lo) and math.isfinite(hi) and 0.0 <= lo <= hi):
+            raise ValueError(f"need finite 0 <= strength_min <= strength_max, got {lo}, {hi}")
         rows = list(X)
         for c in rows:
             if c.n < 0 or not 0 <= c.k <= c.n:

@@ -23,9 +23,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   and statsmodels fit no hierarchical beta-binomial by moments, so it is written here, standard
   library only (no `[sklearn]` needed; `sklearn.base.clone` accepts it).
 - `adapters.sksurv` (extra `[sksurv]`, in `all`): `concordance`, Harrell's C of a `hazard` fit on
-  held-out spells, by `sksurv.metrics.concordance_index_censored`. lifelines'
-  `utils.concordance_index` returns the same number (a seeded cross-run of 3,000 cases: no
-  difference) but every lifelines release caps pandas below 3.
+  held-out spells, by `sksurv.metrics.concordance_index_censored`; fewer than two spells, no
+  comparable pair or a non-finite input is None. lifelines' `utils.concordance_index` returns the
+  same number (an out-of-tree seeded cross-run at the move, 3,000 cases with integer durations and so
+  many tied times: no difference), but every lifelines release caps pandas below 3.
 
 The additions arrive from a consumer's hazard model and its per-unit base rates. On the seeded
 inputs of `tests/learn_kit_tests/_cases_030.py` this package returns the earlier implementations'
@@ -39,8 +40,22 @@ Departs from the earlier implementations on purpose:
 - `concordance` counts a spell censored at an event's time as comparable (Harrell's and lifelines'
   convention); the earlier count left that pair out, so its C differed wherever durations tie.
 - `HierarchicalShrinkage` leaves a row whose outcome sum is None or not finite out of every mean,
-  trials included, and its own mean is None. The earlier fit summed the known outcomes over ALL
-  trials, so an unmeasured row pulled every pooled mean toward 0.
+  trials included (the pseudo-count's degrees of freedom too), and its own mean is None. The
+  earlier fit summed the known outcomes over ALL trials, so an unmeasured row pulled every pooled
+  mean toward 0 and shrank the within-unit variance.
+- `HierarchicalShrinkage` leaves units with no trials out of the strength estimate whatever
+  `min_n` is (with `min_n <= 0` the earlier estimate went through an infinite noise term to the
+  ceiling), refuses strengths outside finite `0 <= strength_min <= strength_max` (a negative floor
+  pushed rates outside [0, 1]), and returns None for a mean that overflows.
+- `hazard.fit` refuses an `n_buckets` that is not a whole number >= 1 and a `t_max` that is not
+  finite and > 0 (the earlier fit read 0 buckets as 1 and a non-positive edge as 1.0).
+- `hazard.bucket` puts an infinite time in the last bucket and raises for NaN (the earlier index
+  raised on both).
+- `first_crossing` compares the hazards it is given at full precision; the earlier readout compared
+  6-place values, so a consumer reading a stored, rounded curve gets the earlier answer only by
+  storing and reading the rounded curve.
+- `concordance` reads risks within 1e-8 as tied (scikit-survival's `tied_tol`); the earlier count
+  tied exact equality only. It scores a finite negative duration, which `fit` refuses.
 
 ## [0.2.0]
 
