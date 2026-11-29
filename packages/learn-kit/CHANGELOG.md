@@ -48,8 +48,18 @@ Departs from the earlier implementations on purpose:
   so a CUSUM of 5.00004 did not breach `h = 5`.
 - `lifecycle.health` and `lifecycle.retire` return `could_not_run` for a non-finite observation or
   an inconsistent count (more wins than comparisons); the earlier versions computed through them.
+  A non-finite `expected` leaves only the CUSUM unmeasured, as a missing `sigma` does.
 - `weights.shrink` returns None for an unknown value or sample size; the earlier version returned
   0.0 for a missing value and NaN for a NaN one.
+- `weights.earn` with a NaN value or a non-finite sample size targets 0 and DECAYS. The earlier
+  version's NaN target clamped to `+w_max`, so an unknown edge grew the weight toward the cap. A
+  non-finite `prior` raises (it yielded a NaN weight).
+- `weights.tilt` skips an input whose weight or direction is not finite. The earlier version's NaN
+  sum clamped to `+cap`, the strongest possible vote, whatever the direction.
+- `lifecycle.retire`'s reasons are generic ("comparisons"); a consumer with its own wording rebuilds
+  them from `rule` and `sprt`. Bool counts raise TypeError, a non-finite `floor` ValueError.
+- `identity.normalize` sorts a set's members (the earlier `str()` of a set follows the process's
+  hash seed, so the same test could fingerprint differently per run).
 
 ## [0.1.0]
 

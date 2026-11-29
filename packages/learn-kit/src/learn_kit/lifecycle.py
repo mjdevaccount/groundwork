@@ -34,6 +34,7 @@ Invariants:
 from __future__ import annotations
 
 import math
+import operator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
@@ -94,7 +95,9 @@ class DeathRules:
             raise ValueError(f"cusum_k must be finite and >= 0, got {self.cusum_k}")
         if not 0.0 < self.psr_threshold < 1.0:
             raise ValueError(f"psr_threshold must be in (0, 1), got {self.psr_threshold}")
-        if isinstance(self.psr_persist, bool) or not isinstance(self.psr_persist, int) or self.psr_persist < 1:
+        if isinstance(self.psr_persist, bool) or not hasattr(self.psr_persist, "__index__"):
+            raise ValueError(f"psr_persist must be an int >= 1, got {self.psr_persist!r}")
+        if operator.index(self.psr_persist) < 1:
             raise ValueError(f"psr_persist must be an int >= 1, got {self.psr_persist!r}")
         if not (math.isfinite(self.dd_pause_frac) and self.dd_pause_frac >= 1.0):
             raise ValueError(f"dd_pause_frac must be finite and >= 1, got {self.dd_pause_frac}")
@@ -129,11 +132,12 @@ def envelope(
         The two envelopes.
 
     Raises:
-        ValueError: `dd_floor` not positive, or the time-under-water bounds not
-            `0 < tuw_min <= tuw_max <= 1` with `tuw_default` between them.
+        ValueError: `dd_floor` or `tuw_mult` not positive and finite, or the time-under-water bounds
+            not `0 < tuw_min <= tuw_default <= tuw_max <= 1`.
     """
     _positive("dd_floor", dd_floor)
-    if not (0.0 < tuw_min <= tuw_max <= 1.0 and tuw_min <= tuw_default <= tuw_max) or not math.isfinite(tuw_mult):
+    _positive("tuw_mult", tuw_mult)
+    if not (0.0 < tuw_min <= tuw_default <= tuw_max <= 1.0):
         raise ValueError(f"need 0 < tuw_min <= tuw_default <= tuw_max <= 1, got {tuw_min}, {tuw_default}, {tuw_max}")
     dd = max(max_dd, dd_floor) if max_dd is not None and math.isfinite(max_dd) else dd_floor
     if tuw_frac is None or not math.isfinite(tuw_frac):
@@ -175,18 +179,19 @@ def health(returns: Sequence[float], rules: DeathRules, *, expected: float, sigm
     Args:
         returns: The forward outcomes, in time order.
         rules: The rules committed at promotion.
-        expected: The mean expected under no decay, the CUSUM's target.
+        expected: The mean expected under no decay, the CUSUM's target; not finite leaves the CUSUM
+            unmeasured (the other two rules still read).
         sigma: The standard deviation the CUSUM standardises by; None, 0 or not finite leaves the
-            CUSUM unmeasured (the other two rules still read).
+            CUSUM unmeasured likewise.
 
     Returns:
-        The read. Never raises for a record: a non-finite observation or `expected` is
-        `could_not_run`.
+        The read. Never raises for a record: a non-finite observation is `could_not_run`.
     """
     n = len(returns)
-    if not math.isfinite(expected) or not all(map(math.isfinite, returns)):
-        return Health("could_not_run", None, None, None, None, None, None, n, "a non-finite observation or target")
-    cusum = cusum_below(returns, expected, sigma, rules.cusum_k) if sigma is not None and sigma > 0 else None
+    if not all(map(math.isfinite, returns)):
+        return Health("could_not_run", None, None, None, None, None, None, n, "a non-finite observation")
+    measurable = sigma is not None and sigma > 0 and math.isfinite(expected)
+    cusum = cusum_below(returns, expected, sigma, rules.cusum_k) if measurable and sigma is not None else None
     psr0, run = psr_persistence(returns, rules.psr_threshold)
     path = drawdown(returns)
     if path is None:
@@ -272,9 +277,14 @@ def retire(
         The decision. `could_not_run` for `won` outside `[0, paired]` or a non-finite `mean_return`.
 
     Raises:
-        TypeError: A count that is not an integer.
-        ValueError: SPRT parameters `honesty_stats.sequential.sprt` refuses.
+        TypeError: A count that is not an integer (a bool included).
+        ValueError: A `floor` that is not finite, or SPRT parameters `honesty_stats.sequential.sprt`
+            refuses.
     """
+    if isinstance(paired, bool) or isinstance(won, bool):
+        raise TypeError("paired and won must be integers, not bools")
+    if not math.isfinite(floor):
+        raise ValueError(f"floor must be finite, got {floor}")
     if not 0 <= won <= paired or (mean_return is not None and not math.isfinite(mean_return)):
         return Retirement(
             "could_not_run", None, None, f"inconsistent record: won {won} of {paired}, mean {mean_return}"
@@ -282,23 +292,14 @@ def retire(
     test = sprt(won, paired - won, p1=p1, p0=p0, alpha=alpha, beta=beta, min_n=min_n)
     cum = mean_return * paired if mean_return is not None else None
     if cum is not None and cum <= floor:
-        return Retirement("retire", "drawdown_floor", test, f"cumulative paired return {cum:.1f} <= floor {floor}")
+        return Retirement("retire", "drawdown_floor", test, f"cumulative return {cum:g} <= floor {floor:g}")
     if test.decision == "accept_h0":
-        return Retirement(
-            "retire",
-            "sprt_futility",
-            test,
-            f"SPRT accepted no-edge after {paired} paired sessions (won {won}, llr {test.llr:.2f})",
-        )
+        reason = f"SPRT accepted no edge after {paired} comparisons (won {won}, llr {test.llr:.2f})"
+        return Retirement("retire", "sprt_futility", test, reason)
     if test.decision == "continue" and paired >= truncate_at and test.llr < 0:
-        return Retirement(
-            "retire",
-            "sprt_truncated",
-            test,
-            f"still leaning null after {paired} paired sessions (llr {test.llr:.2f}) "
-            "\N{EM DASH} truncated; the slot goes to a fresh idea",
-        )
-    return Retirement("keep", None, test, f"{test.decision}: llr {test.llr:.2f} after {paired} paired (won {won})")
+        reason = f"SPRT still leaning null after {paired} comparisons (llr {test.llr:.2f}), truncated"
+        return Retirement("retire", "sprt_truncated", test, reason)
+    return Retirement("keep", None, test, f"{test.decision}: llr {test.llr:.2f} after {paired} comparisons (won {won})")
 
 
 def pick_challengers(

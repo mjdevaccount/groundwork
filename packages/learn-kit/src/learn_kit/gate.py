@@ -52,17 +52,22 @@ def _number(value: Value | float) -> float | None:
 
 
 def _compare(name: str, value: Value, threshold: float | None, op: str, role: Role) -> Clause:
-    """Return the clause `value <op> threshold`; unevaluated when either side is not a finite number."""
+    """Return the clause `value <op> threshold`; unevaluated when either side is not a finite number.
+
+    A finite threshold is recorded as the caller gave it (an int stays an int in the ledger row).
+    """
     number, bar = _number(value), _number(threshold)
+    if bar is None:
+        return Clause(name, None, number, None, op, role)
     passed: bool | None = None
-    if number is not None and bar is not None:
+    if number is not None:
         passed = {
             ">=": number >= bar,
             "<=": number <= bar,
             ">": number > bar,
             "<": number < bar,
         }[op]
-    return Clause(name, passed, number, bar, op, role)
+    return Clause(name, passed, number, threshold, op, role)
 
 
 def at_least(name: str, value: Value, threshold: float | None, *, role: Role = "bar") -> Clause:

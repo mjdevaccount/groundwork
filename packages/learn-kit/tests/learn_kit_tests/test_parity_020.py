@@ -3,9 +3,10 @@
 At the move, this package ran through thin wrappers that rebuild the earlier implementations' shapes
 (their dicts, their 4-place rounding, their vocabulary) against those earlier implementations on
 about 60,000 seeded cases, every branch of the health ladder and of retirement reached: every
-decision, rule, count, digest and rounded number agreed exactly. Two deliberate departures
-(CHANGELOG 0.2.0): an infinite metric leaves a gate clause unevaluated (the earlier gate let +inf
-through), and `lifecycle.health` compares its statistics unrounded. The families below pin this
+decision, rule, count, digest and rounded number agreed exactly, except where this package departs
+on purpose (the CHANGELOG 0.2.0 list: non-finite metrics, thresholds, weights and sample sizes read
+as unknown; `lifecycle.health` compares unrounded; inconsistent records are `could_not_run`; the
+retirement reasons are generic and sets normalise sorted). The families below pin this
 package's own outputs on fixed inputs, frozen in `parity_020_frozen.json`, so a later change cannot
 drift silently; regenerate only for a deliberate change (`python -m learn_kit_tests.test_parity_020`).
 """
@@ -60,7 +61,8 @@ def _gate() -> object:
     rng = random.Random(201)
     out: list[object] = []
     for _ in range(40):
-        vals = [rng.choice([None, math.nan, rng.uniform(-1, 2)]) for _ in range(5)]
+        unknown = [None, math.nan] if rng.random() < 0.5 else []
+        vals = [rng.choice([*unknown, rng.uniform(0.9, 2), rng.uniform(-1, 2)]) for _ in range(5)]
         clauses = [
             gate.at_least("a", vals[0], 0.95),
             gate.below("b", vals[1], 0.2),
@@ -94,12 +96,15 @@ def _lifecycle() -> object:
     for _ in range(30):
         dd, tuw = lifecycle.envelope(rng.choice([None, rng.uniform(0, 6)]), rng.uniform(0, 0.4), **bounds)
         rules = lifecycle.DeathRules(5.0, 0.5, 0.5, 20, dd, tuw, 1.5)
-        xs = [rng.gauss(rng.uniform(-0.6, 0.5), 1.0) for _ in range(rng.choice([0, 3, 25, 60]))]
+        xs = [rng.gauss(rng.uniform(-1.5, 0.5), 1.0) for _ in range(rng.choice([0, 3, 25, 60]))]
         out.append([dd, tuw, lifecycle.health(xs, rules, expected=0.1, sigma=rng.choice([None, 1.0]))])
-    sprt = {"floor": -6.0, "p1": 0.6, "alpha": 0.1, "beta": 0.1, "min_n": 8, "truncate_at": 40}
+    plain = lifecycle.DeathRules(5.0, 0.5, 0.5, 20, 1.0, 0.75, 1.5)
+    out.append(lifecycle.health([0.1, math.nan], plain, expected=0.0, sigma=1.0))
+    sprt: dict[str, Any] = {"floor": -6.0, "p1": 0.6, "alpha": 0.1, "beta": 0.1, "min_n": 8, "truncate_at": 40}
     for _ in range(30):
         paired = rng.randint(0, 60)
-        out.append(lifecycle.retire(paired, rng.randint(0, paired), rng.choice([None, rng.uniform(-0.4, 0.3)]), **sprt))
+        won = rng.randint(0, paired + 2)
+        out.append(lifecycle.retire(paired, won, rng.choice([None, rng.uniform(-0.8, 0.3), math.nan]), **sprt))
     pool = ["c_0", "c_1", "c_2", "c_3", 5, None]
     for _ in range(10):
         ranking = [rng.choice(pool) for _ in range(4)]

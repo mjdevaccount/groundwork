@@ -141,7 +141,8 @@ def tilt(weights: Mapping[str, tuple[float, int]], values: Mapping[str, float | 
     """Return the net vote of the earned weights on the current readings, clamped to `[-cap, cap]`.
 
     Each input votes `weight * direction * sign(reading)`: whether its reading now agrees with the
-    direction it earned. An input with no reading (absent, None or not finite) does not vote.
+    direction it earned. An input with no reading (absent, None or not finite), or whose weight or
+    direction is not finite, does not vote: an unknown weight is no vote, never the cap.
 
     Args:
         weights: Input name to `(weight, direction)`.
@@ -160,7 +161,9 @@ def tilt(weights: Mapping[str, tuple[float, int]], values: Mapping[str, float | 
     total = 0.0
     for name, (weight, direction) in weights.items():
         reading = values.get(name)
-        if reading is None or not math.isfinite(reading) or reading == 0:
+        if reading is None or not (math.isfinite(reading) and math.isfinite(weight) and math.isfinite(direction)):
+            continue
+        if reading == 0:
             continue
         total += float(weight) * float(direction) * (1.0 if reading > 0 else -1.0)
     return max(-bound, min(bound, total))

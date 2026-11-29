@@ -33,6 +33,10 @@ if TYPE_CHECKING:
 def normalize(value: object) -> str:
     """Return `value`'s canonical string: casefolded, whitespace collapsed, a list or tuple joined with `|`.
 
+    A set or frozenset has no order, so its members are normalised and SORTED before the join (its
+    `str()` follows the process's hash seed, which would give one test a different digest per run).
+    Anything else is its `str()`, normalised.
+
     Args:
         value: Any field value; None is the empty string.
 
@@ -43,6 +47,8 @@ def normalize(value: object) -> str:
         return ""
     if isinstance(value, list | tuple):
         return "|".join(normalize(item) for item in value)
+    if isinstance(value, set | frozenset):
+        return "|".join(sorted(normalize(item) for item in value))
     return " ".join(str(value).split()).casefold()
 
 

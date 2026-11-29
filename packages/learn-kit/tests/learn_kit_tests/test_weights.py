@@ -98,6 +98,10 @@ class TestTilt:
         weights = {"a": (0.5, 1), "b": (0.5, 1), "c": (0.5, 1), "d": (0.5, 1)}
         assert w.tilt(weights, {"b": None, "c": math.nan, "d": 0.0}) == 0.0
 
+    @pytest.mark.parametrize("bad", [(math.nan, -1), (math.inf, 1), (1.0, math.nan)])
+    def test_an_unknown_weight_is_no_vote_never_the_cap(self, bad: tuple[float, int]) -> None:
+        assert w.tilt({"a": bad, "b": (0.25, 1)}, {"a": 0.5, "b": 0.5}) == 0.25
+
     def test_clamped_to_the_cap(self) -> None:
         weights = dict.fromkeys("abcdef", (2.0, 1))
         assert w.tilt(weights, dict.fromkeys("abcdef", 1.0)) == 1.0

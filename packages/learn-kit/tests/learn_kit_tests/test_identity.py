@@ -14,6 +14,11 @@ def test_normalize() -> None:
     assert ident.normalize(["A ", ("b", None), 3]) == "a|b||3"
 
 
+def test_a_set_normalizes_in_sorted_order() -> None:
+    assert ident.normalize({"Pear", "apple", "fig"}) == "apple|fig|pear"
+    assert ident.normalize(frozenset({"b", "A"})) == "a|b"
+
+
 def test_formatting_and_order_do_not_change_the_identity() -> None:
     a = ident.fingerprint({"analysis": "Two-sample t", "conditions": ["x > 0", "y"]}, required=("analysis",))
     b = ident.fingerprint({"conditions": ("X  > 0", "Y"), "analysis": "two-sample   T"}, required=("analysis",))

@@ -149,6 +149,11 @@ class TestStrictAndMeasuredBars:
         clause = helper("m", 5.0, bar)  # type: ignore[operator]
         assert (clause.passed, clause.threshold) == (None, None)
 
+    def test_a_finite_threshold_is_recorded_as_given(self) -> None:
+        clause = g.at_least("n", 250, 200)
+        assert (clause.threshold, type(clause.threshold)) == (200, int)
+        assert clause.as_dict()["threshold"] == 200
+
     def test_a_measured_bar_reads_like_a_fixed_one(self) -> None:
         verdict = g.decide("trl", [g.at_least("min_trl", 40.0, 35.5)])
         assert verdict.decision == "pass"
