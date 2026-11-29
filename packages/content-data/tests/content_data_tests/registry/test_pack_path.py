@@ -82,7 +82,7 @@ def test_a_root_contributed_twice_is_refused(tmp_path: Path) -> None:
         ((SOURCE_KIND, "gauge"), _meter("meter"), "names kind 'meter'"),
         ((SOURCE_KIND, "Meter"), _meter("Meter"), "must be snake_case"),
         ((PROMPT_PACKS, "rel"), PromptPacks("rel", Path("relative/root")), "is not absolute"),
-        ((PROMPT_PACKS, "num"), PromptPacks("num", 42), "root must be a path, got int"),  # type: ignore[arg-type]
+        ((PROMPT_PACKS, "num"), PromptPacks("num", 42), "root must be a path, got int"),
         (("content_grader", "g"), object(), "has no kind 'content_grader'"),
     ],
     ids=[
