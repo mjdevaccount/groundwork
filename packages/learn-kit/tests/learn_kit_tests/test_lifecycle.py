@@ -200,7 +200,12 @@ class TestPrecedenceAndBoundaries:
             def __index__(self) -> int:
                 return 5
 
-        assert dataclasses.replace(RULES, psr_persist=Count()).psr_persist.__index__() == 5  # type: ignore[arg-type]
+        rules = dataclasses.replace(RULES, psr_persist=Count())  # type: ignore[arg-type]
+        assert type(rules.psr_persist) is int
+        assert rules.psr_persist == 5
+        record = [-1.0, -1.2, -0.8, -1.1, -0.9]
+        as_int = dataclasses.replace(RULES, psr_persist=5)
+        assert lc.health(record, rules, expected=0.0, sigma=None) == lc.health(record, as_int, expected=0.0, sigma=None)
 
 
 class TestPickChallengers:

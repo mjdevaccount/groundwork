@@ -99,6 +99,7 @@ class DeathRules:
             raise ValueError(f"psr_persist must be an int >= 1, got {self.psr_persist!r}")
         if operator.index(self.psr_persist) < 1:
             raise ValueError(f"psr_persist must be an int >= 1, got {self.psr_persist!r}")
+        object.__setattr__(self, "psr_persist", operator.index(self.psr_persist))
         if not (math.isfinite(self.dd_pause_frac) and self.dd_pause_frac >= 1.0):
             raise ValueError(f"dd_pause_frac must be finite and >= 1, got {self.dd_pause_frac}")
 

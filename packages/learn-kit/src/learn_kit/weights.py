@@ -143,6 +143,7 @@ def tilt(weights: Mapping[str, tuple[float, int]], values: Mapping[str, float | 
     Each input votes `weight * direction * sign(reading)`: whether its reading now agrees with the
     direction it earned. An input with no reading (absent, None or not finite), or whose weight or
     direction is not finite, does not vote: an unknown weight is no vote, never the cap.
+    Opposite votes that each overflow to infinity cancel to 0.0, not the cap.
 
     Args:
         weights: Input name to `(weight, direction)`.
@@ -166,6 +167,8 @@ def tilt(weights: Mapping[str, tuple[float, int]], values: Mapping[str, float | 
         if reading == 0:
             continue
         total += float(weight) * float(direction) * (1.0 if reading > 0 else -1.0)
+    if math.isnan(total):  # opposite votes that each overflowed: no net direction, so no vote
+        return 0.0
     return max(-bound, min(bound, total))
 
 

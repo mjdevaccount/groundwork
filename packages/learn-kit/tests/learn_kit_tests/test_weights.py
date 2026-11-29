@@ -111,3 +111,8 @@ class TestTilt:
     def test_refuses_a_bad_cap(self, cap: float) -> None:
         with pytest.raises(ValueError, match="cap"):
             w.tilt({}, {}, cap=cap)
+
+    def test_opposite_overflowing_votes_cancel_to_no_vote(self) -> None:
+        weights = {"a": (1e308, 10**10), "b": (1e308, -(10**10))}
+        assert w.tilt(weights, {"a": 1.0, "b": 1.0}) == 0.0
+        assert w.tilt({"a": (1e308, 10**10)}, {"a": 1.0}) == 1.0

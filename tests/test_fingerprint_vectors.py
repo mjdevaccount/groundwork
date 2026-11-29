@@ -28,6 +28,7 @@ VECTORS: list[tuple[dict[str, object], dict[str, str]]] = [
         {"z": "Ünïcode — DASH", "a": ("x", ("Y", None)), "m": True, "s": {"Beta", "alpha"}},
         {"z": "ünïcode — dash", "a": "x|y|", "m": "true", "s": "alpha|beta"},
     ),
+    ({"street": "Straße  FLUSS"}, {"street": "strasse fluss"}),
 ]
 
 
