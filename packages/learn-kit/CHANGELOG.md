@@ -6,6 +6,42 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.3.0]
+
+### Added
+
+- `hazard`: a discrete-time hazard from right-censored spells (`Spell`): `fit` (the pooled
+  person-period hazard, each bucket's life-table rate Beta-ridged toward the pooled rate; `flat`
+  below `min_n` spells or `min_events` events; a group's own curve only above `min_group_n` /
+  `min_group_events`; returns `HazardFit`), and the readouts `curve`, `hazard`, `survival`,
+  `first_crossing`, `bucket`. lifelines and statsmodels were checked: neither fits a ridged
+  discrete-time curve with evidence floors per group. Every threshold is a parameter.
+- `shrinkage`: `HierarchicalShrinkage` (unit -> group -> stratum empirical-Bayes rates and means,
+  the estimator parameter protocol; `strata_`, `groups_`, `rate_`, `mean_`), `beta_binomial_strength`
+  and `normal_pseudo_count` (the two method-of-moments prior strengths), `Cell`, `Pool`, `Prior`.
+  scikit-learn's `covariance` estimators shrink covariance matrices, not rates or means, and scipy
+  and statsmodels fit no hierarchical beta-binomial by moments, so it is written here, standard
+  library only (no `[sklearn]` needed; `sklearn.base.clone` accepts it).
+- `adapters.sksurv` (extra `[sksurv]`, in `all`): `concordance`, Harrell's C of a `hazard` fit on
+  held-out spells, by `sksurv.metrics.concordance_index_censored`. lifelines'
+  `utils.concordance_index` returns the same number (a seeded cross-run of 3,000 cases: no
+  difference) but every lifelines release caps pandas below 3.
+
+The additions arrive from a consumer's hazard model and its per-unit base rates. On the seeded
+inputs of `tests/learn_kit_tests/_cases_030.py` this package returns the earlier implementations'
+numbers (frozen in `parity_030_frozen.json`: every hazard curve at its 6 places, every concordance,
+every shrunk rate and mean, strength and pseudo-count at relative 1e-9).
+
+Departs from the earlier implementations on purpose:
+
+- `hazard.fit` of no spells, or of a duration that is negative or not finite, is None. The earlier
+  fit returned a flat curve at a rate of 0 for no spells (an unknown rate written as 0).
+- `concordance` counts a spell censored at an event's time as comparable (Harrell's and lifelines'
+  convention); the earlier count left that pair out, so its C differed wherever durations tie.
+- `HierarchicalShrinkage` leaves a row whose outcome sum is None or not finite out of every mean,
+  trials included, and its own mean is None. The earlier fit summed the known outcomes over ALL
+  trials, so an unmeasured row pulled every pooled mean toward 0.
+
 ## [0.2.0]
 
 ### Added

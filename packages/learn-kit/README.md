@@ -28,6 +28,8 @@ verdict.decision  # an unknown value (None) leaves its clause unevaluated, which
 | `gate` | clause helpers (`at_least`, `at_most`, `above`, `below`, `equals`, `check`) and `decide`, the one way a verdict is reached |
 | `weights` | earned weights: a trust gate, shrinkage toward 0 by sample size, signed smoothing; `tilt`, their clamped vote |
 | `lifecycle` | a promoted candidate's death rules and drawdown envelope, its health read (`unmeasured` / `healthy` / `review` / `breach`), SPRT retirement, challenger rotation from a replay ranking |
+| `hazard` | a discrete-time hazard from right-censored spells: Beta-ridged buckets, evidence floors per group, `hazard` / `survival` / `first_crossing` |
+| `shrinkage` | `HierarchicalShrinkage`: empirical-Bayes rates and means, unit -> group -> stratum, prior strengths by the method of moments |
 | `identity` | the test fingerprint: sha256 over the canonical identity fields (the same canonical JSON as platform-kit's `stamp`) |
 | `loop` | `run`: evidence, fit, clauses, apply; exactly one ledger row per run; `failed` |
 | `stores`, `registry` | a run ledger, an example store and a model registry, in memory or as JSON lines |
@@ -43,6 +45,7 @@ its adapter alone:
 | `sklearn` | `adapters.sklearn` | `IsotonicCalibrator`, an isotonic `Calibrator` whose map is applied without scikit-learn |
 | `venn-abers` | `adapters.venn_abers` | `VennAbersCalibrator`, the small-n `Calibrator` |
 | `river` | `adapters.river` | `RiverLogitPool`, an online logit-pool `Combiner` |
+| `sksurv` | `adapters.sksurv` | `concordance`, Harrell's C of a `hazard` fit on held-out spells (scikit-survival) |
 | `optuna` | `adapters.optuna` | walk-forward hyperparameter search for a `Combiner`; a journal storage on any SQLAlchemy engine |
 | `optuna-dashboard` | `adapters.optuna` | the on-demand study UI (not in `all`) |
 
@@ -54,8 +57,8 @@ Pin the release tag and the subdirectory (groundwork README, "Using a package"):
 
 ```toml
 [tool.uv.sources]
-learn-kit = { git = "https://github.com/mjdevaccount/groundwork", tag = "learn-kit-v0.2.0", subdirectory = "packages/learn-kit" }
+learn-kit = { git = "https://github.com/mjdevaccount/groundwork", tag = "learn-kit-v0.3.0", subdirectory = "packages/learn-kit" }
 ```
 
-A consumer that also names honesty-stats pins it at the SAME tag (`learn-kit-v0.2.0`,
+A consumer that also names honesty-stats pins it at the SAME tag (`learn-kit-v0.3.0`,
 subdirectory `packages/honesty-stats`), the groundwork README's "Consuming several packages".
