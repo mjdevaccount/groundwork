@@ -1,0 +1,4 @@
+[
+  {"reading_id": "synthetic-meter-0001", "read_at": "2026-11-13T08:00:00+00:00", "value": 1.25, "note": "SYNTHETIC reading"},
+  {"reading_id": "synthetic-meter-0002", "read_at": "2026-11-13T09:00:00+00:00", "value": 1.5, "note": "SYNTHETIC reading"}
+]
