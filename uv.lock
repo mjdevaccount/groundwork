@@ -1374,7 +1374,7 @@ async = [
 
 [[package]]
 name = "honesty-stats"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "packages/honesty-stats" }
 dependencies = [
     { name = "numpy" },
@@ -1390,7 +1390,7 @@ arch = [
 requires-dist = [
     { name = "arch", marker = "extra == 'arch'", specifier = ">=9.0" },
     { name = "numpy", specifier = ">=1.26" },
-    { name = "scipy", specifier = ">=1.11.2" },
+    { name = "scipy", specifier = ">=1.15" },
 ]
 provides-extras = ["arch"]
 

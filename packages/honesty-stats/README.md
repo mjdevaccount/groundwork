@@ -31,6 +31,7 @@ pbo.cscv_pbo(matrix)["pbo"]  # how often the in-sample best lands below the out-
 | `snooping` (`[arch]`) | does the best of K models beat a benchmark after the search? which ones do? | Hansen SPA, Romano-Wolf StepM, both studentized once |
 | `mcs` (`[arch]`) | which models cannot be told from the best? did the sample have the power to say? | Hansen-Lunde-Nason Model Confidence Set (range statistic), a sentinel power check |
 | `agreement` | do two labellers agree beyond chance? | Cohen's kappa with its interval, Gwet's AC1 |
+| `baseline` | is a hit rate above what luck earns on the SAME items? | the excess over an independence baseline (Cohen's expected agreement per stratum) or a placebo baseline (re-paired items), with a cluster-bootstrap percentile interval |
 | `forecast` | how good were these probabilities, and better than what? | Brier and log scores, reliability, Murphy's decomposition, skill over a per-event reference with a cluster bootstrap, a time-ordered replay that learns an outcome only once it was known |
 | `sequential` | can a test stop now, at stated error rates? what can this sample detect at all? | Wald's SPRT on win/loss counts, the minimum detectable rate, pre-registered looks, Page's one-sided CUSUM |
 | `proportions` | is a pool's rate above its control's, and above what a known-null sentinel reaches by luck? | unpooled Wald lift with a one-sided p, a seeded bootstrap bar of the sentinel's mean lift |
@@ -59,12 +60,12 @@ Pin a release tag of this package. The source sits in a subdirectory of the work
 ```toml
 # uv
 [tool.uv.sources]
-honesty-stats = { git = "https://github.com/mjdevaccount/groundwork", tag = "honesty-stats-v0.3.0", subdirectory = "packages/honesty-stats" }
+honesty-stats = { git = "https://github.com/mjdevaccount/groundwork", tag = "honesty-stats-v0.4.0", subdirectory = "packages/honesty-stats" }
 ```
 
 ```text
 # pip / PEP 508
-honesty-stats @ git+https://github.com/mjdevaccount/groundwork@honesty-stats-v0.3.0#subdirectory=packages/honesty-stats
+honesty-stats @ git+https://github.com/mjdevaccount/groundwork@honesty-stats-v0.4.0#subdirectory=packages/honesty-stats
 # with the data-snooping procedures
-honesty-stats[arch] @ git+https://github.com/mjdevaccount/groundwork@honesty-stats-v0.3.0#subdirectory=packages/honesty-stats
+honesty-stats[arch] @ git+https://github.com/mjdevaccount/groundwork@honesty-stats-v0.4.0#subdirectory=packages/honesty-stats
 ```

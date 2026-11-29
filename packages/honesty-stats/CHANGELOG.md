@@ -6,6 +6,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.4.0]
+
+### Added
+
+- `baseline`: a hit rate read against the rate luck earns on the SAME items, never against a fixed
+  50%. `independence_excess` keeps a labeller's own side mix and the outcome mix per stratum and
+  takes Cohen's expected agreement as the base; `placebo_excess` takes per-item real and placebo
+  trial counts (the host builds the placebo pairings, Osler 2000's arbitrary-level design) and pools
+  the placebo hit share by real trials. Both return an `Excess` (`n`, `clusters`, `hit`, `base`,
+  `excess`, `lo`, `hi`) with a percentile interval that resamples whole clusters through
+  `scipy.stats.bootstrap`; no items is None, and an undefined base or interval is None, never 0.
+
+The module arrives from one earlier home with a numerical parity test (`test_parity_040.py`, frozen
+in `parity_040_frozen.json`): every structure, count and None agreed exactly and every number bit
+for bit. Added on the way: negative counts and hits above trials raise `ValueError`, and the
+minimum cluster count for an interval is a parameter (`min_clusters`, default 5).
+
+### Changed
+
+- The scipy floor is 1.15 (was 1.11.2): the first release whose `stats.bootstrap` takes `rng`,
+  which `baseline` seeds. The suite passes at the new floor (CI `lowest-direct`).
+
 ## [0.3.0]
 
 ### Added

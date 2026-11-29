@@ -35,6 +35,7 @@ LIGHT = (
     "honesty_stats.mcs",
     "honesty_stats.snooping",
     "honesty_stats.agreement",
+    "honesty_stats.baseline",
     "honesty_stats.conformal",
     "honesty_stats.purged_cv",
     "honesty_stats.forecast",
