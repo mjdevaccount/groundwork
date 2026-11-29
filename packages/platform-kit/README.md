@@ -42,6 +42,7 @@ first-party `primitives-kit` and `pack-contracts`, which require 3.12. CI runs t
 | `lanes.land` | `land_and_promote()`: a dlt resource landed raw and promoted by its load id in one transaction, schema contract explicit, zero rows raised, an opt-in heartbeat row | `dlt` |
 | `lanes.destination` | `nolock_postgres()`: dlt's postgres destination with staging TRUNCATE swapped for DELETE | `dlt` |
 | `windmill` | shipped Windmill step templates (`post_admin_run`): `names()`, `render()`, `copy()`, `python -m platform_kit.windmill list\|copy NAME ROOT SCRIPT_PATH [--check]` | none |
+| `testing.imports` | `walk_modules`, `loaded_vendors`: import a package's modules in a fresh interpreter and name the extra-only vendors that loaded | — |
 | `testing.plugin_conformance` | `PluginConformance`, the mixin a plugin loader runs to prove it keeps the loader contract | `plugins` |
 
 The modules without an extra import the standard library only, so `import platform_kit.notify`

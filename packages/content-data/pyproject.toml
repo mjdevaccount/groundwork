@@ -26,7 +26,7 @@ dependencies = [
     "pydantic>=2.14",
     "pyyaml>=6.0.1",  # 6.0 has no 3.12 wheel and no longer builds
     # The plugin loader, the Registry and the lane core (`platform_kit.lanes`).
-    "platform-kit[plugins] @ git+https://github.com/mjdevaccount/groundwork@platform-kit-v0.4.2#subdirectory=packages/platform-kit",
+    "platform-kit[plugins] @ git+https://github.com/mjdevaccount/groundwork@platform-kit-v0.4.3#subdirectory=packages/platform-kit",
     # Content items and data classes, prompt packs, the Embedder port.
     "llm-ports>=1.26.0",
 ]

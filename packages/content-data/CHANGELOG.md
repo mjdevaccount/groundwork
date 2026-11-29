@@ -21,7 +21,7 @@ were made from a private repository; only the code moved, not its history.
   the module constant `OTHER` (`"other"`). The fixed label-class `Literal` is gone: the classes are
   the deployment's.
 - `requires-python` is `>=3.12` (was `>=3.13`), and platform-kit is named by its release tag
-  `platform-kit-v0.4.2`.
+  `platform-kit-v0.4.3`.
 - `mail.sources.gmail.run(dataset_name=)` names the dlt dataset (default `DATASET_NAME`).
 - Floors: `pyyaml>=6.0.1` (6.0 has no 3.12 wheel), `httplib2>=0.31.1` (the first on pyparsing's
   snake_case API).
