@@ -11,7 +11,6 @@ from typing import Any
 
 import pytest
 
-from content_data import observe
 from content_data.contract import check
 from content_data.entities import (
     BAD_ANSWER,
@@ -30,6 +29,8 @@ from content_data.entities import (
     tally,
 )
 from content_data.registry.loader import ContentRegistryError
+from content_data_tests._fakes import RecordingSink
+from content_data_tests._fakes import sink as recording_sink
 from content_data_tests.synthetic.report import Report, report
 from pack_contracts.contract import ContractVersion
 
@@ -56,56 +57,42 @@ def _resolver(**over: Any) -> EntityResolver:
     return EntityResolver(**(fields | over))
 
 
-class _Sink:
-    def __init__(self) -> None:
-        self.marks: list[str] = []
-
-    def degraded(self, reason: str) -> bool:
-        self.marks.append(reason)
-        return True
-
-    def note(self, **attrs: Any) -> bool:
-        return True
-
-
 @pytest.fixture
-def sink() -> Iterator[_Sink]:
-    s = _Sink()
-    prev = observe.install(s)
-    yield s
-    observe.install(prev)
+def sink() -> Iterator[RecordingSink]:
+    with recording_sink() as s:
+        yield s
 
 
 # --- the dispatcher: one resolver per axis ----------------------------------------------------------
 
 
-def test_the_one_resolver_for_the_axis_places_the_mention(sink: _Sink) -> None:
+def test_the_one_resolver_for_the_axis_places_the_mention(sink: RecordingSink) -> None:
     index = EntityIndex([_resolver()])
     assert resolve_entity(index, "product", " widget-9 ") == Entity("product", "WIDGET-9", "Widget nine")
     assert resolve_entity(index, "product", "sprocket") == Refused("product", "unknown")
     assert sink.marks == []
 
 
-def test_context_is_the_resolvers_only_knowledge(sink: _Sink) -> None:
+def test_context_is_the_resolvers_only_knowledge(sink: RecordingSink) -> None:
     index = EntityIndex([_resolver()])
     assert resolve_entity(index, "product", "sprocket", context={"catalogue": {"SPROCKET": None}}) == Entity(
         "product", "SPROCKET"
     )
 
 
-def test_an_unknown_axis_is_refused_by_name_and_degrades(sink: _Sink) -> None:
+def test_an_unknown_axis_is_refused_by_name_and_degrades(sink: RecordingSink) -> None:
     assert resolve_entity(EntityIndex([_resolver()]), "place", "Lisbon") == Refused("place", NO_RESOLVER)
     assert sink.marks == ["no entity resolver for axis 'place'"]
 
 
-def test_a_resolver_that_raises_is_a_counted_refusal_never_a_guess(sink: _Sink) -> None:
+def test_a_resolver_that_raises_is_a_counted_refusal_never_a_guess(sink: RecordingSink) -> None:
     assert resolve_entity(EntityIndex([_resolver(resolve=_boom)]), "product", "gadget") == Refused(
         "product", RESOLVER_ERROR
     )
     assert sink.marks == ["entity resolver products on 'gadget': RuntimeError: catalogue read failed"]
 
 
-def test_a_reason_the_resolver_never_declared_is_refused_as_undeclared(sink: _Sink) -> None:
+def test_a_reason_the_resolver_never_declared_is_refused_as_undeclared(sink: RecordingSink) -> None:
     index = EntityIndex([_resolver(reasons=("empty",))])
     assert resolve_entity(index, "product", "sprocket") == Refused("product", UNDECLARED)
     assert sink.marks == ["entity resolver products: undeclared reason 'unknown' for 'sprocket'"]
@@ -116,7 +103,7 @@ def test_a_reason_the_resolver_never_declared_is_refused_as_undeclared(sink: _Si
     [Entity("place", "LISBON"), Entity("product", ""), Refused("place", "empty"), "WIDGET-9", None],
     ids=["other-axis", "empty-key", "refused-other-axis", "a-string", "none"],
 )
-def test_an_answer_off_its_axis_or_shape_is_a_bad_answer(sink: _Sink, answer: object) -> None:
+def test_an_answer_off_its_axis_or_shape_is_a_bad_answer(sink: RecordingSink, answer: object) -> None:
     index = EntityIndex([_resolver(resolve=lambda m, *, context, as_of: answer)])
     assert resolve_entity(index, "product", "gadget") == Refused("product", BAD_ANSWER)
     assert len(sink.marks) == 1
