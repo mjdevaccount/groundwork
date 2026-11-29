@@ -32,7 +32,7 @@ import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from learn_kit._protocols import Fit  # noqa: TC001 -- a dataclass annotation: get_type_hints resolves it
+from learn_kit._protocols import Fit
 from learn_kit._types import VERDICT_KEY, Verdict, Written
 from learn_kit.gate import Unevaluated, could_not_run, decide
 

@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+
+- `typing.get_type_hints` raised `NameError` on four public dataclasses (`lanes.spec.LaneVocab`,
+  `notify.local.LocalLedger`, `packs.Packs`, `plugins.Loaded`): a field annotation's import sat in a
+  `TYPE_CHECKING` block. Each import is a runtime import again, so pydantic `TypeAdapter`, serialisers
+  and `dataclasses` introspection read the annotations. No other change.
+
 ## [0.4.3]
 
 ### Added

@@ -53,6 +53,7 @@ import argparse
 import logging
 import os
 import sys
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from importlib.metadata import entry_points as _installed
 from types import MappingProxyType
@@ -75,7 +76,7 @@ from platform_kit import plugins
 from platform_kit.registry import Registry
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable, Mapping, Sequence
+    from collections.abc import Callable, Iterable, Sequence
 
 __all__ = [
     "PIN_SUFFIX",

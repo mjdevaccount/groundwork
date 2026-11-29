@@ -29,7 +29,7 @@ Rationale: llm-ports ADR-0013.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime  # noqa: TC003 -- a dataclass annotation: get_type_hints resolves it
+from datetime import datetime
 from typing import Literal, get_args
 
 from honesty_stats.forecast import valid_p

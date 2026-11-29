@@ -11,6 +11,7 @@ import sys
 import textwrap
 from dataclasses import dataclass
 from importlib.metadata import EntryPoint, distributions
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -21,7 +22,6 @@ from platform_kit.testing.plugin_conformance import FakeEntryPoint
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
-    from pathlib import Path
 
 MANIFEST_GROUP = "pack_contracts.manifest"
 PLUGIN_GROUP = "pack_contracts.plugin"
