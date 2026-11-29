@@ -6,6 +6,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.10.0]
+
+### Added
+
+- `market_ports.time`: `SessionCalendar(code, tz=...)`, session-day math over one exchange_calendars
+  calendar (the new `calendars` extra, `exchange-calendars>=4.13.3`; in `all`). `is_session`,
+  `next_session`, `prev_session`, `sessions_in_range`, `schedule` (each session's real bells, aware
+  UTC, over exactly the asked window), `bells`, `sessions_between`, `recent_sessions`,
+  `is_recent_session`, `day_bounds`, `session_hours`. A guard (`calendar()`) gets None when the
+  calendar cannot load and degrades to a Monday-Friday walk; a reporter (`calendar(strict=True)`,
+  `sessions_in_range`, `schedule`) gets `CalendarUnavailable` (a `MarketPortsError`), and retries a
+  load that failed before. Every lookup checks the calendar's rolling window first: outside it a
+  guard degrades, `session_hours` is None and the ranges clip. `schedule` builds a calendar of the
+  bound one's class over its window, never a ranged `get_calendar`, so the shared cached calendar
+  is never replaced. The pandas 3.1 `Pandas4Warning` exchange_calendars raises while it constructs
+  a calendar is silenced around construction only. Importing `market_ports.time` needs no extra.
+
 ## [0.9.0]
 
 ### Added
