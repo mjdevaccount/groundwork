@@ -19,6 +19,15 @@ whose adoption step first uses it, never as a guess frozen in a ledger):
     content_source_kind    `registry.plugins.SourceKind`: a `kind:` content.yaml may name (was a hook)
     content_prompt_packs   `registry.plugins.PromptPacks`: a prompt-pack root (was a hook)
 
+Added in 1.1 (strangler step S1, the first live capability):
+
+    content_claim_producer `claims.ClaimProducer`: a reader of dated, gradeable claims; the host
+                           writes its drafts with `claims.write_claims`
+
+VALUE TYPES A KIND HANDS OVER are contract too. A `ClaimProducer` returns a `ClaimBatch` of
+`ClaimDraft`s holding `Evidence`: a field moved in any of them breaks every producer exactly as
+one moved in the kind would, so the ledger records them under `values` (the same shape rule).
+
 NO TIER IN THE LEDGER (yet). The design names kinds both proofs need "core" and kinds only the deep
 pack needs "optional"; the contract itself forces no pack to provide any kind (depth IS the set a
 pack provides), and nothing reads a tier. A field nobody reads would be frozen into an append-only
@@ -53,6 +62,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
+from content_data import claims
 from content_data.contract_shape import shape_errors, shape_surface
 from content_data.registry import configs, plugins
 from content_data.registry.loader import ContentRegistryError
@@ -69,6 +79,7 @@ __all__ = [
     "LEDGER_RESOURCE",
     "PREFIX",
     "SPEAKS",
+    "VALUES",
     "Kind",
     "PackReport",
     "check",
@@ -80,7 +91,7 @@ __all__ = [
 
 #: the contract's id: the key a pack's manifest pins it under, and the host's `contracts=` key
 CONTRACT_ID = "content"
-CONTENT_CONTRACT: ContractVersion = ContractVersion(1, 0)
+CONTENT_CONTRACT: ContractVersion = ContractVersion(1, 1)
 #: what a host passes the pack loader to speak this contract (`load_packs(contracts=SPEAKS)`)
 SPEAKS: Mapping[str, ContractVersion] = MappingProxyType({CONTRACT_ID: CONTENT_CONTRACT})
 #: every kind of this contract starts with it; a `content_*` kind not in KINDS is refused
@@ -106,9 +117,12 @@ KINDS: Mapping[str, Kind] = MappingProxyType(
             Kind(configs.KIND, ContractVersion(1, 0), configs.ContentConfig),
             Kind(plugins.SOURCE_KIND, ContractVersion(1, 0), plugins.SourceKind),
             Kind(plugins.PROMPT_PACKS, ContractVersion(1, 0), plugins.PromptPacks),
+            Kind(claims.CLAIM_PRODUCER, ContractVersion(1, 1), claims.ClaimProducer),
         )
     }
 )
+#: the value types a kind hands over (a kind's return values), recorded like a kind's own shape
+VALUES: tuple[type, ...] = (claims.ClaimBatch, claims.ClaimDraft, claims.Evidence)
 
 
 @runtime_checkable
@@ -141,6 +155,8 @@ def _held(key: Key, thing: object, pack: str) -> object:
             if thing.name != name:
                 raise _refusal(key, pack, f"names kind {thing.name!r}")
             return plugins.checked_kind(pack, thing)
+        if isinstance(thing, claims.ClaimProducer):
+            _check_producer(key, thing, pack)
         if isinstance(thing, plugins.PromptPacks):
             if not isinstance(thing.root, (str, os.PathLike)):
                 raise _refusal(key, pack, f"root must be a path, got {type(thing.root).__name__}")
@@ -150,6 +166,17 @@ def _held(key: Key, thing: object, pack: str) -> object:
     except plugins.ContentPluginError as exc:
         raise _refusal(key, pack, str(exc)) from exc
     return thing
+
+
+def _check_producer(key: Key, p: claims.ClaimProducer, pack: str) -> None:
+    if p.name != key[1]:
+        raise _refusal(key, pack, f"names producer {p.name!r}")
+    if not claims.valid_prefix(p.voice_prefix):
+        raise _refusal(key, pack, f"voice_prefix {p.voice_prefix!r} is not dot-separated [a-z0-9-] slugs")
+    if not p.kinds or not all(isinstance(k, str) and k for k in p.kinds):
+        raise _refusal(key, pack, "declares no claim kinds")
+    if not callable(p.claims):
+        raise _refusal(key, pack, "claims is not callable")
 
 
 def _pin_errors(key: Key, pack: str, pins: Mapping[str, ContractVersion], since: ContractVersion) -> str | None:
@@ -198,6 +225,7 @@ def live_surface() -> dict[str, Any]:
         "contract": str(CONTENT_CONTRACT),
         "id": CONTRACT_ID,
         "kinds": {n: {"since": str(k.since), "shape": shape_surface(k.shape)} for n, k in sorted(KINDS.items())},
+        "values": {v.__qualname__: shape_surface(v) for v in sorted(VALUES, key=lambda t: t.__qualname__)},
     }
 
 
@@ -214,6 +242,12 @@ def evolution_errors(old: Mapping[str, Any], new: Mapping[str, Any]) -> list[str
         if now["since"] != was["since"]:
             errors.append(f"kind {name!r}: since changed {was['since']} -> {now['since']}")
         errors += shape_errors(name, was["shape"], now["shape"])
+    for name, was in old.get("values", {}).items():  # 1.0 recorded none
+        now = new.get("values", {}).get(name)
+        if now is None:
+            errors.append(f"value type {name!r} was removed")
+            continue
+        errors += shape_errors(f"value {name}", was, now)
     errors += [
         f"kind {name!r}: new in {new['contract']} but since {now['since']}"
         for name, now in new["kinds"].items()

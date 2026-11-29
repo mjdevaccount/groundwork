@@ -110,6 +110,331 @@
           }
         }
       }
+    },
+    {
+      "contract": "1.1",
+      "id": "content",
+      "kinds": {
+        "content_claim_producer": {
+          "since": "1.1",
+          "shape": {
+            "class": "content_data.claims.ClaimProducer",
+            "value": {
+              "frozen": true,
+              "eq": true,
+              "fields": [
+                {
+                  "name": "name",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "voice_prefix",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "kinds",
+                  "annotation": "tuple[str, ...]",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "claims",
+                  "annotation": "collections.abc.Callable[..., collections.abc.Awaitable[content_data.claims.ClaimBatch]]",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "kind",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "'content_claim_producer'"
+                }
+              ]
+            }
+          }
+        },
+        "content_config": {
+          "since": "1.0",
+          "shape": {
+            "class": "content_data.registry.configs.ContentConfig",
+            "protocol": {
+              "builtins": "property -> Sequence[tuple[str, object]]",
+              "content_yaml": "property -> Path",
+              "kind": "property -> str",
+              "name": "property -> str",
+              "source_model": "property -> type[SourceBase]"
+            }
+          }
+        },
+        "content_prompt_packs": {
+          "since": "1.0",
+          "shape": {
+            "class": "content_data.registry.plugins.PromptPacks",
+            "value": {
+              "frozen": true,
+              "eq": true,
+              "fields": [
+                {
+                  "name": "name",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "root",
+                  "annotation": "pathlib.Path",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "kind",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "'content_prompt_packs'"
+                }
+              ]
+            }
+          }
+        },
+        "content_source_kind": {
+          "since": "1.0",
+          "shape": {
+            "class": "content_data.registry.plugins.SourceKind",
+            "value": {
+              "frozen": true,
+              "eq": true,
+              "fields": [
+                {
+                  "name": "name",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "attributes",
+                  "annotation": "type[pydantic.main.BaseModel]",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "transport",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "normalize",
+                  "annotation": "collections.abc.Callable[..., typing.Any] | None",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "None"
+                },
+                {
+                  "name": "plugin",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "''"
+                },
+                {
+                  "name": "kind",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "'content_source_kind'"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "values": {
+        "ClaimBatch": {
+          "class": "content_data.claims.ClaimBatch",
+          "value": {
+            "frozen": true,
+            "eq": true,
+            "fields": [
+              {
+                "name": "rows",
+                "annotation": "int",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "drafts",
+                "annotation": "tuple[content_data.claims.ClaimDraft, ...]",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "counts",
+                "annotation": "collections.abc.Mapping[str, int]",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              }
+            ]
+          }
+        },
+        "ClaimDraft": {
+          "class": "content_data.claims.ClaimDraft",
+          "value": {
+            "frozen": true,
+            "eq": true,
+            "fields": [
+              {
+                "name": "author",
+                "annotation": "str",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "subject",
+                "annotation": "str",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "kind",
+                "annotation": "str",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "asserted_at",
+                "annotation": "datetime.datetime",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "horizon",
+                "annotation": "datetime.timedelta",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "key",
+                "annotation": "str",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "statement",
+                "annotation": "str",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "evidence",
+                "annotation": "tuple[content_data.claims.Evidence, ...]",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "value",
+                "annotation": "float | None",
+                "init": true,
+                "kw_only": false,
+                "required": false,
+                "default": "None"
+              },
+              {
+                "name": "value_text",
+                "annotation": "str | None",
+                "init": true,
+                "kw_only": false,
+                "required": false,
+                "default": "None"
+              },
+              {
+                "name": "hedge",
+                "annotation": "str | None",
+                "init": true,
+                "kw_only": false,
+                "required": false,
+                "default": "None"
+              },
+              {
+                "name": "extracted_by",
+                "annotation": "str | None",
+                "init": true,
+                "kw_only": false,
+                "required": false,
+                "default": "None"
+              }
+            ]
+          }
+        },
+        "Evidence": {
+          "class": "content_data.claims.Evidence",
+          "value": {
+            "frozen": true,
+            "eq": true,
+            "fields": [
+              {
+                "name": "source",
+                "annotation": "str",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "item",
+                "annotation": "str",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "quote",
+                "annotation": "str",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "detail",
+                "annotation": "tuple[tuple[str, object], ...]",
+                "init": true,
+                "kw_only": false,
+                "required": false,
+                "default": "()"
+              }
+            ]
+          }
+        }
+      }
     }
   ]
 }
