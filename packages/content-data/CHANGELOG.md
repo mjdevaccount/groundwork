@@ -6,6 +6,34 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.8.0]
+
+### Added
+
+- The CONTENT contract 1.3 (a minor: only adds). New kind `content_entity_resolver` (strangler step
+  S4, entities), a `content_data.entities.EntityResolver(name, axis, reasons, resolve)`:
+  `resolve(mention, *, context, as_of)` returns the `Entity(axis, key, display)` the mention names,
+  or a `Refused(axis, reason)` with a reason the resolver DECLARED in `reasons`. Pure: what it needs
+  to know arrives in `context`. Both value types are recorded in the ledger's `values`.
+- `EntityIndex(resolvers)`: one resolver per axis; two on one axis raise `EntityOverlap`, never
+  settled by registration order. `check` refuses the overlap across packs, naming both.
+- `resolve_entity(index, axis, mention, *, context=None, as_of=None)`: never guesses and never
+  raises for a resolver's fault. No resolver for the axis (`no_resolver`), a raise
+  (`resolver_error`), an undeclared reason (`undeclared`) or an answer that is not an `Entity` on its
+  own axis with a key (`bad_answer`) is a counted refusal, and marks the unit degraded.
+- `tally(answers)`: `resolved` and every refusal by its reason.
+- `parity(pairs, same_reason=)`: an old path's answers against a new path's, one pair per mention:
+  `equal`, `key_diff`, `new_refusal`, `new_accept`, `reason_diff`, `blind`, and each side's tally.
+  A pair with no answer on either side is BLIND, and a verdict with a blind pair is not green: two
+  failed reads never count as a match.
+- `check` holds an `EntityResolver` to its kind (its name is its key; the axis and every reason are
+  `[a-z0-9_-]` slugs; at least one reason, none of the dispatcher's own; `resolve` callable) and
+  refuses it from a pack pinning `content` below 1.3.
+
+### Changed
+
+- `CONTENT_CONTRACT` / `SPEAKS` are 1.3. A pack pinning `content = "1.0"` to `"1.2"` still loads.
+
 ## [0.7.0]
 
 ### Added

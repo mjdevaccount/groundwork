@@ -24,6 +24,11 @@ class RecordingSink:
         self.attrs.update(attrs)
         return True
 
+    @property
+    def marks(self) -> list[str]:
+        """Every degraded reason reported, in order (empty when nothing degraded)."""
+        return list(self.attrs.get("degraded_reasons", []))
+
 
 @contextlib.contextmanager
 def sink() -> Iterator[RecordingSink]:
