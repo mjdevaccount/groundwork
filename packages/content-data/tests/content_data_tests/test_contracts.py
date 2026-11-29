@@ -52,7 +52,8 @@ def _planted(tmp: Path, rel: str, line: str) -> Path:
 
 
 def _lint(tree: Path) -> subprocess.CompletedProcess[str]:
-    env = {**os.environ, "PYTHONPATH": str(tree / "src")}
+    # a wide terminal: the summary line check below needs each verdict on its contract's own line
+    env = {**os.environ, "PYTHONPATH": str(tree / "src"), "COLUMNS": "200"}
     return subprocess.run(
         [sys.executable, "-c", _RUN], cwd=tree, env=env, capture_output=True, text=True, timeout=120, check=False
     )
