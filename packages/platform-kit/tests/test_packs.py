@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
+from pack_contracts import ContractVersion
 from platform_kit import packs, plugins
 from platform_kit.packs import PackLoadError, PackStatus, load_packs, main, pin_from_env, survey
 from platform_kit.testing.plugin_conformance import FakeEntryPoint
@@ -379,3 +380,56 @@ def test_a_pack_whose_provider_failed_is_held_not_blamed(site: Callable[..., Sit
     site("berry", plugin_ep=False)
     report = site("apple", needs={"thing": ["berry"]}).run(pin=None)
     assert _state(report) == {"apple": ("held", None), "berry": ("failed", "pair")}
+
+
+# -- further contracts (pack-contracts contract 1.1) -------------------------------------------------
+def _pinned_manifest(name: str, pin: str) -> str:
+    text = manifest(name, {"thing": [name]}).replace('contract = "1.0"', 'contract = "1.1"')
+    return text + f'[contracts]\ncontent = "{pin}"\n'
+
+
+def test_a_further_contract_the_host_speaks_loads_and_one_it_does_not_fails_by_name(
+    site: Callable[..., Site], capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = site("apple", manifest_text=_pinned_manifest("apple", "1.2"))
+    assert _state(s.run(pin=None, contracts={"content": ContractVersion(1, 3)})) == {"apple": ("loaded", None)}
+    for speaks, needle in [
+        ({}, "this host does not speak it (speaks: none)"),
+        ({"content": ContractVersion(1, 1)}, "pins contract 'content' 1.2; this host speaks 1.1"),
+        ({"content": ContractVersion(2, 0)}, "this host speaks 2.0"),
+    ]:
+        report = s.run(pin=None, contracts=speaks)
+        assert _state(report) == {"apple": ("failed", "manifest")}
+        assert needle in (report.statuses[0].reason or "")
+    with pytest.raises(PackLoadError, match="does not speak it"):
+        s.run(load_packs, pin=None)
+    real = packs.survey
+
+    def pinned(**kw: Any) -> packs.Packs:
+        return real(
+            manifest_entry_points=lambda: s.eps(MANIFEST_GROUP), plugin_entry_points=lambda: s.eps(PLUGIN_GROUP), **kw
+        )
+
+    monkeypatch.setattr(packs, "survey", pinned)
+    assert main(["list"]) == 1 and "does not speak it" in capsys.readouterr().out
+    assert main(["list", "--speaks", "content=1.4"]) == 0 and "apple  loaded" in capsys.readouterr().out
+    with pytest.raises(SystemExit) as ei:
+        main(["list", "--speaks", "content"])
+    assert ei.value.code == 2
+    with pytest.raises(SystemExit) as ei:
+        main(["list", "--speaks", "content=1.0", "--speaks", "content=1.4"])
+    assert ei.value.code == 2
+    assert "--speaks names content more than once" in capsys.readouterr().err
+
+
+def test_a_host_cannot_skip_the_pin_check(site: Callable[..., Site]) -> None:
+    """`None` skips pins in `pack_contracts` (a tool with no host); the loader IS a host, so it refuses it."""
+    s = site("apple", manifest_text=_pinned_manifest("apple", "9.9"))
+    for fn in (survey, load_packs):
+        with pytest.raises(TypeError, match="contracts=None skips the pin check"):
+            s.run(fn, pin=None, contracts=None)
+
+
+def test_a_pack_with_no_further_pins_loads_whatever_the_host_speaks(site: Callable[..., Site]) -> None:
+    s = site("apple")
+    assert _state(s.run(pin=None, contracts={"content": ContractVersion(1, 0)})) == {"apple": ("loaded", None)}

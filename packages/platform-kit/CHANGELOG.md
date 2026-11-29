@@ -6,6 +6,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.5.0]
+
+### Added
+
+- `packs.survey` / `load_packs` take `contracts=` (id -> `ContractVersion`): the FURTHER contracts
+  this host speaks (pack-contracts contract 1.1). Step `manifest` refuses a pack whose `contracts`
+  pin the host does not satisfy, or whose id it does not speak, by name, in the report, the boot
+  log and `list`. The default speaks none, so a pin fails closed until the host names its contract.
+- `python -m platform_kit.packs list --speaks ID=MAJOR.MINOR` (an id named twice is a usage error).
+- `contracts=None` raises `TypeError`: `pack_contracts` reads `None` as "skip the pin check" (a tool
+  with no host), and the loader is always a host.
+
+### Changed
+
+- The `[packs]` extra names `pack-contracts-v0.2.0` (contract 1.1); primitives-kit-v0.1.0 as before.
+
 ## [0.4.3]
 
 ### Added

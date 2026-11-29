@@ -1,6 +1,6 @@
 [project]
 name = "platform-kit"
-version = "0.4.3"
+version = "0.5.0"
 description = "The general service platform: typed config knobs, a duplicate-guarded registry, a strict plugin loader, the push-notification pipeline and its quota-policy reader, the watchdog plane, a shared Postgres rate window, ingest lanes, shipped Windmill step templates and a FastAPI service chassis."
 readme = "README.md"
 license = "MIT"
@@ -51,7 +51,7 @@ plugins = ["pluggy>=1.7"]
 # pack-contracts, the contracts a pack is written against.
 packs = [
     "pluggy>=1.7",
-    "pack-contracts @ git+https://github.com/mjdevaccount/groundwork@pack-contracts-v0.1.0#subdirectory=packages/pack-contracts",
+    "pack-contracts @ git+https://github.com/mjdevaccount/groundwork@pack-contracts-v0.2.0#subdirectory=packages/pack-contracts",
 ]
 # platform_kit.lanes.land and platform_kit.lanes.destination: land a dlt resource and promote it in
 # one transaction, on a postgres destination that never truncates. The lane declaration, gate and
