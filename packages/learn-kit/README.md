@@ -25,7 +25,10 @@ verdict.decision  # an unknown value (None) leaves its clause unevaluated, which
 
 | module | what it holds |
 |---|---|
-| `gate` | clause helpers and `decide`, the one way a verdict is reached |
+| `gate` | clause helpers (`at_least`, `at_most`, `above`, `below`, `equals`, `check`) and `decide`, the one way a verdict is reached |
+| `weights` | earned weights: a trust gate, shrinkage toward 0 by sample size, signed smoothing; `tilt`, their clamped vote |
+| `lifecycle` | a promoted candidate's death rules and drawdown envelope, its health read (`unmeasured` / `healthy` / `review` / `breach`), SPRT retirement, challenger rotation from a replay ranking |
+| `identity` | the test fingerprint: sha256 over the canonical identity fields (the same canonical JSON as platform-kit's `stamp`) |
 | `loop` | `run`: evidence, fit, clauses, apply; exactly one ledger row per run; `failed` |
 | `stores`, `registry` | a run ledger, an example store and a model registry, in memory or as JSON lines |
 | `examples` | coverage per topic, agreement with a reference labeller, a balanced few-shot pick |
@@ -51,8 +54,8 @@ Pin the release tag and the subdirectory (groundwork README, "Using a package"):
 
 ```toml
 [tool.uv.sources]
-learn-kit = { git = "https://github.com/mjdevaccount/groundwork", tag = "learn-kit-v0.1.0", subdirectory = "packages/learn-kit" }
+learn-kit = { git = "https://github.com/mjdevaccount/groundwork", tag = "learn-kit-v0.2.0", subdirectory = "packages/learn-kit" }
 ```
 
-A consumer that also names honesty-stats pins it at the SAME tag (`learn-kit-v0.1.0`,
+A consumer that also names honesty-stats pins it at the SAME tag (`learn-kit-v0.2.0`,
 subdirectory `packages/honesty-stats`), the groundwork README's "Consuming several packages".

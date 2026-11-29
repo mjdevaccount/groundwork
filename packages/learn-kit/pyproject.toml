@@ -1,7 +1,7 @@
 [project]
 name = "learn-kit"
-version = "0.1.0"
-description = "The fit side of model evaluation: one gate, one run ledger and one loop runner for learning loops, labelled-example readers, and probability calibrators, a verbal-confidence map and forecast combiners, with scikit-learn, venn-abers, River and Optuna behind extras."
+version = "0.2.0"
+description = "The fit side of model evaluation: one gate, one run ledger and one loop runner for learning loops, earned weights, a promoted candidate's lifecycle rules, a test fingerprint, labelled-example readers, and probability calibrators, a verbal-confidence map and forecast combiners, with scikit-learn, venn-abers, River and Optuna behind extras."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"
@@ -24,7 +24,7 @@ classifiers = [
 # replay it fits against). Every fitting library is an extra, imported by its adapter alone
 # (`tests/learn_kit_tests/test_core_imports.py`, the `learn-core-is-light` import contract).
 dependencies = [
-    "honesty-stats @ git+https://github.com/mjdevaccount/groundwork@honesty-stats-v0.1.0#subdirectory=packages/honesty-stats",
+    "honesty-stats @ git+https://github.com/mjdevaccount/groundwork@honesty-stats-v0.3.0#subdirectory=packages/honesty-stats",
 ]
 
 [project.urls]

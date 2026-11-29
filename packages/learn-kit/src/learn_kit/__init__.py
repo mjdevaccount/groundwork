@@ -5,6 +5,9 @@ and record the run. This package holds the parts that do not depend on what is l
 
 - values: `Example`, `Clause`, `Verdict`, `LedgerRow` (and the store results).
 - `gate`: clause helpers and `decide`, the one way a verdict is reached.
+- `weights`: earned weights (a trust gate, shrinkage toward 0, smoothing) and their clamped vote.
+- `lifecycle`: a promoted candidate's death rules, its health read, retirement and rotation.
+- `identity`: the fingerprint that says two registrations are the same test.
 - `examples`: `coverage`, `pairs`, `agreement`, `few_shot` over labelled examples (the agreement
   statistics are honesty-stats' `agreement`).
 - ports: `RunLedger`, `ExampleStore`, `WritableExampleStore`, `ModelRegistry`, `Loop`; `stores`
@@ -26,7 +29,7 @@ written.
 
 from importlib.metadata import version
 
-from learn_kit import examples, forecast, gate, loop, registry, stores
+from learn_kit import examples, forecast, gate, identity, lifecycle, loop, registry, stores, weights
 from learn_kit._protocols import ExampleStore, Fit, Loop, ModelRegistry, RunLedger, WritableExampleStore
 from learn_kit._types import (
     DECISIONS,
@@ -79,11 +82,14 @@ __all__ = [
     "failed",
     "forecast",
     "gate",
+    "identity",
+    "lifecycle",
     "loop",
     "record",
     "registry",
     "run",
     "stores",
+    "weights",
 ]
 
 __version__: str = version("learn-kit")

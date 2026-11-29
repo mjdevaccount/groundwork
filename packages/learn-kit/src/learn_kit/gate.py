@@ -17,8 +17,9 @@ So a promote / hold / reject gate maps onto it exactly: disqualifiers are `veto`
 conditions are `floor`, `unevaluated="insufficient"`; then `pass` is promote, `insufficient` is
 hold and `fail` is reject, with reject winning over hold.
 
-The clause helpers (`at_least`, `at_most`, `equals`, `check`) build a `Clause` from a measured
-value. A value that is None, NaN or infinite gives `passed=None`, which never passes.
+The clause helpers (`at_least`, `at_most`, `above`, `below`, `equals`, `check`) build a `Clause`
+from a measured value. A value (or a measured threshold) that is None, NaN or infinite gives
+`passed=None`, which never passes.
 
 Invariants:
     - Pure: no clock, no I/O.
@@ -42,7 +43,7 @@ if TYPE_CHECKING:
 Unevaluated = Literal["fail", "insufficient"]
 
 
-def _number(value: Value) -> float | None:
+def _number(value: Value | float) -> float | None:
     """Return `value` as a finite float, or None (None, NaN, infinite, or not a number)."""
     if isinstance(value, bool) or value is None or isinstance(value, str):
         return None
@@ -50,38 +51,54 @@ def _number(value: Value) -> float | None:
     return number if math.isfinite(number) else None
 
 
-def at_least(name: str, value: Value, threshold: float, *, role: Role = "bar") -> Clause:
+def _compare(name: str, value: Value, threshold: float | None, op: str, role: Role) -> Clause:
+    """Return the clause `value <op> threshold`; unevaluated when either side is not a finite number.
+
+    A finite threshold is recorded as the caller gave it (an int stays an int in the ledger row).
+    """
+    number, bar = _number(value), _number(threshold)
+    if bar is None:
+        return Clause(name, None, number, None, op, role)
+    passed: bool | None = None
+    if number is not None:
+        passed = {
+            ">=": number >= bar,
+            "<=": number <= bar,
+            ">": number > bar,
+            "<": number < bar,
+        }[op]
+    return Clause(name, passed, number, threshold, op, role)
+
+
+def at_least(name: str, value: Value, threshold: float | None, *, role: Role = "bar") -> Clause:
     """Return a clause that passes when `value >= threshold`.
 
     Args:
         name: The clause's name.
         value: The measured value; None, NaN or infinite leaves the clause unevaluated.
-        threshold: The bar.
+        threshold: The bar; a measured bar (another value, say) that is None, NaN or infinite
+            leaves the clause unevaluated too.
         role: What failing it means (`bar`, `floor` for a sample size, `veto`).
 
     Returns:
         The evaluated clause. Never raises.
     """
-    number = _number(value)
-    passed = None if number is None else number >= threshold
-    return Clause(name, passed, number, threshold, ">=", role)
+    return _compare(name, value, threshold, ">=", role)
 
 
-def at_most(name: str, value: Value, threshold: float, *, role: Role = "bar") -> Clause:
-    """Return a clause that passes when `value <= threshold`.
+def at_most(name: str, value: Value, threshold: float | None, *, role: Role = "bar") -> Clause:
+    """Return a clause that passes when `value <= threshold`; the arguments read as `at_least`'s."""
+    return _compare(name, value, threshold, "<=", role)
 
-    Args:
-        name: The clause's name.
-        value: The measured value; None, NaN or infinite leaves the clause unevaluated.
-        threshold: The bar.
-        role: What failing it means (`bar`, `floor`, `veto`).
 
-    Returns:
-        The evaluated clause. Never raises.
-    """
-    number = _number(value)
-    passed = None if number is None else number <= threshold
-    return Clause(name, passed, number, threshold, "<=", role)
+def above(name: str, value: Value, threshold: float | None, *, role: Role = "bar") -> Clause:
+    """Return a clause that passes when `value > threshold`: AT the bar fails. Arguments as `at_least`'s."""
+    return _compare(name, value, threshold, ">", role)
+
+
+def below(name: str, value: Value, threshold: float | None, *, role: Role = "bar") -> Clause:
+    """Return a clause that passes only strictly under the bar, `value < threshold`. See `at_least`."""
+    return _compare(name, value, threshold, "<", role)
 
 
 def equals(name: str, value: Value, expected: Value, *, role: Role = "bar") -> Clause:
@@ -182,4 +199,4 @@ def _why(clause: Clause) -> str:
     return f"{clause.name}: failed"
 
 
-__all__ = ["Unevaluated", "at_least", "at_most", "check", "could_not_run", "decide", "equals"]
+__all__ = ["Unevaluated", "above", "at_least", "at_most", "below", "check", "could_not_run", "decide", "equals"]
