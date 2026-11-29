@@ -30,9 +30,11 @@ Operating rules for this workspace. The tour is `README.md`; history is each pac
   adds (`pack_contracts.contract`).
 - **honesty-stats SCORES, it never fits**: the standard library, numpy and scipy, and no other
   first-party package (the workspace's `tests/test_floor_purity.py`, the
-  `stats-floor` import contract). A function that fits a model belongs in a fitting package above
-  it. A change to a number it returns is a change to `test_parity.py`'s frozen fixture
-  (`parity_frozen.json`), made on purpose and named in the CHANGELOG.
+  `stats-floor` import contract). Its one extra, `[arch]`, is imported INSIDE functions only
+  (the same test refuses a module-level import), and `import honesty_stats` loads no submodule
+  (`test_import_cost.py`). A function that fits a model belongs in a fitting package above
+  it. A change to a number it returns is a change to a frozen parity fixture
+  (`parity_frozen.json`, `parity_promoted_frozen.json`), made on purpose and named in the CHANGELOG.
 - **learn-kit FITS, over honesty-stats**: its core is the standard library and honesty-stats
   (the `learn` and `learn-core-is-light` import contracts, `test_core_imports.py`); every fitting
   library is an adapter under its own extra, and no package below it imports it.

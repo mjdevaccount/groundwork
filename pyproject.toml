@@ -22,7 +22,7 @@ dev = [
     "pack-contracts",
     "market-ports[all]",
     "content-data[all]",
-    "honesty-stats",
+    "honesty-stats[arch]",
     "learn-kit[all,optuna-dashboard]",
     "aiosqlite>=0.21",
     "asyncpg>=0.30",
@@ -46,7 +46,7 @@ lint = [
     "pack-contracts",
     "market-ports[all]",
     "content-data[all]",
-    "honesty-stats",
+    "honesty-stats[arch]",
     "learn-kit[all,optuna-dashboard]",
     "twine>=7.0",
     "vulture>=2.16",
@@ -59,7 +59,7 @@ types = [
     "pack-contracts",
     "market-ports[all]",
     "content-data[all]",
-    "honesty-stats",
+    "honesty-stats[arch]",
     "learn-kit[all,optuna-dashboard]",
     "aiosqlite>=0.21",
     "asyncpg>=0.30",
@@ -135,8 +135,10 @@ runtime-evaluated-decorators = ["dataclasses.dataclass"]
 "packages/{primitives-kit,platform-kit,pack-contracts,content-data}/**" = ["D"]
 "packages/market-ports/tests/**" = ["D"]
 # honesty-stats: docstrings follow the Google convention (D), source only; public signatures whose
-# arguments are the statistic's parameters (argument count).
-"packages/honesty-stats/src/**" = ["PLR0913"]
+# arguments are the statistic's parameters (argument count); scipy and the `[arch]` extra imported
+# inside the function that needs them, so importing a module stays cheap (import-outside-top-level;
+# tests/test_floor_purity.py holds arch to function scope).
+"packages/honesty-stats/src/**" = ["PLR0913", "PLC0415"]
 "packages/honesty-stats/tests/**" = ["D"]
 # learn-kit: docstrings follow the Google convention (D), source only; the optuna adapter imports
 # its dashboard on first use (PLC0415) and `tune`'s keyword arguments are the API (PLR0913); long
