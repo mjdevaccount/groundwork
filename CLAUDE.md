@@ -11,9 +11,9 @@ Operating rules for this workspace. The tour is `README.md`; history is each pac
 - **Imports point down only.** The layers are import-linter contracts in the root
   `pyproject.toml`; a new package joins them in the change that adds it. `primitives-kit` is the
   floor and imports no other first-party package.
-- **primitives-kit is pure**: the standard library and pydantic, nothing else
-  (`tests/test_purity.py` reads the source and the installed metadata). It holds contracts only:
-  protocols, error trees, value types. A contract enters only when two libraries that cannot import
+- **primitives-kit is pure**: the standard library and pydantic, nothing else (the workspace's
+  `tests/test_floor_purity.py` reads the source and the installed metadata). It holds contracts
+  only: protocols, error trees, value types. A contract enters only when two libraries that cannot import
   each other each carried a copy and the copies had drifted; the change that adds it names both.
 - **platform-kit's core is stdlib**: `registry`, `stamp`, `sqlkit`, `notify`, `watch`, `lanes` and
   `windmill` (except `notify.ledger` and `watch.state`, which are `[sql]`, `lanes.land` and
@@ -28,6 +28,11 @@ Operating rules for this workspace. The tour is `README.md`; history is each pac
   (`packages/pack-contracts/tests/test_pack_purity.py`), never platform-kit. A hookspec or
   manifest change is entered in `surface-ledger.json` as a new contract version, and a minor only
   adds (`pack_contracts.contract`).
+- **honesty-stats SCORES, it never fits**: the standard library, numpy and scipy, and no other
+  first-party package (the workspace's `tests/test_floor_purity.py`, the
+  `stats-floor` import contract). A function that fits a model belongs in a fitting package above
+  it. A change to a number it returns is a change to `test_parity.py`'s frozen fixture
+  (`parity_frozen.json`), made on purpose and named in the CHANGELOG.
 - **No consumer knowledge** in any package: no application names, hostnames, addresses, schema
   names, symbol lists or a consumer's environment-variable names. Docstrings state the contract.
   `tests/test_no_consumer_knowledge.py` scans every package against one deny-list (sha256 digests).

@@ -81,6 +81,8 @@ jobs:
         run: uv run --no-sync pyright --verifytypes market_ports --ignoreexternal
       - name: pyright --verifytypes content_data
         run: uv run --no-sync pyright --verifytypes content_data --ignoreexternal
+      - name: pyright --verifytypes honesty_stats
+        run: uv run --no-sync pyright --verifytypes honesty_stats --ignoreexternal
 
   pytest:
     name: pytest (${{ matrix.python }})
@@ -180,6 +182,8 @@ jobs:
           - package: content-data
             with: ./packages/platform-kit
             tests: tests/content_data_tests/test_core_imports.py
+          # numpy and scipy at their floors (the oldest releases with Python 3.12 wheels).
+          - package: honesty-stats
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
