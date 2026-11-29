@@ -32,6 +32,9 @@ dev = [
     "pytest-cov>=7.0",
     "pyyaml>=6.0",  # the Windmill template test reads the shipped script.yaml
     "testcontainers[postgres]>=4.10",
+    # market-ports options/black_scholes: the oracle its tests check every greek against (numpy,
+    # scipy and pandas, so never a runtime dependency of the stdlib core).
+    "vollib>=1.0.11",
 ]
 lint = [
     "ruff>=0.14",

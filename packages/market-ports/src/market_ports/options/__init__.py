@@ -1,4 +1,4 @@
-"""Option contract helpers: the OSI symbol codec (stdlib only)."""
+"""Option contract helpers, stdlib only: the OSI codec here, Black-Scholes in `.black_scholes`."""
 
 from market_ports.options.osi import OsiSymbol, decode, encode, parse
 

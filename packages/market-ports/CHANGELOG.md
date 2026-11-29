@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.12.0]
+
+### Added
+
+- `market_ports.options.black_scholes`: Black-Scholes-Merton for a European option, stdlib
+  only. `price`, `greeks` (a `Greeks(iv, delta, gamma, theta, vega, rho, vanna, charm)`,
+  unrounded), `vanna_charm`, `arb_band` (the no-arbitrage price band) and `implied_vol` (Newton
+  with a bisection fallback; a mark outside the band, or a solve that leaves `[lo, hi]`, is None
+  rather than a fabricated vol; a bracket that is not `0 < lo < hi` raises). `r` and `q` are
+  required keywords: no silent market default. Units follow vendor greek feeds: vega and vanna
+  per vol point, theta and charm per calendar day, rho per 1% of rate. Input it cannot price
+  is None, never 0. Tested against vollib (a dev-only oracle; it needs numpy/scipy/pandas).
+
 ## [0.11.0]
 
 ### Added
