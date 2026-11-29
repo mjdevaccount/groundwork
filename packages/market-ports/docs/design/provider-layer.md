@@ -144,17 +144,16 @@ fetch result.
 ## Config shape
 
 None in the library beyond defaults: `Provider(...)` literals in each adapter are defaults, and the
-consumer overrides through `bind(...)`. One exception today: `registry.py` reads the plugin-pin
-environment variable when the caller passes no `pin=`. The intended shape is that the caller always
-passes the pin and the library reads no environment; that change is queued, not built.
+consumer overrides through `bind(...)`. The library reads no environment: the plugin pin is the
+caller's `load_registry(pin=...)` argument (0.13.0; it read an environment variable before).
 
 ## Plugin loading
 
 `load_registry` follows the shared loader contract R1-R10 of platform-kit's `plugins` module
 (groundwork `packages/platform-kit/docs/plugins.md`): built-ins explicit, entry points sorted by
 name, any failure raises naming the plugin. market-ports keeps its own loader because a public port
-does not import platform-kit. Known gap, queued with the pin change: a duplicate entry-point name
-collapses silently in the selection comprehension (`registry.py`), and there is no `freeze()`.
+does not import platform-kit. Two installed entry points with one name raise (0.13.0). Known gap:
+there is no `freeze()`.
 
 ## Incremental fetch primitives (`incremental.py`)
 
