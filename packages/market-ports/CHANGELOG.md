@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.12.1]
+
+### Fixed
+
+- `cached_transport` now follows RFC 9111 as documented. hishel 2.0's default (`rfc=False`)
+  ignored `Cache-Control` and kept every GET until the storage's TTL, which is none by default:
+  a `no-store` response was served from cache and a cached reference read never refreshed.
+  `rfc=True` is now passed explicitly, and a test proves both a `no-store` miss and a
+  `max-age` hit.
+
 ## [0.12.0]
 
 ### Added
