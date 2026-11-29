@@ -17,8 +17,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   dot-separated `[a-z0-9-]` slugs; it declares at least one claim kind; `claims` is callable) and
   refuses it from a pack pinning `content = "1.0"`.
 - `content_data.claims.write_claims(producer, batch, write=)`: the one writer every producer's
-  drafts go through. Idempotent through the host's store (`write` returns whether it wrote, so a
-  re-read counts as `dup`); a draft with no evidence or an empty quote, a kind its producer did not
+  drafts go through. Idempotent through the host's store, once per (author, subject, kind, key)
+  (`write` returns whether it wrote, so a re-read counts as `dup`); a draft with no evidence or an empty quote, a kind its producer did not
   declare, an author outside the producer's prefix, a naive time, or an empty subject, key,
   statement or horizon is REFUSED, counted as `refused_<reason>`, and marks the host's unit
   degraded (`observe`). Returns a `ClaimRun`, attached to the unit with `observe.note`.

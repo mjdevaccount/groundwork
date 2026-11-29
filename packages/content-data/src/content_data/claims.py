@@ -13,8 +13,8 @@ THE RULES, ONCE (they were copied per producer before):
 - **A voice id** is the producer's `voice_prefix` then dot-separated slugs (`voice_id`): lowercase,
   `[a-z0-9-]` only, `unknown` for an empty part. A producer writes only under its own prefix; a
   model swap or a new author is a new voice, so one record is never blended into another.
-- **Idempotent.** The store writes a draft at most once per `(author, kind, key)`: `key` is the
-  producer's CONTENT key (what was said, by value), so a re-read window writes nothing and every
+- **Idempotent.** The store writes a draft at most once per `(author, subject, kind, key)`: `key`
+  is the producer's CONTENT key (what was said, by value), so a re-read window writes nothing and every
   draft of it counts as `dup`. `write` returns True when it wrote, False when the claim was
   already recorded.
 - **The nightly window** reaches back `NIGHTLY_WINDOW`: a re-read costs nothing, so a run that
@@ -120,7 +120,7 @@ class ClaimDraft:
     `author` is the full voice id the record ranks under (`voice_id`), `subject` what it is about
     (an entity key), `kind` its shape (`direction`, `level`, ...), `asserted_at` when it was said,
     `horizon` how long until the world settles it, `key` the producer's content key (the
-    idempotency key with `author` and `kind`), `statement` one plain sentence of it. `value` /
+    idempotency key with `author`, `subject` and `kind`), `statement` one plain sentence of it. `value` /
     `value_text` are what the resolver grades; `hedge` the verbal confidence as written;
     `extracted_by` what read it (a parser, a model role)."""
 
@@ -181,7 +181,7 @@ class ClaimRun:
                 "voices": list(self.voices)}  # fmt: skip
 
 
-#: the host's store: write one draft at most once per (author, kind, key); True = written now
+#: the host's store: write one draft at most once per (author, subject, kind, key); True = written
 Write = Callable[[ClaimDraft], Awaitable[bool]]
 
 

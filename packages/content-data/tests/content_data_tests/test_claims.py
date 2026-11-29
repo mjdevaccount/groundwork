@@ -42,10 +42,10 @@ def _draft(**over: Any) -> ClaimDraft:
 
 class _Store:
     def __init__(self) -> None:
-        self.keys: set[tuple[str, str, str]] = set()
+        self.keys: set[tuple[str, str, str, str]] = set()
 
     async def write(self, d: ClaimDraft) -> bool:
-        k = (d.author, d.kind, d.key)
+        k = (d.author, d.subject, d.kind, d.key)
         if k in self.keys:
             return False
         self.keys.add(k)
