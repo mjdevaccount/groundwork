@@ -20,7 +20,7 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
     "Typing :: Typed",
 ]
-# numpy and scipy, nothing else (tests/honesty_stats_tests/test_purity.py reads the source and the
+# numpy and scipy, nothing else (the workspace tests/test_floor_purity.py reads the source and the
 # installed metadata). The package SCORES; it never fits a model, so no learning library enters the
 # core. The lower bounds are the oldest releases with Python 3.12 wheels, and the suite passes on
 # them (CI `lowest-direct`).
