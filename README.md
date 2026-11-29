@@ -12,6 +12,7 @@ the consumers that pin it.
 | [`market-ports`](packages/market-ports) | typed market-data ports: frozen rows, a three-step fetcher, capability-mapped providers, fallback chains that name the answering tier, retries, rate budgets, a plugin registry, a recorded-payload contract kit, and public-vendor adapters | pydantic, httpx, stamina, pyrate-limiter, pluggy, primitives-kit; per-extra: hishel, websockets, yfinance, openpyxl |
 | [`content-data`](packages/content-data) | a content-source registry as data: `content.yaml` validated against plugin-registered kinds, prompt-pack pins with one fingerprint, a conformance kit, a Gmail source, embed-result helpers, a SQL repository base | pydantic, pyyaml, platform-kit[plugins], llm-ports; per-extra: sqlalchemy, dlt + the Google client, pydantic-evals + pydantic-ai |
 | [`honesty-stats`](packages/honesty-stats) | statistics that keep an evaluation honest: deflated and probabilistic Sharpe ratios, the probability of overfitting (CSCV), purged and embargoed cross-validation, split-conformal intervals, proper forecast scores, false-discovery control, labeller agreement | numpy, scipy |
+| [`learn-kit`](packages/learn-kit) | the fit side: one gate, one run ledger and one loop runner for learning loops, labelled-example readers, probability calibrators (Platt, isotonic, Venn-Abers), a verbal-confidence map and forecast combiners, walk-forward tuning | honesty-stats; per-extra: scikit-learn, venn-abers, river, optuna |
 
 ## Layers
 
@@ -22,7 +23,9 @@ sits on the floor too and imports nothing that runs a pack: a pack depends on it
 platform-kit's loader. `market-ports` sits on the floor alone (its budgets speak primitives-kit's
 contract) and imports no other package here. `content-data` sits on `platform-kit` alone (its
 plugin loader, registry and lane core). `honesty-stats` is a floor of its own: numpy and scipy,
-no package here at all, so a fitting library above it may import it. The rule is an import-linter
+no package here at all, so a fitting library above it may import it. `learn-kit` is that
+fitting library: it sits on `honesty-stats` alone and fits what honesty-stats scores, and
+every fitting library it wraps is an extra. The rule is an import-linter
 contract (`pyproject.toml`), run in CI. No
 package names a consumer (`tests/test_no_consumer_knowledge.py` scans every one).
 
@@ -76,6 +79,7 @@ uv run pyright --verifytypes platform_kit --ignoreexternal
 uv run pyright --verifytypes pack_contracts --ignoreexternal
 uv run pyright --verifytypes market_ports --ignoreexternal
 uv run pyright --verifytypes honesty_stats --ignoreexternal
+uv run pyright --verifytypes learn_kit --ignoreexternal
 uv run vulture
 ```
 
