@@ -371,6 +371,28 @@ source_modules = [
 ]
 forbidden_modules = ["httpx", "stamina", "pyrate_limiter", "pluggy", "hishel", "websockets"]
 
+# The pure analytics (plans repo-shape-libraries.md A2): computation over values the caller passes,
+# never a fetch, a retry, a budget or a plugin, and nothing from the provider layer above the rows.
+[[tool.importlinter.contracts]]
+id = "market-analytics-pure"
+name = "market_ports labels, vwap and options import no I/O library and no provider layer"
+type = "forbidden"
+source_modules = ["market_ports.labels", "market_ports.vwap", "market_ports.options"]
+forbidden_modules = [
+    "httpx",
+    "stamina",
+    "pyrate_limiter",
+    "pluggy",
+    "hishel",
+    "websockets",
+    "market_ports.fetcher",
+    "market_ports.provider",
+    "market_ports.chain",
+    "market_ports.registry",
+    "market_ports.http",
+    "market_ports.adapters",
+]
+
 [[tool.importlinter.contracts]]
 id = "market-adapters-independent"
 name = "one market_ports adapter never imports another"
