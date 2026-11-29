@@ -39,6 +39,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- `configs.configs` / `configs.select` take a pack REPORT (held by `contract.check`, so a pack not
+  pinning `content` is refused) or a bare mapping of the host's OWN configs; `owner=` is gone (it
+  was the path that skipped the pin check). `configs.checked` is the one config check.
+  `loader.load` refuses `plugins=` together with `pack_report=`. A value kind's defaults must be
+  stable literals; its surface records `eq` and each field's `init`.
 - Depends on `platform-kit[packs,plugins]` at `platform-kit-v0.5.1` (`Packs.pins`; brings
   pack-contracts 0.2.0).
 

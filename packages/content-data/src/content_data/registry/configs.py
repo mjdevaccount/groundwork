@@ -3,13 +3,14 @@
 A pack (groundwork pack-contracts) declares `content_config = ["<name>"]` under its manifest's
 `provides` and registers one contribution of kind `content_config`: the ARGUMENTS `loader.load`
 takes -- the file, the domain's source model, its built-in content plugins. The HOST loads packs once,
-at boot, with `platform_kit.packs.load_packs` and hands this module the report's `contributions`
-mapping. Nothing here loads anything: one loader per process (the packs are the host's call), and
-this package does not import the pack loader, so a domain that runs no packs pays nothing.
+at boot, with `platform_kit.packs.load_packs` and hands this module the REPORT (its pins are
+read: a pack that does not pin `content` is refused). Nothing here loads anything: one loader per
+process (the packs are the host's call), and this package does not import the pack loader, so a
+domain that runs no packs pays nothing.
 
-    found = configs(report.contributions)                        # {name: ContentConfig}, every one checked
-    cfg = select(report.contributions, "flavour", report.owner)   # exactly one (name None = the only one)
-    loaded = load_config(cfg, spec=SourceSpec, pin=content_plugins_pin)
+    found = configs(report)                        # {name: ContentConfig}, every one checked (contract.check)
+    cfg = select(report, "flavour")                # exactly one (name None = the only one)
+    loaded = load_config(cfg, spec=SourceSpec, pin=content_plugins_pin, pack_report=report)
 
 A contribution of kind `content_config` that does not conform raises ContentRegistryError naming
 it, as does a selection that finds none or more than one: a content flavour that silently did not
@@ -21,7 +22,7 @@ from __future__ import annotations
 import os
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, cast, runtime_checkable
 
 from content_data.registry import loader as _loader
 from content_data.registry import plugins as _plugins
@@ -54,10 +55,11 @@ class ContentConfig(Protocol):
 _FIELDS = ("kind", "name", "content_yaml", "source_model", "builtins")
 
 
-def _check(key: tuple[str, str], thing: object, owner: Mapping[tuple[str, str], str]) -> ContentConfig:
-    """Refuse, as ContentRegistryError, every shape `load_config` could not load: a contribution
-    `select()` hands out must load or fail in the loader's own typed error, never a raw TypeError."""
-    who = f" (pack {owner[key]!r})" if key in owner else ""
+def checked(key: tuple[str, str], thing: object, pack: str | None = None) -> ContentConfig:
+    """`thing` (contributed under `key`, by `pack`) as a ContentConfig, refusing as
+    ContentRegistryError every shape `load_config` could not load: a contribution `select()` hands
+    out must load or fail in the loader's own typed error, never a raw TypeError."""
+    who = f" (pack {pack!r})" if pack is not None else ""
 
     def refuse(why: str) -> ContentRegistryError:
         return ContentRegistryError(f"content_config {key[1]!r}{who}: {why}")
@@ -79,26 +81,28 @@ def _check(key: tuple[str, str], thing: object, owner: Mapping[tuple[str, str], 
     return thing
 
 
-def configs(
-    contributions: Mapping[tuple[str, str], object], owner: Mapping[tuple[str, str], str] | None = None
-) -> dict[str, ContentConfig]:
-    """Every `content_config` contribution, by name, each checked. Other kinds are not this module's.
-    `owner` (the report's key -> pack id) names the pack in a refusal."""
-    own = owner or {}
+def _from(source: PackReport | Mapping[tuple[str, str], object]) -> dict[str, ContentConfig]:
+    from content_data import contract  # contract imports this module: a local import
+
+    if isinstance(source, contract.PackReport):  # every pack's pin read, every content_* kind held
+        return {name: cast("ContentConfig", c) for name, c in contract.check(source).get(KIND, {}).items()}
     return {
-        key[1]: _check(key, thing, own)
-        for key, thing in sorted(contributions.items(), key=lambda kv: kv[0])
-        if key[0] == KIND
+        key[1]: checked(key, thing) for key, thing in sorted(source.items(), key=lambda kv: kv[0]) if key[0] == KIND
     }
 
 
-def select(
-    contributions: Mapping[tuple[str, str], object],
-    name: str | None = None,
-    owner: Mapping[tuple[str, str], str] | None = None,
-) -> ContentConfig:
-    """The one content configuration the host runs: `name`'s, or the only one when name is None."""
-    found = configs(contributions, owner)
+def configs(source: PackReport | Mapping[tuple[str, str], object]) -> dict[str, ContentConfig]:
+    """Every `content_config` contribution, by name, each checked. `source` is a pack REPORT
+    (`platform_kit.packs.Packs`): held by `content_data.contract.check`, so a pack that does not
+    pin `content` is refused. A bare mapping is a host's OWN in-process configurations, never a
+    pack's: it has no pins to read."""
+    return _from(source)
+
+
+def select(source: PackReport | Mapping[tuple[str, str], object], name: str | None = None) -> ContentConfig:
+    """The one content configuration the host runs: `name`'s, or the only one when name is None.
+    `source` as `configs` takes it."""
+    found = _from(source)
     if name is not None:
         if name not in found:
             raise ContentRegistryError(f"no pack contributes content_config {name!r} (contributed: {sorted(found)})")
@@ -132,4 +136,4 @@ def load_config(
     )
 
 
-__all__ = ["KIND", "ContentConfig", "ContentRegistryError", "configs", "load_config", "select"]
+__all__ = ["KIND", "ContentConfig", "ContentRegistryError", "checked", "configs", "load_config", "select"]

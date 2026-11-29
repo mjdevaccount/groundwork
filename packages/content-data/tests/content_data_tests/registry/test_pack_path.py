@@ -82,9 +82,18 @@ def test_a_root_contributed_twice_is_refused(tmp_path: Path) -> None:
         ((SOURCE_KIND, "gauge"), _meter("meter"), "names kind 'meter'"),
         ((SOURCE_KIND, "Meter"), _meter("Meter"), "must be snake_case"),
         ((PROMPT_PACKS, "rel"), PromptPacks("rel", Path("relative/root")), "is not absolute"),
+        ((PROMPT_PACKS, "num"), PromptPacks("num", 42), "root must be a path, got int"),  # type: ignore[arg-type]
         (("content_grader", "g"), object(), "has no kind 'content_grader'"),
     ],
-    ids=["kind-wrong-type", "root-wrong-type", "name-mismatch", "kind-checks-apply", "relative-root", "unknown-kind"],
+    ids=[
+        "kind-wrong-type",
+        "root-wrong-type",
+        "name-mismatch",
+        "kind-checks-apply",
+        "relative-root",
+        "root-not-a-path",
+        "unknown-kind",
+    ],
 )
 def test_a_bad_contribution_is_refused_by_the_contract(key: tuple[str, str], thing: object, needle: str) -> None:
     with pytest.raises(ContentRegistryError, match=needle):
@@ -121,3 +130,16 @@ def test_via_hooks_names_a_plugin_still_on_the_hooks_and_never_the_core() -> Non
 def test_a_source_kind_and_a_root_are_pack_contracts_contributions(tmp_path: Path) -> None:
     assert _meter().kind == SOURCE_KIND
     assert PromptPacks("house", tmp_path).kind == PROMPT_PACKS
+
+
+def test_load_refuses_a_prediscovered_set_with_a_report() -> None:
+    """`plugins=` skips discovery, so a report beside it would go unchecked: refused, not ignored."""
+    found = plugins.discover("")
+    with pytest.raises(ContentRegistryError, match="pass plugins= or pack_report=, not both"):
+        loader.load(
+            domain.CONTENT_YAML,
+            base=domain.HouseSource,
+            spec=domain.HouseSpec,
+            plugins=found,
+            pack_report=report({(SOURCE_KIND, "meter"): _meter()}, pin=None),
+        )

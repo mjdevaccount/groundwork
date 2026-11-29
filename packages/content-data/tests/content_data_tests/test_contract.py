@@ -108,7 +108,7 @@ def test_an_unchanged_surface_and_the_minor_evolutions_pass() -> None:
     assert evolution_errors(old, added) == []
     appended = _live()
     _fields(appended, _value_kind()).append(
-        {"name": "extra", "annotation": "str", "kw_only": True, "required": False, "default": "''"}
+        {"name": "extra", "annotation": "str", "init": True, "kw_only": True, "required": False, "default": "''"}
     )
     assert evolution_errors(old, appended) == []
 
@@ -142,6 +142,12 @@ def _mutations() -> list[tuple[str, Any]]:
     def thaw(e: dict[str, Any]) -> None:
         e["kinds"][vk]["shape"]["value"]["frozen"] = False
 
+    def no_eq(e: dict[str, Any]) -> None:
+        e["kinds"][vk]["shape"]["value"]["eq"] = False
+
+    def no_init(e: dict[str, Any]) -> None:
+        _fields(e, vk)[0]["init"] = False
+
     def retype(e: dict[str, Any]) -> None:
         _fields(e, vk)[0]["annotation"] = "bytes"
 
@@ -156,7 +162,7 @@ def _mutations() -> list[tuple[str, Any]]:
         del _fields(e, vk)[0]
 
     def required(e: dict[str, Any]) -> None:
-        _fields(e, vk).append({"name": "must", "annotation": "str", "kw_only": False, "required": True})
+        _fields(e, vk).append({"name": "must", "annotation": "str", "init": True, "kw_only": False, "required": True})
 
     return [
         ("the contract id changed", rename),
@@ -167,6 +173,8 @@ def _mutations() -> list[tuple[str, Any]]:
         ("between a Protocol and a value type", reshape),
         ("its class changed", swap_class),
         ("frozen changed True -> False", thaw),
+        ("eq changed True -> False", no_eq),
+        (f"field {first!r} (position 0) was removed, moved or changed", no_init),
         (f"field {first!r} (position 0) was removed, moved or changed", retype),
         (f"field {first!r} (position 0) was removed, moved or changed", kw_only),
         (f"field {first!r} (position 0) was removed, moved or changed", reorder),

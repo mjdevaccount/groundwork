@@ -9,7 +9,8 @@ is a manifest `needs`, as for any pack-contracts key.
 
     report = load_packs(pin=pin, contracts=SPEAKS)   # the host speaks this contract
     found = check(report)                            # every content_* contribution, held to its kind
-    loaded = load_config(cfg, spec=Spec, packs=report)   # the pack path runs check() itself
+    cfg = select(report, "flavour")                 # configs.select: check(report), then one config
+    loaded = load_config(cfg, spec=Spec, pack_report=report)   # the pack path runs check() itself
 
 Kinds in 1.0 (each already has a producer and a consumer; a kind enters the contract in the MINOR
 whose adoption step first uses it, never as a guess frozen in a ledger):
@@ -45,11 +46,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from content_data.contract_shape import shape_errors, shape_surface
 from content_data.registry import configs, plugins
@@ -109,6 +111,7 @@ KINDS: Mapping[str, Kind] = MappingProxyType(
 )
 
 
+@runtime_checkable
 class PackReport(Protocol):
     """What `check` reads of a pack report; `platform_kit.packs.Packs` (0.5.1+) conforms."""
 
@@ -129,8 +132,7 @@ def _held(key: Key, thing: object, pack: str) -> object:
     """One contribution held to its kind's type and checks, as the hook path holds the same thing."""
     kind, name = key
     if kind == configs.KIND:
-        configs.configs({key: thing}, {key: pack})  # the deep check: the file exists, the model is a SourceBase
-        return thing
+        return configs.checked(key, thing, pack)  # the deep check: the file exists, the model is a SourceBase
     shape = KINDS[kind].shape
     if not isinstance(thing, shape):
         raise _refusal(key, pack, f"a {type(thing).__name__}, not a {shape.__name__}")
@@ -140,6 +142,8 @@ def _held(key: Key, thing: object, pack: str) -> object:
                 raise _refusal(key, pack, f"names kind {thing.name!r}")
             return plugins.checked_kind(pack, thing)
         if isinstance(thing, plugins.PromptPacks):
+            if not isinstance(thing.root, (str, os.PathLike)):
+                raise _refusal(key, pack, f"root must be a path, got {type(thing.root).__name__}")
             if not Path(thing.root).is_absolute():  # resolved against the CWD, it would move with the process
                 raise _refusal(key, pack, f"root {thing.root} is not absolute")
             plugins.checked_root(pack, thing.root)

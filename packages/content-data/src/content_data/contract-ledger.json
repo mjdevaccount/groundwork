@@ -24,22 +24,26 @@
             "class": "content_data.registry.plugins.PromptPacks",
             "value": {
               "frozen": true,
+              "eq": true,
               "fields": [
                 {
                   "name": "name",
                   "annotation": "str",
+                  "init": true,
                   "kw_only": false,
                   "required": true
                 },
                 {
                   "name": "root",
                   "annotation": "pathlib.Path",
+                  "init": true,
                   "kw_only": false,
                   "required": true
                 },
                 {
                   "name": "kind",
                   "annotation": "str",
+                  "init": true,
                   "kw_only": false,
                   "required": false,
                   "default": "'content_prompt_packs'"
@@ -54,28 +58,33 @@
             "class": "content_data.registry.plugins.SourceKind",
             "value": {
               "frozen": true,
+              "eq": true,
               "fields": [
                 {
                   "name": "name",
                   "annotation": "str",
+                  "init": true,
                   "kw_only": false,
                   "required": true
                 },
                 {
                   "name": "attributes",
                   "annotation": "type[pydantic.main.BaseModel]",
+                  "init": true,
                   "kw_only": false,
                   "required": true
                 },
                 {
                   "name": "transport",
                   "annotation": "str",
+                  "init": true,
                   "kw_only": false,
                   "required": true
                 },
                 {
                   "name": "normalize",
                   "annotation": "collections.abc.Callable[..., typing.Any] | None",
+                  "init": true,
                   "kw_only": false,
                   "required": false,
                   "default": "None"
@@ -83,6 +92,7 @@
                 {
                   "name": "plugin",
                   "annotation": "str",
+                  "init": true,
                   "kw_only": false,
                   "required": false,
                   "default": "''"
@@ -90,6 +100,7 @@
                 {
                   "name": "kind",
                   "annotation": "str",
+                  "init": true,
                   "kw_only": false,
                   "required": false,
                   "default": "'content_source_kind'"

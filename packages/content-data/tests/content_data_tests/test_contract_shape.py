@@ -38,7 +38,7 @@ def test_type_name_is_stable_qualified_text(tp: object, text: str) -> None:
 class _Value:
     name: str
     tags: tuple[str, ...] = field(default_factory=tuple)
-    root: Path = Path("/r")
+    derived: str = field(default="", init=False)
     late: int = field(default=0, kw_only=True)
 
 
@@ -50,15 +50,30 @@ class _Proto(Protocol):
 def test_a_value_shape_records_class_frozen_and_ordered_fields() -> None:
     got = shape_surface(_Value)
     assert got["class"] == f"{__name__}._Value"
-    assert got["value"]["frozen"] is True
+    assert (got["value"]["frozen"], got["value"]["eq"]) == (True, True)
     assert [
-        (f["name"], f["annotation"], f["kw_only"], f["required"], f.get("default")) for f in got["value"]["fields"]
+        (f["name"], f["annotation"], f["init"], f["kw_only"], f["required"], f.get("default"))
+        for f in got["value"]["fields"]
     ] == [
-        ("name", "str", False, True, None),
-        ("tags", "tuple[str, ...]", False, False, "()"),  # the factory's value, not its name
-        ("root", "pathlib.Path", False, False, repr(Path("/r"))),
-        ("late", "int", True, False, "0"),
+        ("name", "str", True, False, True, None),
+        ("tags", "tuple[str, ...]", True, False, False, "()"),  # the factory's value, not its name
+        ("derived", "str", False, False, False, "''"),
+        ("late", "int", True, True, False, "0"),
     ]
+
+
+@pytest.mark.parametrize(
+    "default",
+    [field(default=Path("/r")), field(default_factory=set), field(default_factory=object), field(default=(1, [2]))],
+    ids=["path-repr-is-per-os", "set-repr-is-per-seed", "object-repr-is-an-address", "nested-list"],
+)
+def test_a_default_with_no_stable_repr_is_refused(default: Any) -> None:
+    @dataclass(frozen=True)
+    class Odd:
+        x: object = default
+
+    with pytest.raises(ValueError, match=r"Odd\.x: default .* is not a stable literal"):
+        shape_surface(Odd)
 
 
 def test_a_protocol_shape_records_class_and_members() -> None:

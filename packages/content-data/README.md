@@ -53,8 +53,8 @@ The host speaks it, and holds what the packs contributed to its kinds:
 
 ```python
 report = load_packs(pin=pin, contracts=SPEAKS)
-found = check(report)          # every content_* contribution, held to its kind and its pack's pin
-registry = loader.load(path, base=..., spec=..., pin="", pack_report=report)   # runs check() itself
+found = check(report)  # every content_* contribution, held to its kind and its pack's pin
+registry = loader.load(path, base=..., spec=..., pin="", pack_report=report)  # runs check() itself
 ```
 
 A pack's DEPTH is the set of kinds it provides; the contract forces no pack to provide any. 1.0

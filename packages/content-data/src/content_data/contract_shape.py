@@ -6,11 +6,14 @@ A kind's shape is a runtime-checkable Protocol or a frozen dataclass value type.
   `pathlib._local.Path` is `pathlib.Path` on every Python the package supports): swapping a kind
   to another class of the same fields is a change;
 - a Protocol: its members, by `pack_contracts.surface.protocol_surface`;
-- a value type: `frozen`, then its fields IN ORDER (a dataclass is positional: a reorder breaks
-  `SourceKind("m", Attrs, "api")`), each with its resolved annotation (`typing.get_type_hints`,
-  every class by its qualified name, never the source text), `kw_only`, and whether it is
-  required; a defaulted field's `default` is the `repr` of the default, or of what its
-  `default_factory` returns (a factory's name says nothing: every lambda is `<lambda>`).
+- a value type: `frozen` and `eq`, then its fields IN ORDER (a dataclass is positional: a reorder
+  breaks `SourceKind("m", Attrs, "api")`), each with its resolved annotation
+  (`typing.get_type_hints`, every class by its qualified name, never the source text), `init`,
+  `kw_only`, and whether it is required; a defaulted field's `default` is the `repr` of the
+  default, or of what its `default_factory` returns (a factory's name says nothing: every lambda
+  is `<lambda>`). A default must be a STABLE LITERAL (None, bool, int, float, str, or a tuple of
+  them): any other repr can differ by platform (`WindowsPath` / `PosixPath`), process (an address)
+  or hash seed (a set), and a ledger that holds on one OS and fails on another holds nothing.
 
 The rule (`shape_errors`): a minor may only APPEND defaulted fields to a value type. Everything
 else that moved -- the class, `frozen`, a field's name, position, annotation, `kw_only` or default,
@@ -66,29 +69,47 @@ def type_name(tp: object) -> str:
     return repr(tp)
 
 
-def _default(f: dataclasses.Field[Any]) -> str | None:
+_LITERALS = (type(None), bool, int, float, str)
+
+
+def _stable(value: object) -> bool:
+    if isinstance(value, tuple):
+        return all(_stable(v) for v in value)
+    return type(value) in _LITERALS
+
+
+def _default(shape: type, f: dataclasses.Field[Any]) -> str | None:
     if f.default is not dataclasses.MISSING:
-        return repr(f.default)
-    if f.default_factory is not dataclasses.MISSING:
-        return repr(f.default_factory())
-    return None
+        value: object = f.default
+    elif f.default_factory is not dataclasses.MISSING:
+        value = f.default_factory()
+    else:
+        return None
+    if not _stable(value):
+        raise ValueError(
+            f"{_qualified(shape)}.{f.name}: default {value!r} is not a stable literal "
+            "(None, bool, int, float, str, or a tuple of them); its repr would not hold across platforms"
+        )
+    return repr(value)
 
 
 def _value_surface(shape: type) -> dict[str, Any]:
     hints = typing.get_type_hints(shape)
     fields: list[dict[str, Any]] = []
     for f in dataclasses.fields(shape):
-        default = _default(f)
+        default = _default(shape, f)
         entry: dict[str, Any] = {
             "name": f.name,
             "annotation": type_name(hints[f.name]),
+            "init": f.init,
             "kw_only": bool(f.kw_only),
             "required": default is None,
         }
         if default is not None:
             entry["default"] = default
         fields.append(entry)
-    return {"frozen": bool(getattr(shape, "__dataclass_params__").frozen), "fields": fields}  # noqa: B009
+    params = getattr(shape, "__dataclass_params__")  # noqa: B009 -- no public accessor
+    return {"frozen": bool(params.frozen), "eq": bool(params.eq), "fields": fields}
 
 
 def shape_surface(shape: type) -> dict[str, Any]:
@@ -110,8 +131,11 @@ def shape_errors(kind: str, was: Mapping[str, Any], now: Mapping[str, Any]) -> l
             errors.append(f"kind {kind!r}: a Protocol member was added, removed or changed")
         return errors
     old, new = was["value"], now["value"]
-    if old["frozen"] != new["frozen"]:
-        errors.append(f"kind {kind!r}: frozen changed {old['frozen']} -> {new['frozen']}")
+    errors += [
+        f"kind {kind!r}: {flag} changed {old[flag]} -> {new[flag]}"
+        for flag in ("frozen", "eq")
+        if old[flag] != new[flag]
+    ]
     old_f, new_f = old["fields"], new["fields"]
     for i, f in enumerate(old_f):
         if i >= len(new_f) or new_f[i] != f:
