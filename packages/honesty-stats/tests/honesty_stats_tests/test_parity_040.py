@@ -1,14 +1,11 @@
 """Numerical parity of the 0.4.0 `baseline` module with the implementations it replaced, frozen as a fixture.
 
-The protocol of `test_parity.py` (its `canon` and `close`, the same tolerance). At the move each
-family below ran against BOTH the earlier implementations, adapted to these signatures (the earlier
-placebo function built its per-item counts itself; the adapter handed it these rows' counts), and
-this package: every structure, count and None agreed exactly and every number bit for bit (the same
-numpy and scipy operations in the same order). This package's outputs of that run are frozen in
-`parity_040_frozen.json`.
-
-Regenerate only for a deliberate change: `json.dump({f: canon(fn(current())) for f, fn in
-FAMILIES.items()}, ...)`, one family per line.
+`test_parity.py`'s protocol (`canon`, `close`) and `test_parity_030.py`'s regeneration rule. At the
+move each family ran against BOTH the earlier implementations, adapted to these signatures (the
+earlier placebo function built its per-item counts itself; the adapter handed it these rows'
+counts), and this module: every structure, count and None agreed exactly and every number bit for
+bit. A family takes anything with `independence_excess` and `placebo_excess`; `baseline` itself is
+the current one. Its outputs of that run are frozen in `parity_040_frozen.json`.
 """
 
 from __future__ import annotations
@@ -16,18 +13,12 @@ from __future__ import annotations
 import json
 import random
 from pathlib import Path
-from types import SimpleNamespace
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import pytest
 
 from honesty_stats import baseline
 from honesty_stats_tests.test_parity import canon, close
-
-if TYPE_CHECKING:
-    from collections.abc import Callable
-
-Impl = Any
 
 SIDES = ("a", "b", "c")
 
@@ -48,7 +39,7 @@ def _cells(rng: random.Random, n_clusters: int, n_strata: int, skill: float, lea
     return cells
 
 
-def _independence(impl: Impl) -> object:
+def _independence(impl: Any) -> object:
     rng = random.Random(401)
     out: list[object] = []
     for n_clusters, n_strata, skill, lean in (
@@ -94,7 +85,7 @@ def _rows(
     return rows
 
 
-def _placebo(impl: Impl) -> object:
+def _placebo(impl: Any) -> object:
     rng = random.Random(402)
     out: list[object] = []
     for n_clusters, n_strata, hit_p, base_p in (
@@ -118,20 +109,11 @@ def _placebo(impl: Impl) -> object:
     return out
 
 
-FAMILIES: dict[str, Callable[[Impl], object]] = {"independence": _independence, "placebo": _placebo}
-
-
-def current() -> Impl:
-    """This package's implementations, under the names the families call."""
-    return SimpleNamespace(independence_excess=baseline.independence_excess, placebo_excess=baseline.placebo_excess)
-
-
-#: The outputs of the move-time run (see the module docstring).
+FAMILIES = {"independence": _independence, "placebo": _placebo}
 FROZEN_PATH = Path(__file__).parent / "parity_040_frozen.json"
 
 
 @pytest.mark.parametrize("family", sorted(FAMILIES))
-def test_outputs_match_the_move_time_run(family: str) -> None:
-    frozen: dict[str, object] = json.loads(FROZEN_PATH.read_text(encoding="utf-8"))
-    got = json.loads(json.dumps(canon(FAMILIES[family](current()))))
-    assert close(got, frozen[family]) == []
+def test_baseline_matches_the_move_time_run(family: str) -> None:
+    want = json.loads(FROZEN_PATH.read_text(encoding="utf-8"))[family]
+    assert close(json.loads(json.dumps(canon(FAMILIES[family](baseline)))), want) == []

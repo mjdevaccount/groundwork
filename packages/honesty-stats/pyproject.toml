@@ -22,9 +22,9 @@ classifiers = [
 ]
 # numpy and scipy, nothing else (the workspace tests/test_floor_purity.py reads the source and the
 # installed metadata). The package SCORES; it never fits a model, so no learning library enters the
-# core. The lower bounds are the oldest releases with Python 3.12 wheels, and the suite passes on
-# them (CI `lowest-direct`).
-dependencies = ["numpy>=1.26", "scipy>=1.11.2"]
+# core. numpy's bound is the oldest release with Python 3.12 wheels; scipy's is 1.15, the first
+# whose `stats.bootstrap` takes `rng` (`baseline`, 0.4.0). The suite passes on both (CI `lowest-direct`).
+dependencies = ["numpy>=1.26", "scipy>=1.15"]
 
 [project.optional-dependencies]
 # The data-snooping procedures (`snooping`, `mcs`) and the stationary-bootstrap intervals

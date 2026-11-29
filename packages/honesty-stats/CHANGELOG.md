@@ -23,6 +23,11 @@ in `parity_040_frozen.json`): every structure, count and None agreed exactly and
 for bit. Added on the way: negative counts and hits above trials raise `ValueError`, and the
 minimum cluster count for an interval is a parameter (`min_clusters`, default 5).
 
+### Changed
+
+- The scipy floor is 1.15 (was 1.11.2): the first release whose `stats.bootstrap` takes `rng`,
+  which `baseline` seeds. The suite passes at the new floor (CI `lowest-direct`).
+
 ## [0.3.0]
 
 ### Added
