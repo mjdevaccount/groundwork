@@ -6,6 +6,32 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.7.0]
+
+### Added
+
+- The CONTENT contract 1.2 (a minor: only adds). New kind `content_claim_resolver` (strangler step
+  S2, grading), a `content_data.resolvers.ClaimResolver(name, routes, kinds, resolve, give_up=None)`:
+  `resolve(claim, *, ports, known_by)` returns a `Resolved(outcome, matched, detail)`, or None while
+  the outcome is not knowable as of `known_by`. A claim reaches it as a `DueClaim` (claim_id, route,
+  subject, kind, asserted_at, horizon, value, value_text, p, evidence, detail). Both value types are
+  recorded in the ledger's `values`. `matched` None = an outcome scored nowhere; scoring stays the
+  host's, one way for every `Resolved`.
+- `ResolverIndex(resolvers)`: one resolver per (route, kind), `ANY_KIND` for every kind on a route;
+  two resolvers on one pair (a wildcard over a named kind included) raise `ResolverOverlap`, never
+  settled by registration order. `check` refuses the overlap across packs, naming both.
+- `resolve_with(index, claim, *, ports, known_by)`: a known route with no rule for the kind is
+  `NO_RULE` (`na`); an unknown route stays queued and marks the unit degraded (grades are
+  write-once, so a wrong `na` could not be taken back); a resolver that raises stays queued and
+  degrades; a None past the resolver's `give_up` beyond the horizon is `na`.
+- `check` holds a `ClaimResolver` to its kind (its name is its key; routes are `[a-z0-9_-]` slugs;
+  at least one kind, `*` alone; `resolve` callable; `give_up` positive or None) and refuses it from
+  a pack pinning `content` below 1.2.
+
+### Changed
+
+- `CONTENT_CONTRACT` / `SPEAKS` are 1.2. A pack pinning `content = "1.0"` or `"1.1"` still loads.
+
 ## [0.6.0]
 
 ### Added
