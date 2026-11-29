@@ -1,7 +1,7 @@
 [project]
 name = "honesty-stats"
-version = "0.2.0"
-description = "Statistics that keep a model evaluation honest: deflated and probabilistic Sharpe ratios, purged and embargoed combinatorial cross-validation, the probability of overfitting by CSCV, split-conformal intervals, proper forecast scores, false-discovery control, effective sample sizes under overlap and serial dependence, cluster-bootstrap AUC, the Model Confidence Set, SPA and StepM, and labeller agreement."
+version = "0.3.0"
+description = "Statistics that keep a model evaluation honest: deflated and probabilistic Sharpe ratios, purged and embargoed combinatorial cross-validation, the probability of overfitting by CSCV, split-conformal intervals, proper forecast scores, false-discovery control, effective sample sizes under overlap and serial dependence, cluster-bootstrap AUC, the Model Confidence Set, SPA and StepM, sequential tests (SPRT, CUSUM), two-proportion lifts, group separation, and labeller agreement."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"

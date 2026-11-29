@@ -38,6 +38,9 @@ LIGHT = (
     "honesty_stats.conformal",
     "honesty_stats.purged_cv",
     "honesty_stats.forecast",
+    "honesty_stats.sequential",
+    "honesty_stats.proportions",
+    "honesty_stats.separation",
 )
 
 

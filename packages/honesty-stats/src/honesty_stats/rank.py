@@ -8,6 +8,9 @@
 - `expected_max_corr`: the null's expected MAXIMUM |correlation| over N trials (the False Strategy
   Theorem bar a correlation chosen from a search must clear).
 - `fisher_z_test`: is the difference of two independent correlations real?
+- `walk_forward_ic`: is the correlation STABLE across time? Per-fold correlations over contiguous,
+  purged time folds, their information ratio (mean / sd), sign consistency and the latest fold as a
+  locked holdout.
 
 `scipy.stats.spearmanr` was checked: it takes no weights and returns NaN, not None, for a constant
 series. Ranks are `scipy.stats.rankdata` (ties averaged); the weighted Pearson on them is written
@@ -23,12 +26,13 @@ Invariants:
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from honesty_stats.multitest import expected_max_z
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Hashable, Sequence
 
 #: |r| is capped here in `corr_tstat` and `corr_min_n`: a near-perfect correlation on few distinct
 #: values must not manufacture an enormous t.
@@ -204,13 +208,137 @@ def fisher_z_test(
     return z, float(2.0 * stats.norm.sf(abs(z)))
 
 
+@dataclass(frozen=True)
+class WalkForwardIC:
+    """The fold-by-fold stability of a rank correlation (`walk_forward_ic`).
+
+    Attributes:
+        insufficient: True when the history cannot be folded or fewer than two folds posted a
+            correlation; every statistic below is then None.
+        reason: Why it is insufficient; None otherwise.
+        n_sessions: Distinct sessions seen; None when the inputs were misaligned.
+        n_folds: Folds requested.
+        fold_ics: Each fold's correlation in time order, None for a fold too small or too flat to
+            post one; empty when the history was not folded.
+        mean_ic: The mean of the posted fold correlations.
+        std_ic: Their sample standard deviation (ddof=1).
+        icir: `mean_ic / std_ic`, None when `std_ic` is 0.
+        sign_consistency: The share of posted folds whose sign agrees with `mean_ic`'s (0 counts as
+            positive).
+        holdout_ic: The latest fold that posted a correlation: the locked out-of-sample read,
+            reported and never selected on.
+    """
+
+    insufficient: bool
+    reason: str | None
+    n_sessions: int | None
+    n_folds: int
+    fold_ics: tuple[float | None, ...] = ()
+    mean_ic: float | None = None
+    std_ic: float | None = None
+    icir: float | None = None
+    sign_consistency: float | None = None
+    holdout_ic: float | None = None
+
+
+def _fold_bounds(n_sessions: int, n_folds: int) -> list[tuple[int, int]]:
+    """Contiguous `[start, end)` session-index ranges, the first `n_sessions % n_folds` one longer."""
+    base, extra = divmod(n_sessions, n_folds)
+    bounds: list[tuple[int, int]] = []
+    start = 0
+    for f in range(n_folds):
+        size = base + (1 if f < extra else 0)
+        bounds.append((start, start + size))
+        start += size
+    return bounds
+
+
+def _fold_ic(pairs: Sequence[tuple[float, float]], min_points: int, min_distinct: int) -> float | None:
+    if len(pairs) < min_points:
+        return None
+    xs = [p[0] for p in pairs]
+    if len({round(x, 9) for x in xs}) < min_distinct:
+        return None
+    return spearman(xs, [p[1] for p in pairs])
+
+
+def walk_forward_ic(
+    pairs: Sequence[tuple[float, float]],
+    session_keys: Sequence[Hashable | None],
+    *,
+    n_folds: int = 4,
+    embargo: int = 1,
+    min_fold_points: int = 10,
+    min_distinct: int = 5,
+) -> WalkForwardIC:
+    """Return the purged walk-forward stability of the rank correlation of `(score, outcome)` pairs.
+
+    The distinct sessions, sorted, are split into `n_folds` contiguous folds (near-even, the first
+    ones a session longer). Outcomes that span a fold boundary would leak the previous fold, so the
+    first `embargo` sessions of every fold after the first are dropped (purged and embargoed
+    cross-validation, Lopez de Prado, AFML ch. 7). Each fold posts the Spearman correlation of its
+    pairs. `purged_cv.make_folds` was checked: it builds combinatorial train/test splits for
+    fitting, where this measures a statistic INSIDE each time-ordered fold with nothing trained.
+
+    Args:
+        pairs: `(score, outcome)` per observation.
+        session_keys: The session (trading day, batch) of each pair, aligned with `pairs`; a pair
+            whose key is None belongs to no fold. Keys must be mutually orderable.
+        n_folds: Folds, at least 2 (the summary needs two folds that post a correlation).
+        embargo: Sessions dropped at the start of each fold after the first, at least 0.
+        min_fold_points: A fold with fewer pairs posts no correlation.
+        min_distinct: A fold whose scores take fewer distinct values (to 9 places) posts none: a
+            rank correlation on a few tied values is degenerate.
+
+    Returns:
+        The fold correlations and their summary; `insufficient` when the inputs are misaligned,
+        there are fewer than `2 * n_folds` sessions, or fewer than two folds posted a correlation.
+
+    Raises:
+        ValueError: `n_folds < 2` or `embargo < 0` (a negative embargo would pull the previous
+            fold's sessions into the next: a leak).
+    """
+    if n_folds < 2 or embargo < 0:
+        raise ValueError(f"walk_forward_ic: n_folds must be >= 2 and embargo >= 0, got {n_folds}, {embargo}")
+    if len(pairs) != len(session_keys):
+        return WalkForwardIC(True, "pairs/keys length mismatch", None, n_folds)
+    sessions = sorted({k for k in session_keys if k is not None})  # type: ignore[type-var]
+    if len(sessions) < n_folds * 2:
+        return WalkForwardIC(True, f"<{n_folds * 2} sessions to walk-forward {n_folds} folds", len(sessions), n_folds)
+    fold_ics: list[float | None] = []
+    for f, (lo, hi) in enumerate(_fold_bounds(len(sessions), n_folds)):
+        held = set(sessions[lo + embargo if f > 0 else lo : hi])
+        fold_pairs = [p for p, k in zip(pairs, session_keys, strict=True) if k in held]
+        fold_ics.append(_fold_ic(fold_pairs, min_fold_points, min_distinct))
+    valid = [ic for ic in fold_ics if ic is not None]
+    if len(valid) < 2:
+        return WalkForwardIC(True, "<2 folds posted a usable IC", len(sessions), n_folds, tuple(fold_ics))
+    mean_ic = sum(valid) / len(valid)
+    std_ic = math.sqrt(sum((ic - mean_ic) ** 2 for ic in valid) / (len(valid) - 1))
+    positive = mean_ic >= 0
+    return WalkForwardIC(
+        insufficient=False,
+        reason=None,
+        n_sessions=len(sessions),
+        n_folds=n_folds,
+        fold_ics=tuple(fold_ics),
+        mean_ic=mean_ic,
+        std_ic=std_ic,
+        icir=mean_ic / std_ic if std_ic > 0 else None,
+        sign_consistency=sum(1 for ic in valid if (ic >= 0) == positive) / len(valid),
+        holdout_ic=next(ic for ic in reversed(fold_ics) if ic is not None),
+    )
+
+
 __all__ = [
     "R_CAP",
+    "WalkForwardIC",
     "corr_min_n",
     "corr_tstat",
     "expected_max_corr",
     "fisher_z_test",
     "spearman",
     "two_sided_p",
+    "walk_forward_ic",
     "weighted_spearman",
 ]

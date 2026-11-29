@@ -18,6 +18,10 @@ Every quantity is PER OBSERVATION, not annualised. `g3` is the sample skew and `
 EFFECTIVE observation count: pass an overlap-corrected count where the observations overlap, the
 raw length for independent ones. No library in the ecosystem implements these on scipy alone, so
 the formulas are here, on `scipy.stats.norm`.
+
+Two readings of a LIVE track record sit beside them: `psr_persistence`, how long the expanding-window
+PSR has sat below a floor (one bad print is not a breach), and `min_trl_count`, the MinTRL as a
+whole number of observations, never below a stated floor, and None where the formula has no answer.
 """
 
 from __future__ import annotations
@@ -244,6 +248,71 @@ def gate_candidate(returns: Sequence[float], trial_sharpes: Sequence[float], *, 
     }
 
 
+def psr_persistence(
+    returns: Sequence[float], threshold: float = 0.5, *, min_n: int = 3
+) -> tuple[float | None, int | None]:
+    """Return the current PSR(0) and how many trailing observations its expanding window sat below `threshold`.
+
+    For each prefix of at least `min_n` observations, PSR(0) is computed on that prefix (sample
+    Sharpe, `t_eff` the prefix length, normal moments). The count is the run of consecutive
+    prefixes, ending at the last, whose PSR is below `threshold`; a prefix whose PSR is undefined
+    (no spread) breaks the run.
+
+    Args:
+        returns: The per-observation outcomes, in time order.
+        threshold: The floor, finite.
+        min_n: The shortest prefix with a PSR, at least 2.
+
+    Returns:
+        `(PSR(0) of the whole series, run length)`; `(None, None)` for fewer than `min_n`
+        observations or a non-finite one (unknown, not a run of 0). The PSR is None, with a run of
+        0, when the whole series has no spread.
+
+    Raises:
+        ValueError: `min_n < 2`, or a non-finite `threshold` (no PSR would ever sit below NaN).
+    """
+    if min_n < 2:
+        raise ValueError(f"psr_persistence: min_n must be >= 2, got {min_n}")
+    if not math.isfinite(threshold):
+        raise ValueError(f"psr_persistence: threshold must be finite, got {threshold}")
+    if len(returns) < min_n or not all(map(math.isfinite, returns)):
+        return None, None
+    persist, current = 0, None
+    for i in range(min_n, len(returns) + 1):
+        sr = sharpe(returns[:i])
+        current = psr(sr, float(i)) if sr is not None else None
+        persist = persist + 1 if (current is not None and current < threshold) else 0
+    return current, persist
+
+
+def min_trl_count(
+    sr: float, *, floor: int, sr_star: float = 0.0, alpha: float = 0.05, g3: float = 0.0, g4: float = GAUSS_KURT
+) -> int | None:
+    """Return `min_trl_psr` rounded up to whole observations, and never below `floor`.
+
+    Where the formula has no answer (`sr <= sr_star`: no length ever clears the bar; an undefined
+    standard error; a non-finite input or `alpha` outside (0, 1)) the result is None, never `floor`:
+    a series that can never clear the bar must not read as one that needs only the minimum.
+
+    Args:
+        sr: The Sharpe estimate (per observation).
+        floor: The fewest observations ever required.
+        sr_star: The benchmark.
+        alpha: The one-sided significance level.
+        g3: Skew.
+        g4: Full kurtosis.
+
+    Returns:
+        `max(floor, ceil(MinTRL))`, or None.
+    """
+    if not all(map(math.isfinite, (sr, sr_star, g3, g4))) or not 0.0 < alpha < 1.0:
+        return None
+    trl = min_trl_psr(sr, sr_star, alpha=alpha, g3=g3, g4=g4)
+    if trl is None or not math.isfinite(trl):
+        return None
+    return max(floor, math.ceil(trl))
+
+
 __all__ = [
     "EULER_MASCHERONI",
     "GAUSS_KURT",
@@ -251,8 +320,10 @@ __all__ = [
     "deflated_sharpe",
     "expected_max_sharpe",
     "gate_candidate",
+    "min_trl_count",
     "min_trl_psr",
     "psr",
+    "psr_persistence",
     "sharpe",
     "sharpe_se",
     "skew_kurt",

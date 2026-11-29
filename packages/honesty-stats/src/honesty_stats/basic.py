@@ -6,6 +6,7 @@ documented error), never a number that only looks like an answer.
 - `wilson`: the Wilson score interval of a proportion, through `scipy.stats.binomtest`.
 - `brier`: the (weighted) mean squared error of probabilities against 0/1 outcomes.
 - `mean_t_ci`: a Student-t interval on a mean, through `scipy.stats.t`.
+- `drawdown`: the deepest and the current drawdown of a cumulative path, and its time under water.
 - `mean_sd`, `sharpe`, `ols_slope`: plain sums in input order. `statistics.stdev`,
   `statistics.linear_regression` and numpy's pairwise sums were each checked: they move the last
   bits of the result, so a value compared against a stored one would drift, and they raise where
@@ -15,6 +16,7 @@ documented error), never a number that only looks like an answer.
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -178,4 +180,41 @@ def ols_slope(xs: Sequence[float], ys: Sequence[float], *, min_n: int = 2, min_s
     return sxy / sxx
 
 
-__all__ = ["brier", "mean_sd", "mean_t_ci", "ols_slope", "sharpe", "wilson"]
+@dataclass(frozen=True)
+class Drawdown:
+    """The drawdowns of the cumulative path of a series of outcomes (`drawdown`).
+
+    Attributes:
+        max_dd: The deepest fall from a running peak, in the outcomes' units (0.0 or more).
+        current_dd: The fall from the running peak at the last step.
+        tuw_frac: The fraction of steps that ended strictly below the running peak.
+    """
+
+    max_dd: float
+    current_dd: float
+    tuw_frac: float
+
+
+def drawdown(xs: Sequence[float]) -> Drawdown | None:
+    """Return the drawdowns of the cumulative sum of `xs`, the path starting at 0 (the peak never below 0).
+
+    Args:
+        xs: The per-step outcomes (returns, R multiples), in time order.
+
+    Returns:
+        The drawdowns, or None for an empty series or a non-finite value.
+    """
+    if len(xs) == 0 or not all(map(math.isfinite, xs)):
+        return None
+    cum = peak = max_dd = 0.0
+    under = 0
+    for x in xs:
+        cum += x
+        peak = max(peak, cum)
+        max_dd = max(max_dd, peak - cum)
+        if cum < peak:
+            under += 1
+    return Drawdown(max_dd, peak - cum, under / len(xs))
+
+
+__all__ = ["Drawdown", "brier", "drawdown", "mean_sd", "mean_t_ci", "ols_slope", "sharpe", "wilson"]

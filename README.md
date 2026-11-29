@@ -15,10 +15,10 @@ own, so a fix to one package moves only the projects that pin it.
 |---|---|---|---|---|
 | [`primitives-kit`](packages/primitives-kit) | Shared contracts with no behaviour of their own: a rate-budget protocol, its error tree, a vendor quota reading. | 0.1.0 | 3.12+ | none |
 | [`pack-contracts`](packages/pack-contracts) | What a plugin pack is written against: a manifest read without importing the pack, pluggy hookspecs, a ledger that enforces the versioning rule. | 0.2.1 | 3.12+ | none |
-| [`platform-kit`](packages/platform-kit) | A service platform: typed config, one notification path, a watchdog plane, a strict plugin loader, a FastAPI composition root, a Postgres rate budget, ingest lanes with a freshness verdict. | 0.5.2 | 3.11+ | primitives-kit (`sql`), pack-contracts (`packs`) |
+| [`platform-kit`](packages/platform-kit) | A service platform: typed config, one notification path, a watchdog plane, a strict plugin loader, a FastAPI composition root, a Postgres rate budget, ingest lanes with a freshness verdict, a daemon run-loop kit. | 0.6.0 | 3.11+ | primitives-kit (`sql`), pack-contracts (`packs`) |
 | [`market-ports`](packages/market-ports) | Typed market-data ports: frozen rows, capability-mapped providers, fallback chains that report which tier answered, retries and rate budgets, public-vendor adapters, and stdlib bar analytics (forward outcome labels, VWAP). | 0.14.0 | 3.12+ | primitives-kit |
 | [`content-data`](packages/content-data) | A content-source registry declared as data and validated against plugin-registered kinds, with a versioned content contract, prompt-pack pins and a conformance kit. | 0.5.0 | 3.12+ | platform-kit, pack-contracts (through platform-kit's `packs`) |
-| [`honesty-stats`](packages/honesty-stats) | Statistics that keep an evaluation honest: deflated Sharpe ratios, the probability of overfitting, purged cross-validation, conformal intervals, proper forecast scores, false-discovery control, effective counts under dependence, SPA, StepM and the Model Confidence Set. | 0.2.0 | 3.12+ | none |
+| [`honesty-stats`](packages/honesty-stats) | Statistics that keep an evaluation honest: deflated Sharpe ratios, the probability of overfitting, purged cross-validation, conformal intervals, proper forecast scores, false-discovery control, effective counts under dependence, SPA, StepM and the Model Confidence Set, sequential tests, two-proportion lifts and group separation. | 0.3.0 | 3.12+ | none |
 | [`learn-kit`](packages/learn-kit) | The fit side of evaluation: a gate, a run ledger and a loop runner for learning loops, probability calibrators, forecast combiners. | 0.1.0 | 3.12+ | honesty-stats |
 
 **Version** is the version on `base`. A version is released when its tag is pushed; the released
@@ -33,7 +33,7 @@ The packages are not published to PyPI. Install one from its release tag and its
 this repository:
 
 ```bash
-pip install "honesty-stats @ git+https://github.com/mjdevaccount/groundwork@honesty-stats-v0.2.0#subdirectory=packages/honesty-stats"
+pip install "honesty-stats @ git+https://github.com/mjdevaccount/groundwork@honesty-stats-v0.3.0#subdirectory=packages/honesty-stats"
 ```
 
 With uv, in `pyproject.toml`:
@@ -43,7 +43,7 @@ With uv, in `pyproject.toml`:
 dependencies = ["honesty-stats"]
 
 [tool.uv.sources]
-honesty-stats = { git = "https://github.com/mjdevaccount/groundwork", tag = "honesty-stats-v0.2.0", subdirectory = "packages/honesty-stats" }
+honesty-stats = { git = "https://github.com/mjdevaccount/groundwork", tag = "honesty-stats-v0.3.0", subdirectory = "packages/honesty-stats" }
 ```
 
 Extras go after the name as usual: `platform-kit[service,sql] @ git+...`.
