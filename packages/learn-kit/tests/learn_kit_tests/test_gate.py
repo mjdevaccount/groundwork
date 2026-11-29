@@ -133,3 +133,24 @@ class TestRoundTrip:
     )
     def test_something_that_is_not_a_verdict_reads_as_none(self, raw: dict[str, object]) -> None:
         assert Verdict.from_dict(raw) is None
+
+
+class TestStrictAndMeasuredBars:
+    def test_above_and_below_fail_at_the_bar(self) -> None:
+        assert g.above("lb", 0.0, 0.0).passed is False
+        assert g.above("lb", 0.01, 0.0).passed is True
+        assert g.below("pbo", 0.2, 0.2).passed is False
+        assert g.below("pbo", 0.19, 0.2).passed is True
+        assert (g.above("x", 1, 0).op, g.below("x", 1, 2).op) == (">", "<")
+
+    @pytest.mark.parametrize("helper", [g.at_least, g.at_most, g.above, g.below])
+    @pytest.mark.parametrize("bar", [None, math.nan, math.inf])
+    def test_an_unmeasured_bar_leaves_the_clause_unevaluated(self, helper: object, bar: float | None) -> None:
+        clause = helper("m", 5.0, bar)  # type: ignore[operator]
+        assert (clause.passed, clause.threshold) == (None, None)
+
+    def test_a_measured_bar_reads_like_a_fixed_one(self) -> None:
+        verdict = g.decide("trl", [g.at_least("min_trl", 40.0, 35.5)])
+        assert verdict.decision == "pass"
+        blocked = g.decide("trl", [g.below("pbo", 0.3, 0.2)])
+        assert blocked.reason == "pbo: 0.3 not < 0.2"

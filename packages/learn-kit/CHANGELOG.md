@@ -6,6 +6,51 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.2.0]
+
+### Added
+
+- `gate.above` and `gate.below`: strict comparisons (AT the bar fails), for a bar such as "the
+  interval's low end clears zero" or "the overfit probability is under 0.2".
+- `weights`: `shrink` (empirical-Bayes shrinkage toward 0 by the effective sample size), `earn`
+  (a trust gate, shrinkage, a clamp to `[-w_max, w_max]`, then smoothing of the SIGNED weight, so a
+  sign reversal decays the old direction before it grows the new one; returns `Earned`) and `tilt`
+  (the earned weights' vote on the current readings, clamped). Every threshold is the caller's.
+- `lifecycle`: `DeathRules` and `envelope` (the rules a promoted candidate's forward record is held
+  to, the drawdown envelope derived from its own replay with floors); `health` (one forward record
+  read against them: `unmeasured`, `healthy`, `review`, `breach`, by a fixed precedence, on
+  honesty-stats' `cusum_below`, `psr_persistence` and `drawdown`; returns `Health`); `retire` (a
+  hard loss floor, then a Wald SPRT accepting "no edge", then truncation of a test still leaning
+  null; returns `Retirement`); `pick_challengers` (free slots filled from a replay's winner and
+  ranking only, so a forward record never feeds selection).
+- `identity`: `fingerprint` (sha256 over the canonical identity fields: values casefolded and
+  whitespace-collapsed, then compact sorted JSON; None when a required field is blank) and
+  `normalize`. The canonical JSON is `platform_kit.stamp.fingerprint`'s, pinned equal by a
+  workspace test (`tests/test_fingerprint_vectors.py`); the core still imports no platform-kit.
+
+The additions arrive from a consumer's promotion gate, weight learning, lifecycle and paper-loop
+rules and test registry. At the move, thin wrappers rebuilding the earlier shapes ran against the
+earlier implementations on about 60,000 seeded cases with no difference; this package's outputs on
+fixed inputs are frozen in `tests/learn_kit_tests/parity_020_frozen.json`.
+
+### Changed
+
+- `gate.at_least` and `gate.at_most` read the threshold like the value: a threshold that is None,
+  NaN or infinite (a MEASURED bar that could not be measured, such as a required track-record
+  length) leaves the clause unevaluated, so it never passes. A finite threshold reads as before.
+- honesty-stats is required at 0.3.0 (`sequential`, `sharpe.psr_persistence`, `basic.drawdown`).
+
+Departs from the earlier implementations on purpose:
+
+- An infinite metric leaves a gate clause unevaluated. The earlier gate rejected only None and NaN,
+  so an unbounded effective sample size or slope read as a pass.
+- `lifecycle.health` compares its statistics unrounded. The earlier read compared 4-place values,
+  so a CUSUM of 5.00004 did not breach `h = 5`.
+- `lifecycle.health` and `lifecycle.retire` return `could_not_run` for a non-finite observation or
+  an inconsistent count (more wins than comparisons); the earlier versions computed through them.
+- `weights.shrink` returns None for an unknown value or sample size; the earlier version returned
+  0.0 for a missing value and NaN for a NaN one.
+
 ## [0.1.0]
 
 ### Added
