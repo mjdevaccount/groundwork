@@ -60,7 +60,7 @@ import sys
 from dataclasses import dataclass, field
 from importlib.metadata import entry_points as _installed
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, TypedDict, Unpack
 
 import pluggy
 
@@ -89,6 +89,7 @@ __all__ = [
     "PackStatus",
     "Packs",
     "State",
+    "SurveyOptions",
     "load_packs",
     "main",
     "pin_from_env",
@@ -369,25 +370,20 @@ def survey(
 _LEVEL: dict[str, int] = {"failed": logging.ERROR, "held": logging.WARNING}
 
 
-def load_packs(
-    *,
-    pin: str | None,
-    host_provides: Iterable[Key] = (),
-    manifest_entry_points: Callable[[], Iterable[Any]] | None = None,
-    plugin_entry_points: Callable[[], Iterable[Any]] | None = None,
-    host: ContractVersion = CONTRACT_VERSION,
-    contracts: Mapping[str, ContractVersion] = NO_CONTRACTS,
-) -> Packs:
-    """The boot call: `survey`, one `pack_status` log line per pack and a `packs_loaded` summary,
-    then `PackLoadError` when any pack failed."""
-    report = survey(
-        pin=pin,
-        host_provides=host_provides,
-        manifest_entry_points=manifest_entry_points,
-        plugin_entry_points=plugin_entry_points,
-        host=host,
-        contracts=contracts,
-    )
+class SurveyOptions(TypedDict, total=False):
+    """`survey`'s keyword arguments but `pin`, as `load_packs` forwards them (defaults: `survey`'s)."""
+
+    host_provides: Iterable[Key]
+    manifest_entry_points: Callable[[], Iterable[Any]] | None
+    plugin_entry_points: Callable[[], Iterable[Any]] | None
+    host: ContractVersion
+    contracts: Mapping[str, ContractVersion]
+
+
+def load_packs(*, pin: str | None, **options: Unpack[SurveyOptions]) -> Packs:
+    """The boot call: `survey` (same arguments), one `pack_status` log line per pack and a
+    `packs_loaded` summary, then `PackLoadError` when any pack failed."""
+    report = survey(pin=pin, **options)
     for s in report.statuses:
         log.log(
             _LEVEL.get(s.state, logging.INFO),
