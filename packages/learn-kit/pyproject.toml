@@ -1,0 +1,57 @@
+[project]
+name = "learn-kit"
+version = "0.1.0"
+description = "The fit side of model evaluation: one gate, one run ledger and one loop runner for learning loops, labelled-example readers, and probability calibrators, a verbal-confidence map and forecast combiners, with scikit-learn, venn-abers, River and Optuna behind extras."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+keywords = ["machine-learning", "calibration", "forecast-combination", "learning-loop", "model-registry", "isotonic-regression", "hyperparameter-search"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
+]
+# The core is the standard library and honesty-stats (the scores, the agreement statistics and the
+# replay it fits against). Every fitting library is an extra, imported by its adapter alone
+# (`tests/learn_kit_tests/test_core_imports.py`, the `learn-core-is-light` import contract).
+dependencies = [
+    "honesty-stats @ git+https://github.com/mjdevaccount/groundwork@honesty-stats-v0.1.0#subdirectory=packages/honesty-stats",
+]
+
+[project.urls]
+Repository = "https://github.com/mjdevaccount/groundwork"
+Changelog = "https://github.com/mjdevaccount/groundwork/blob/base/packages/learn-kit/CHANGELOG.md"
+
+[project.optional-dependencies]
+# `adapters.sklearn`: the isotonic Calibrator.
+sklearn = ["scikit-learn>=1.9"]
+# `adapters.venn_abers`: the small-n Calibrator (its fit rides scikit-learn).
+venn-abers = ["venn-abers>=1.5.4", "scikit-learn>=1.9"]
+# `adapters.river`: the online logit-pool Combiner.
+river = ["river>=0.26"]
+# `adapters.optuna`: walk-forward hyperparameter search for a Combiner, and its SQL journal storage
+# (Optuna brings SQLAlchemy).
+optuna = ["optuna>=4.0"]
+# `adapters.optuna.serve_dashboard` / `dashboard_app`: the on-demand study UI. Pulls bottle; not in `all`.
+optuna-dashboard = ["optuna-dashboard>=0.17", "optuna>=4.0"]
+all = ["learn-kit[sklearn,venn-abers,river,optuna]"]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/learn_kit"]
+
+# The honesty-stats requirement is a direct reference to its groundwork tag (no index holds it).
+[tool.hatch.metadata]
+allow-direct-references = true
