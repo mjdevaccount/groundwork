@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.5.1]
+
+### Added
+
+- `Packs.pins`: each LOADED pack's further-contract pins (its manifest's `contracts`, parsed), by
+  pack then contract id. The host's `contracts=` checks only the pins a pack wrote; a contract's own
+  check reads `pins` to refuse a contribution of its kinds from a pack that pinned nothing
+  (content-data's `contract.check`). Defaults to empty, so a `Packs(...)` built by hand still works.
+
 ## [0.5.0]
 
 ### Added
