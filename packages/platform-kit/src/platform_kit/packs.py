@@ -16,6 +16,10 @@ nothing is imported unless every step before the import passed for every selecte
   manifest  every installed manifest is read and validated WITHOUT importing the pack
             (`pack_contracts.read_manifest`), whether or not the allow-list selects it: an
             installed pack with a broken manifest is a packaging defect, and the host stops on it.
+            Its `contract` is held to `host`, and every FURTHER contract it pins (contract 1.1,
+            `contracts`) to the ones the host speaks (`contracts=`, id -> ContractVersion, e.g.
+            a domain library's `{"content": CONTENT_CONTRACT}`): an id the host does not speak, or
+            a pin it does not satisfy, fails the pack here by name. The default speaks none.
   pair      a plugin entry point with no manifest of the same name is refused (it would load code
             nobody declared); so is a selected manifest with no plugin.
   pin       the allow-list. `pin` (a host reads it with `pin_from_env`, `<PREFIX>_LOAD_PACKS`):
@@ -56,7 +60,7 @@ import sys
 from dataclasses import dataclass, field
 from importlib.metadata import entry_points as _installed
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, TypedDict, Unpack
 
 import pluggy
 
@@ -70,7 +74,8 @@ from pack_contracts import (
     ManifestError,
     PackSpec,
 )
-from pack_contracts.discovery import ManifestRecord, read_manifest
+from pack_contracts.contract import parse_spoken
+from pack_contracts.discovery import NO_CONTRACTS, ManifestRecord, read_manifest
 from platform_kit import plugins
 from platform_kit.registry import Registry
 
@@ -84,6 +89,7 @@ __all__ = [
     "PackStatus",
     "Packs",
     "State",
+    "SurveyOptions",
     "load_packs",
     "main",
     "pin_from_env",
@@ -211,7 +217,11 @@ def _by_name(eps: Iterable[Any]) -> tuple[dict[str, Any], set[str]]:
 
 
 def _read(
-    run: _Survey, manifest_eps: Iterable[Any], plugin_eps: Mapping[str, Any], host: ContractVersion
+    run: _Survey,
+    manifest_eps: Iterable[Any],
+    plugin_eps: Mapping[str, Any],
+    host: ContractVersion,
+    contracts: Mapping[str, ContractVersion],
 ) -> dict[str, ManifestRecord]:
     """Steps `manifest` and `pair` (the orphan plugin half)."""
     eps, dupes = _by_name(manifest_eps)
@@ -221,7 +231,7 @@ def _read(
             run.fail(name, "manifest", "two installed manifest entry points share the name")
             continue
         try:
-            records[name] = read_manifest(eps[name], host=host)
+            records[name] = read_manifest(eps[name], host=host, contracts=contracts)
         except ManifestError as exc:
             run.fail(name, "manifest", f"{exc.stage}: {exc}")
     for name in sorted(set(plugin_eps) - set(eps)):
@@ -326,13 +336,19 @@ def survey(
     manifest_entry_points: Callable[[], Iterable[Any]] | None = None,
     plugin_entry_points: Callable[[], Iterable[Any]] | None = None,
     host: ContractVersion = CONTRACT_VERSION,
+    contracts: Mapping[str, ContractVersion] = NO_CONTRACTS,
 ) -> Packs:
     """Run every step and report every pack's state; never raises for a pack (`load_packs` does).
-    The two `*_entry_points` replace the installed sets (a suite pins them, R9)."""
+    The two `*_entry_points` replace the installed sets (a suite pins them, R9). `contracts`: the
+    further contracts this host speaks, by id (step `manifest`). A host always speaks SOMETHING:
+    `None` (which `pack_contracts` reads as "skip the pin check", for a tool with no host) is
+    refused here, so a loader can never load a pack whose pins nobody checked."""
+    if contracts is None:
+        raise TypeError("contracts=None skips the pin check; a host names what it speaks (NO_CONTRACTS = none)")
     run = _Survey()
     manifest_eps = (manifest_entry_points or (lambda: _installed(group=MANIFEST_GROUP)))()
     plugin_eps, plugin_dupes = _by_name((plugin_entry_points or (lambda: _installed(group=PLUGIN_GROUP)))())
-    records = _read(run, manifest_eps, plugin_eps, host)
+    records = _read(run, manifest_eps, plugin_eps, host, contracts)
     for name in sorted(plugin_dupes):
         run.fail(name, "pair", "two installed plugin entry points share the name", records.get(name))
     installed = set(records) | {n for n, s in run.status.items() if s.stage in ("manifest", "pair")}
@@ -354,23 +370,20 @@ def survey(
 _LEVEL: dict[str, int] = {"failed": logging.ERROR, "held": logging.WARNING}
 
 
-def load_packs(
-    *,
-    pin: str | None,
-    host_provides: Iterable[Key] = (),
-    manifest_entry_points: Callable[[], Iterable[Any]] | None = None,
-    plugin_entry_points: Callable[[], Iterable[Any]] | None = None,
-    host: ContractVersion = CONTRACT_VERSION,
-) -> Packs:
-    """The boot call: `survey`, one `pack_status` log line per pack and a `packs_loaded` summary,
-    then `PackLoadError` when any pack failed."""
-    report = survey(
-        pin=pin,
-        host_provides=host_provides,
-        manifest_entry_points=manifest_entry_points,
-        plugin_entry_points=plugin_entry_points,
-        host=host,
-    )
+class SurveyOptions(TypedDict, total=False):
+    """`survey`'s keyword arguments but `pin`, as `load_packs` forwards them (defaults: `survey`'s)."""
+
+    host_provides: Iterable[Key]
+    manifest_entry_points: Callable[[], Iterable[Any]] | None
+    plugin_entry_points: Callable[[], Iterable[Any]] | None
+    host: ContractVersion
+    contracts: Mapping[str, ContractVersion]
+
+
+def load_packs(*, pin: str | None, **options: Unpack[SurveyOptions]) -> Packs:
+    """The boot call: `survey` (same arguments), one `pack_status` log line per pack and a
+    `packs_loaded` summary, then `PackLoadError` when any pack failed."""
+    report = survey(pin=pin, **options)
     for s in report.statuses:
         log.log(
             _LEVEL.get(s.state, logging.INFO),
@@ -403,8 +416,8 @@ def _key(text: str) -> Key:
 
 
 def main(argv: Sequence[str] | None = None, *, environ: Mapping[str, str] | None = None) -> int:
-    """`list [--pin P | --env-prefix PREFIX] [--host-provides kind/name ...]`: print the report;
-    exit 1 when a pack failed, 0 otherwise."""
+    """`list [--pin P | --env-prefix PREFIX] [--host-provides kind/name ...] [--speaks ID=MAJOR.MINOR ...]`:
+    print the report; exit 1 when a pack failed, 0 otherwise."""
     parser = argparse.ArgumentParser(prog="python -m platform_kit.packs")
     sub = parser.add_subparsers(dest="command", required=True)
     cmd = sub.add_parser("list", help="every installed pack and its state")
@@ -412,9 +425,19 @@ def main(argv: Sequence[str] | None = None, *, environ: Mapping[str, str] | None
     which.add_argument("--pin", default=None, help='the allow-list: "" = none, "a,b" = exactly those')
     which.add_argument("--env-prefix", default=None, help="read the allow-list from <PREFIX>_LOAD_PACKS")
     cmd.add_argument("--host-provides", type=_key, action="append", default=[], help="a key the host provides")
+    cmd.add_argument(
+        "--speaks",
+        type=parse_spoken,
+        action="append",
+        default=[],
+        help="a further contract the host speaks: ID=MAJOR.MINOR",
+    )
     args = parser.parse_args(argv)
+    spoken = [cid for cid, _ in args.speaks]
+    if len(set(spoken)) != len(spoken):
+        parser.error(f"--speaks names {', '.join(sorted({c for c in spoken if spoken.count(c) > 1}))} more than once")
     pin = pin_from_env(args.env_prefix, environ) if args.env_prefix else args.pin
-    report = survey(pin=pin, host_provides=args.host_provides)
+    report = survey(pin=pin, host_provides=args.host_provides, contracts=dict(args.speaks))
     sys.stdout.write(report.render())
     return 0 if report.ok else 1
 
