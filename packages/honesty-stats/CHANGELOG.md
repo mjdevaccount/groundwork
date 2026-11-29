@@ -6,6 +6,56 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.3.0]
+
+### Added
+
+- `sequential`: Wald's SPRT of a Bernoulli rate on win/loss counts (`sprt_llr`, `sprt`, with an
+  optional minimum sample), the minimum detectable rate at a sample size (`mde_rate`), the latest
+  pre-registered look reached (`look_reached`), and Page's one-sided CUSUM of a shortfall
+  (`cusum_below`). statsmodels and scipy have no SPRT; the module is the standard library.
+- `proportions`: `two_prop_lift` (the unpooled Wald lift of a pool over its control, with the
+  one-sided p-value for a positive lift; a `Lift` value), `z_two_sided`, and `sentinel_bar`, a
+  seeded bootstrap percentile of a known-null sentinel's mean lift. statsmodels'
+  `confint_proportions_2indep(method="wald")` gives the same interval; it is not a dependency here.
+- `separation`: `cohens_d`, `separate` (group sizes, means, rank AUC on `cluster_auc.auc`, Cohen's
+  d, strength) and `rank_features`.
+- `rank.walk_forward_ic`: per-fold rank correlation over contiguous, purged time folds, with the
+  information ratio, sign consistency and the latest fold as a locked holdout (a `WalkForwardIC`).
+  The minimum fold size and distinct-value count are parameters.
+- `trials.mean_pairwise_rho` and `trials.effective_trials_from_rho`: Harvey and Liu's `N^(1 - rho)`
+  effective trial count from the mean correlation of keyed outcome vectors on their overlaps.
+- `sharpe.psr_persistence` (the current PSR(0) and how many trailing observations its
+  expanding window sat below a floor) and `sharpe.min_trl_count` (MinTRL in whole observations,
+  never below a stated floor).
+- `basic.drawdown`: the deepest and current drawdown of a cumulative path and its time under water
+  (a `Drawdown` value).
+
+The additions arrive from one earlier home with a numerical parity test (`test_parity_030.py`,
+frozen in `parity_030_frozen.json`): every decision, count and flag agrees exactly, and every
+number to the precision the earlier version reported it at. This package does not round its
+results; the earlier versions rounded most of them to 4 or 6 places. Renamed on the way: the SPRT's
+decisions are `accept_h0` / `accept_h1` / `continue` (were `futile` / `earning` / `continue`), and
+the lift's fields are `rate`, `lo`, `hi` (were `hit_rate`, `ci_lo`, `ci_hi`).
+
+The earlier home's Benjamini-Yekutieli q-values ARE `multitest.qvalues` (equal on every family the
+parity run fed), and its keyed Benjamini-Hochberg is `multitest.bh_fdr(..., dependent=False)`, so
+neither is added a second time.
+
+Fail-closed where the earlier version was not (no parity case reaches these; each has its own test):
+
+- A non-finite value is unknown, never a number: `cusum_below` returns None (a NaN observation
+  used to reset the statistic to 0, reading as healthy), `separate` withholds its means, AUC and d,
+  `sentinel_bar` returns None, `psr_persistence` returns `(None, 0)`, `drawdown` returns None, and
+  `mean_pairwise_rho` skips the pair.
+- `effective_trials_from_rho` charges the full count for a NaN correlation (the earlier version
+  returned 1.0, the most flattering count there is), and refuses a fractional trial count with
+  TypeError instead of flooring it. Every count in `sequential` and `proportions` refuses a float
+  the same way.
+- `two_prop_lift` returns None for a success count outside `[0, size]`.
+- `separate`'s `strength` is None when the AUC is unknown (was 0.0, tied with no separation), and
+  `rank_features` sorts those features last.
+
 ## [0.2.0]
 
 ### Added

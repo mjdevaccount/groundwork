@@ -10,7 +10,12 @@ Each module answers one way a reported result can mislead:
 - `multitest`: which of a family of p-values survive false-discovery control; the expected maximum of
   N null z-scores.
 - `trials`: how many INDEPENDENT trials a correlated search was worth.
-- `rank`: rank correlation, its t statistic on an effective count, and the bar a selected one clears.
+- `rank`: rank correlation, its t statistic on an effective count, the bar a selected one clears,
+  and its stability across purged walk-forward folds.
+- `sequential`: Wald's SPRT on win/loss counts, the minimum detectable rate, pre-registered looks,
+  and a one-sided CUSUM of a shortfall.
+- `proportions`: the lift of one proportion over a control's, and the bar a sentinel's luck sets.
+- `separation`: how far apart one feature's values sit in two labelled groups (rank AUC, Cohen's d).
 - `dependence`: how many independent observations an autocorrelated series is worth; block lengths
   and intervals that widen with the dependence.
 - `sample_weighting`: the effective count and weights of OVERLAPPING labels (average uniqueness).
@@ -47,9 +52,12 @@ if TYPE_CHECKING:
         mcs,
         multitest,
         pbo,
+        proportions,
         purged_cv,
         rank,
         sample_weighting,
+        separation,
+        sequential,
         sharpe,
         snooping,
         trials,
@@ -68,9 +76,12 @@ _SUBMODULES = frozenset(
         "mcs",
         "multitest",
         "pbo",
+        "proportions",
         "purged_cv",
         "rank",
         "sample_weighting",
+        "separation",
+        "sequential",
         "sharpe",
         "snooping",
         "trials",
@@ -89,9 +100,12 @@ __all__ = [
     "mcs",
     "multitest",
     "pbo",
+    "proportions",
     "purged_cv",
     "rank",
     "sample_weighting",
+    "separation",
+    "sequential",
     "sharpe",
     "snooping",
     "trials",
