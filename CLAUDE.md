@@ -31,8 +31,8 @@ Operating rules for this workspace. The tour is `README.md`; history is each pac
 - **honesty-stats SCORES, it never fits**: the standard library, numpy and scipy, and no other
   first-party package (`packages/honesty-stats/tests/honesty_stats_tests/test_purity.py`, the
   `stats-floor` import contract). A function that fits a model belongs in a fitting package above
-  it. A change to a number it returns is a change to `test_parity.py`'s frozen digest, made on
-  purpose and named in the CHANGELOG.
+  it. A change to a number it returns is a change to `test_parity.py`'s frozen fixture
+  (`parity_frozen.json`), made on purpose and named in the CHANGELOG.
 - **No consumer knowledge** in any package: no application names, hostnames, addresses, schema
   names, symbol lists or a consumer's environment-variable names. Docstrings state the contract.
   `tests/test_no_consumer_knowledge.py` scans every package against one deny-list (sha256 digests).

@@ -8,10 +8,9 @@ define the answer. The package scores; it never fits a model. It depends on nump
 from honesty_stats import pbo, sharpe
 
 # 40 candidate configurations, scored on 500 periods. Was the best one luck?
-best = max(range(40), key=lambda n: sharpe.sharpe(column(n)))
-sharpe.deflated_sharpe(
-    sharpe.sharpe(column(best)), t_eff=500, sharpes=[sharpe.sharpe(column(n)) for n in range(40)]
-)  # P(its true Sharpe ratio beats the best of 40 null trials)
+srs = [s for n in range(40) if (s := sharpe.sharpe(column(n))) is not None]  # None: a flat column
+sharpe.deflated_sharpe(max(srs), t_eff=500, sharpes=srs, n_trials=40)
+# P(its true Sharpe ratio beats the best of 40 null trials)
 pbo.cscv_pbo(matrix)["pbo"]  # how often the in-sample best lands below the out-of-sample median
 ```
 

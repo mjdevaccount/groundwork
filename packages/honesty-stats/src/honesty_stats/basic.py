@@ -70,17 +70,25 @@ def brier(scores: Sequence[float], y: Sequence[int], weights: Sequence[float] | 
         The score, or None on empty or misaligned input or a weight sum that is not positive.
 
     Raises:
-        ValueError: A probability outside [0, 1] (or not finite), or an outcome other than 0 or 1.
+        ValueError: A probability outside [0, 1] (or not finite), an outcome other than 0 or 1, or
+            a weight that is not finite (a NaN weight would make the score NaN, which compares
+            False against any threshold).
     """
-    if not scores or len(scores) != len(y) or (weights is not None and (len(weights) != len(y) or sum(weights) <= 0)):
+    if not scores or len(scores) != len(y) or (weights is not None and len(weights) != len(y)):
         return None
+    w = None
+    if weights is not None:
+        w = np.asarray(weights, dtype=float)
+        if not np.all(np.isfinite(w)):
+            raise ValueError("brier: every weight must be finite")
+        if w.sum() <= 0:
+            return None
     p = np.asarray(scores, dtype=float)
     if not np.all((p >= 0.0) & (p <= 1.0)):
         raise ValueError("brier: every probability must be a finite value in [0, 1]")
     if any(v not in (0, 1) for v in y):
         raise ValueError("brier: every outcome must be 0 or 1")
     obs = np.asarray(y, dtype=float)
-    w = None if weights is None else np.asarray(weights, dtype=float)
     return float(np.average((obs - p) ** 2, weights=w))
 
 

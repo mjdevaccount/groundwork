@@ -121,7 +121,7 @@ def psr(sr: float, t_eff: float, sr_star: float = 0.0, g3: float = 0.0, g4: floa
         `Phi((sr - sr_star) / SE(sr))`, or None where the standard error is undefined.
     """
     se = sharpe_se(sr, t_eff, g3, g4)
-    if se is None:
+    if se is None or se <= 0.0:  # an infinite t_eff underflows the error to 0.0
         return None
     return float(stats.norm.cdf((sr - sr_star) / se))
 
@@ -203,12 +203,15 @@ def min_trl_psr(
 
     Returns:
         The effective number of observations needed, or None when `sr <= sr_star` (no length ever
-        clears the bar).
+        clears the bar) or the variance bracket is not positive (the standard error is undefined
+        there, as in `sharpe_se`, and the formula would give a length below 1).
     """
     if sr <= sr_star:
         return None
-    z = float(stats.norm.ppf(1.0 - alpha))
     bracket = 1.0 - g3 * sr + ((g4 - 1.0) / 4.0) * sr * sr
+    if bracket <= 0.0:
+        return None
+    z = float(stats.norm.ppf(1.0 - alpha))
     return 1.0 + bracket * (z / (sr - sr_star)) ** 2
 
 

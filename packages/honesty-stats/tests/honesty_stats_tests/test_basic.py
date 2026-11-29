@@ -62,6 +62,12 @@ def test_brier_is_none_on_unusable_input() -> None:
     assert basic.brier([0.5, 0.5], [1, 0], [1.0]) is None
 
 
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])
+def test_brier_refuses_a_weight_that_is_not_finite(bad: float) -> None:
+    with pytest.raises(ValueError, match="brier: every weight must be finite"):
+        basic.brier([0.2, 0.8], [0, 1], [bad, 1.0])
+
+
 @pytest.mark.parametrize(("scores", "y"), [([1.2], [1]), ([-0.1], [0]), ([math.nan], [1]), ([0.5], [2])])
 def test_brier_refuses_a_value_that_is_not_a_probability_or_a_label(scores: list[float], y: list[int]) -> None:
     with pytest.raises(ValueError, match="brier: "):

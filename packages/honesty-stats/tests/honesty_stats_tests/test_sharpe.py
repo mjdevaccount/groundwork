@@ -22,6 +22,7 @@ def test_sharpe_se_normal_bracket() -> None:
 def test_psr_value() -> None:
     assert ss.psr(0.2, 101.0, 0.0) == pytest.approx(0.97615, abs=1e-3)  # z = 0.2 / 0.101 = 1.980
     assert ss.psr(0.2, 1.0) is None
+    assert ss.psr(0.1, math.inf) is None  # the standard error underflows to 0.0
 
 
 def test_expected_max_sharpe() -> None:
@@ -54,6 +55,12 @@ def test_min_trl_psr_reference_case() -> None:
 def test_min_trl_psr_undefined_at_or_below_the_benchmark() -> None:
     assert ss.min_trl_psr(0.1, 0.2) is None
     assert ss.min_trl_psr(0.2, 0.2) is None
+
+
+def test_min_trl_psr_is_none_where_the_standard_error_is() -> None:
+    # The bracket 1 - 3*2 + (2/4)*4 = -3: no standard error, so no length (it used to return -1.03).
+    assert ss.sharpe_se(2.0, 100.0, g3=3.0, g4=3.0) is None
+    assert ss.min_trl_psr(2.0, 0.0, g3=3.0, g4=3.0) is None
 
 
 def test_sharpe_and_moments() -> None:

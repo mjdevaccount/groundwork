@@ -27,7 +27,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   the sample mean and sd, the Sharpe ratio and an OLS slope.
 
 The modules arrive from two earlier homes, with numerical parity tests that hold them to those
-implementations. One behaviour changed on the way: `conformal.bucketed_report` now reads every
-row's group label one way, so a falsy label (`0`, `""`) is its own group in the live interval and
-the held-out coverage, as it already was in the calibration residuals; before, those two read it
-as `"unknown"`.
+implementations. Every value those tests feed is unchanged; four edge inputs changed on the way:
+
+- `conformal.bucketed_report` reads every row's group label one way, so a falsy label (`0`, `""`)
+  is its own group in the live interval and the held-out coverage, as it already was in the
+  calibration residuals; before, those two read it as `"unknown"`.
+- `basic.brier` raises `ValueError` on an outcome other than 0 or 1; the earlier version
+  binarized it silently (`y=[2, 2]` scored as if it were `[1, 1]`).
+- `basic.brier` raises `ValueError` on a NaN or infinite weight, as the scikit-learn call it
+  replaces did, instead of returning NaN.
+- `sharpe.min_trl_psr` returns None where the variance bracket is not positive (where
+  `sharpe_se` is None), instead of a track-record length below 1.
