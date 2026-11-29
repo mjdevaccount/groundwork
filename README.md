@@ -33,7 +33,7 @@ The packages are not published to PyPI. Install one from its release tag and its
 this repository:
 
 ```bash
-pip install "honesty-stats @ git+https://github.com/mjdevaccount/groundwork@honesty-stats-v0.1.0#subdirectory=packages/honesty-stats"
+pip install "honesty-stats @ git+https://github.com/mjdevaccount/groundwork@honesty-stats-v0.2.0#subdirectory=packages/honesty-stats"
 ```
 
 With uv, in `pyproject.toml`:
@@ -43,7 +43,7 @@ With uv, in `pyproject.toml`:
 dependencies = ["honesty-stats"]
 
 [tool.uv.sources]
-honesty-stats = { git = "https://github.com/mjdevaccount/groundwork", tag = "honesty-stats-v0.1.0", subdirectory = "packages/honesty-stats" }
+honesty-stats = { git = "https://github.com/mjdevaccount/groundwork", tag = "honesty-stats-v0.2.0", subdirectory = "packages/honesty-stats" }
 ```
 
 Extras go after the name as usual: `platform-kit[service,sql] @ git+...`.
