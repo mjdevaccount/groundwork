@@ -13,6 +13,7 @@ pack-contracts = { workspace = true }
 market-ports = { workspace = true }
 content-data = { workspace = true }
 honesty-stats = { workspace = true }
+learn-kit = { workspace = true }
 
 [dependency-groups]
 dev = [
@@ -22,6 +23,7 @@ dev = [
     "market-ports[all]",
     "content-data[all]",
     "honesty-stats",
+    "learn-kit[all,optuna-dashboard]",
     "aiosqlite>=0.21",
     "asyncpg>=0.30",
     "httpx2",
@@ -45,6 +47,7 @@ lint = [
     "market-ports[all]",
     "content-data[all]",
     "honesty-stats",
+    "learn-kit[all,optuna-dashboard]",
     "twine>=7.0",
     "vulture>=2.16",
     "actionlint-py==1.7.12.25",
@@ -57,6 +60,7 @@ types = [
     "market-ports[all]",
     "content-data[all]",
     "honesty-stats",
+    "learn-kit[all,optuna-dashboard]",
     "aiosqlite>=0.21",
     "asyncpg>=0.30",
     "httpx2",
@@ -82,7 +86,7 @@ filterwarnings = ["error"]
 
 [tool.coverage.run]
 branch = true
-source = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports", "content_data", "honesty_stats"]
+source = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports", "content_data", "honesty_stats", "learn_kit"]
 
 [tool.coverage.report]
 # Raised only, never lowered. It holds every package but market-ports, which arrived at 98.9% and
@@ -128,6 +132,13 @@ convention = "google"
 # arguments are the statistic's parameters (argument count).
 "packages/honesty-stats/src/**" = ["PLR0913"]
 "packages/honesty-stats/tests/**" = ["D"]
+# learn-kit: docstrings follow the Google convention (D), source only; the optuna adapter imports
+# its dashboard on first use (PLC0415) and `tune`'s keyword arguments are the API (PLR0913); long
+# table rows and formulas in docstrings (E501). Its suite came from llm-ports with untimed
+# datetimes for naive-vs-aware cases, broad ValueError checks on refusals, lazy vendor imports
+# beside `importorskip`, and table-row parameters (DTZ001, PT011, PLC0415, PLR0913/0917, PLR0133).
+"packages/learn-kit/src/**" = ["PLC0415", "PLR0913", "E501"]
+"packages/learn-kit/tests/**" = ["D", "DTZ001", "PT011", "PLC0415", "PLR0913", "PLR0917", "PLR0133"]
 "tests/**" = ["D"]
 # Windmill infers a step's input schema from main()'s signature; the shipped templates keep the
 # `param: dict = None` form Windmill scripts use (RUF013 would rewrite the schema), and main()'s
@@ -137,7 +148,7 @@ convention = "google"
 "packages/platform-kit/tests/lanes/*" = ["C408", "E501"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports", "content_data", "honesty_stats"]
+known-first-party = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports", "content_data", "honesty_stats", "learn_kit"]
 
 # Dead code in market-ports (its first home's gate): the package and its tests (tests count as use).
 # At 80% it reports unreachable code and unused arguments; public row fields read only by consumers
@@ -167,6 +178,8 @@ files = [
     "packages/content-data/tests",
     "packages/honesty-stats/src",
     "packages/honesty-stats/tests",
+    "packages/learn-kit/src",
+    "packages/learn-kit/tests",
     "tests",
 ]
 plugins = ["pydantic.mypy"]
@@ -200,6 +213,11 @@ disable_error_code = ["arg-type", "attr-defined", "import-untyped", "no-any-retu
 module = ["yfinance.*", "openpyxl.*"]
 ignore_missing_imports = true
 
+# learn-kit's adapters import these fitting libraries, which ship no inline types.
+[[tool.mypy.overrides]]
+module = ["sklearn.*", "venn_abers.*", "optuna_dashboard.*"]
+ignore_missing_imports = true
+
 # content-data's Gmail source rides the Google API client and its transport, which ship no types.
 [[tool.mypy.overrides]]
 module = ["googleapiclient.*", "httplib2.*"]
@@ -216,7 +234,7 @@ disable_error_code = ["arg-type", "attr-defined", "no-untyped-call", "no-untyped
 # other first-party package, so any library can depend on it without a cycle. A package added
 # here joins the contract in the same change that adds it.
 [tool.importlinter]
-root_packages = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports", "content_data", "honesty_stats"]
+root_packages = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports", "content_data", "honesty_stats", "learn_kit"]
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
@@ -224,7 +242,7 @@ id = "floor"
 name = "primitives_kit imports no other first-party library"
 type = "forbidden"
 source_modules = ["primitives_kit"]
-forbidden_modules = ["platform_kit", "pack_contracts", "llm_ports", "content_data", "market_ports", "honesty_stats"]
+forbidden_modules = ["platform_kit", "pack_contracts", "llm_ports", "content_data", "market_ports", "honesty_stats", "learn_kit"]
 
 # platform_kit sits on the floor and on pack_contracts (its `packs` loader is the host side of the
 # contracts a pack is written against; the reverse is the "pack-contracts" contract below).
@@ -233,7 +251,7 @@ id = "platform"
 name = "platform_kit imports no first-party library but the floor and the pack contracts"
 type = "forbidden"
 source_modules = ["platform_kit"]
-forbidden_modules = ["llm_ports", "content_data", "market_ports"]
+forbidden_modules = ["llm_ports", "content_data", "market_ports", "learn_kit"]
 
 # What a pack depends on: it sits on the floor and imports nothing that RUNS a pack (platform-kit's
 # loader plugs it in, C2). A pack importing platform_kit would make the implementation a contract.
@@ -242,7 +260,7 @@ id = "pack-contracts"
 name = "pack_contracts imports no first-party library but the floor"
 type = "forbidden"
 source_modules = ["pack_contracts"]
-forbidden_modules = ["platform_kit", "llm_ports", "content_data", "market_ports"]
+forbidden_modules = ["platform_kit", "llm_ports", "content_data", "market_ports", "learn_kit"]
 
 # honesty_stats is a floor of its own (L0 beside primitives_kit): numpy and scipy, no first-party
 # library at all, so a fitting library above it may import it and it never imports one back.
@@ -251,7 +269,47 @@ id = "stats-floor"
 name = "honesty_stats imports no other first-party library"
 type = "forbidden"
 source_modules = ["honesty_stats"]
+forbidden_modules = ["primitives_kit", "platform_kit", "pack_contracts", "llm_ports", "content_data", "market_ports", "learn_kit"]
+
+# learn_kit is L1: it fits, over honesty_stats' scores (L0), and imports no other first-party library.
+# honesty_stats never imports it back (the "stats-floor" contract), and no port or platform does.
+[[tool.importlinter.contracts]]
+id = "learn"
+name = "learn_kit imports no first-party library but honesty_stats"
+type = "forbidden"
+source_modules = ["learn_kit"]
 forbidden_modules = ["primitives_kit", "platform_kit", "pack_contracts", "llm_ports", "content_data", "market_ports"]
+
+# A fitting library is an adapter's alone: the loop core and the forecast seams import none, so a
+# core-only install fits with the standard library (Platt, the hedge map, the pools) and applies a
+# map fitted elsewhere. A direct import only; the module-scope rule is test_core_imports.py.
+[[tool.importlinter.contracts]]
+id = "learn-core-is-light"
+name = "learn_kit's core imports no fitting library"
+type = "forbidden"
+source_modules = [
+    "learn_kit._types",
+    "learn_kit._protocols",
+    "learn_kit.gate",
+    "learn_kit.loop",
+    "learn_kit.registry",
+    "learn_kit.stores",
+    "learn_kit.examples",
+    "learn_kit.forecast",
+]
+forbidden_modules = ["sklearn", "venn_abers", "river", "optuna", "optuna_dashboard", "sqlalchemy", "numpy", "scipy", "pandas"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+id = "learn-adapters-independent"
+name = "one learn_kit adapter never imports another"
+type = "independence"
+modules = [
+    "learn_kit.adapters.sklearn",
+    "learn_kit.adapters.venn_abers",
+    "learn_kit.adapters.river",
+    "learn_kit.adapters.optuna",
+]
 
 # market_ports sits on the floor alone: a market-data library needs no service platform and no pack.
 [[tool.importlinter.contracts]]
@@ -259,7 +317,7 @@ id = "market"
 name = "market_ports imports no first-party library but the floor"
 type = "forbidden"
 source_modules = ["market_ports"]
-forbidden_modules = ["platform_kit", "pack_contracts", "llm_ports", "content_data"]
+forbidden_modules = ["platform_kit", "pack_contracts", "llm_ports", "content_data", "learn_kit"]
 
 # market-ports' own layers, bottom-up. `|` separates siblings that may not import each other.
 [[tool.importlinter.contracts]]
@@ -312,7 +370,7 @@ id = "content"
 name = "content_data imports no first-party library but platform_kit"
 type = "forbidden"
 source_modules = ["content_data"]
-forbidden_modules = ["primitives_kit", "pack_contracts", "market_ports"]
+forbidden_modules = ["primitives_kit", "pack_contracts", "market_ports", "learn_kit"]
 
 # A content core stays domain-neutral: no market-data, dataframe or numeric stack, and no second LLM
 # framework (llm-ports is its one model seam).

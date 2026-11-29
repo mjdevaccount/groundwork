@@ -33,6 +33,9 @@ Operating rules for this workspace. The tour is `README.md`; history is each pac
   `stats-floor` import contract). A function that fits a model belongs in a fitting package above
   it. A change to a number it returns is a change to `test_parity.py`'s frozen fixture
   (`parity_frozen.json`), made on purpose and named in the CHANGELOG.
+- **learn-kit FITS, over honesty-stats**: its core is the standard library and honesty-stats
+  (the `learn` and `learn-core-is-light` import contracts, `test_core_imports.py`); every fitting
+  library is an adapter under its own extra, and no package below it imports it.
 - **No consumer knowledge** in any package: no application names, hostnames, addresses, schema
   names, symbol lists or a consumer's environment-variable names. Docstrings state the contract.
   `tests/test_no_consumer_knowledge.py` scans every package against one deny-list (sha256 digests).
