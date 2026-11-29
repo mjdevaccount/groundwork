@@ -16,13 +16,11 @@ Bounded: an unauthenticated feed can invent keys, so past `max_keys` the oldest 
 
 from __future__ import annotations
 
+import datetime as dt
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Literal
+from typing import Literal
 
 from .types import Notice, Outcome, window_key
-
-if TYPE_CHECKING:
-    import datetime as dt
 
 __all__ = ["LocalLedger"]
 

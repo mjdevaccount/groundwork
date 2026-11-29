@@ -12,7 +12,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import datetime  # noqa: TC003 -- a dataclass annotation: get_type_hints resolves it
+from datetime import datetime
 from typing import Any, Literal, cast
 
 #: A gate's decision. `insufficient` = a sample floor not met; `could_not_run` = nothing measured.

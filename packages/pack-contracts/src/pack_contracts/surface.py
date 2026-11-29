@@ -52,7 +52,7 @@ import inspect
 import json
 import re
 from importlib.resources import files
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Generic, Protocol, cast
 
 from pack_contracts.contract import CONTRACT_VERSION, ContractVersion
 from pack_contracts.discovery import MANIFEST_GROUP
@@ -131,25 +131,47 @@ def hook_surface(spec: type, project: str = PROJECT_NAME) -> dict[str, dict[str,
     return out
 
 
+#: bases whose members are machinery, never a protocol's surface
+_MACHINERY = frozenset({object, Protocol, Generic})
+
+
+def _signature(func: Callable[..., object]) -> str:
+    sig = inspect.signature(func)
+    params = ", ".join(
+        p.name + (f": {_annotation(p.annotation)}" if p.annotation is not p.empty else "")
+        for p in sig.parameters.values()
+    )
+    return f"def ({params}) -> {_annotation(sig.return_annotation)}"
+
+
+def _member(value: object) -> str | None:
+    if isinstance(value, property):
+        getter = cast("Callable[..., object]", value.fget)  # a protocol property always has one
+        return "property -> " + _annotation(inspect.get_annotations(getter).get("return", ""))
+    if isinstance(value, (classmethod, staticmethod)):
+        kind = "classmethod" if isinstance(value, classmethod) else "staticmethod"
+        return f"{kind} {_signature(cast('Callable[..., object]', value.__func__))}"
+    if callable(value):
+        return _signature(value)
+    return None
+
+
 def protocol_surface(*protocols: type) -> dict[str, dict[str, str]]:
-    """Per protocol, its public members: an attribute or a property by its annotation, a method by
-    its signature."""
+    """Per protocol, its public members, INHERITED ones included (a member a base protocol declares
+    is as much the contract as one the protocol declares itself; the nearest definition wins): an
+    attribute or a property by its annotation, a method by its signature, a classmethod or
+    staticmethod by its signature under that name."""
     out: dict[str, dict[str, str]] = {}
     for proto in protocols:
-        members = {n: _annotation(a) for n, a in inspect.get_annotations(proto).items() if not n.startswith("_")}
-        for n, value in vars(proto).items():
-            if n.startswith("_"):
+        members: dict[str, str] = {}
+        for cls in reversed(proto.__mro__):  # farthest base first, so the nearest definition wins
+            if cls in _MACHINERY:
                 continue
-            if isinstance(value, property):
-                getter = cast("Callable[..., object]", value.fget)  # a protocol property always has one
-                members[n] = "property -> " + _annotation(inspect.get_annotations(getter).get("return", ""))
-            elif callable(value):
-                sig = inspect.signature(value)
-                params = ", ".join(
-                    p.name + (f": {_annotation(p.annotation)}" if p.annotation is not p.empty else "")
-                    for p in sig.parameters.values()
-                )
-                members[n] = f"def ({params}) -> {_annotation(sig.return_annotation)}"
+            members |= {n: _annotation(a) for n, a in inspect.get_annotations(cls).items() if not n.startswith("_")}
+            for n, value in vars(cls).items():
+                described = None if n.startswith("_") else _member(value)
+                if described is not None:
+                    members[n] = described
         out[proto.__name__] = dict(sorted(members.items()))
     return out
 

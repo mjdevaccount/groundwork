@@ -66,6 +66,14 @@ Fail-closed where the earlier version was not (no parity case reaches these; eac
 - `spa_test` and `stepm` read a negative `benchmark_idx` from the end; it used to keep the benchmark
   among the models it was compared with.
 
+## [0.1.1]
+
+### Fixed
+
+- `typing.get_type_hints` raised `NameError` on `forecast.walk.Event`: its `Mapping` and `datetime`
+  annotations were imported only under `TYPE_CHECKING`. Both are runtime imports again; no number
+  this package returns changes.
+
 ## [0.1.0]
 
 ### Added
