@@ -57,6 +57,27 @@ def test_a_stratum_with_no_trials_leaves_everything_unknown() -> None:
     assert model.groups_[("z", "g")].rate is None
 
 
+def test_bad_strengths_raise() -> None:
+    for lo, hi in ((-60.0, 500.0), (10.0, 5.0), (2.0, math.inf)):
+        with pytest.raises(ValueError, match="strength_min"):
+            HierarchicalShrinkage(strength_min=lo, strength_max=hi).fit(universe())
+
+
+def test_a_mean_that_overflows_is_unknown() -> None:
+    model = HierarchicalShrinkage().fit([Cell("s", None, 1, 0, 1e308, 0.0), Cell("s", None, 1, 1, 1e308, 0.0)])
+    assert model.strata_["s"].pool.mean is None
+    assert model.mean_ == (None, None)
+    assert all(r is not None and 0.0 <= r <= 1.0 for r in model.rate_)  # the rates were never at risk
+
+
+def test_the_moment_estimators_refuse_a_unit_with_no_trials() -> None:
+    with pytest.raises(ValueError, match="trials > 0"):
+        beta_binomial_strength([0, 5, 5], [0, 1, 2], lo=2, hi=500)
+    with pytest.raises(ValueError, match="trials > 0"):
+        normal_pseudo_count([0, 5, 5, 5], [0.0] * 4, [0.0] * 4, min_n=1, hi=500)
+    assert normal_pseudo_count([30, 30, 30], [0.0, 30.0, 60.0], [0.0, 30.0, 120.0], min_n=20, hi=500) == 0.0
+
+
 def test_bad_counts_raise() -> None:
     with pytest.raises(ValueError, match="0 <= k <= n"):
         HierarchicalShrinkage().fit([Cell("s", None, 3, 4)])

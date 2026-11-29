@@ -16,8 +16,8 @@ the group's own rate, itself shrunk toward `H`. Below `min_n` spells or `min_eve
 is no shape to claim, and the fit is `flat` at `H`.
 
 `hazard`, `survival` and `first_crossing` read a fit; a group without its own curve reads the
-pooled one. Harrell's concordance of a fit over held-out spells is the `[lifelines]` adapter's
-(`learn_kit.adapters.lifelines.concordance`).
+pooled one. Harrell's concordance of a fit over held-out spells is the `[sksurv]` adapter's
+(`learn_kit.adapters.sksurv.concordance`).
 
 Checked before writing: lifelines (Kaplan-Meier, Nelson-Aalen, Cox, the parametric and piecewise
 fitters) and statsmodels (`PHReg`, `SurvfuncRight`) fit continuous-time or proportional-hazards
@@ -34,6 +34,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Literal
 
 if TYPE_CHECKING:
@@ -104,6 +105,9 @@ class HazardFit:
     hazards: tuple[float, ...]
     groups: Mapping[str, GroupCurve] = field(default_factory=dict)
 
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "groups", MappingProxyType(dict(self.groups)))
+
 
 def bucket(t: float, bucket_width: float, n_buckets: int) -> int:
     """Return the bucket of elapsed time `t`: bucket b covers `[b * w, (b + 1) * w)`.
@@ -111,15 +115,23 @@ def bucket(t: float, bucket_width: float, n_buckets: int) -> int:
     Args:
         t: The elapsed time.
         bucket_width: The bucket width w.
-        n_buckets: The number of buckets; a time at or past the last edge is in the last one.
+        n_buckets: The number of buckets; a time at or past the last edge (infinity included) is in
+            the last one.
 
     Returns:
         The bucket index in `[0, n_buckets - 1]`; 0 for a negative time, a width at or below 0, or
         a single bucket.
+
+    Raises:
+        ValueError: `t` is NaN (it is in no bucket).
     """
-    if bucket_width <= 0 or n_buckets <= 1:
+    if math.isnan(t):
+        raise ValueError("an elapsed time of NaN is in no bucket")
+    if bucket_width <= 0 or n_buckets <= 1 or t <= 0:
         return 0
-    return min(max(int(t // bucket_width), 0), n_buckets - 1)
+    if t >= bucket_width * n_buckets:
+        return n_buckets - 1
+    return min(int(t // bucket_width), n_buckets - 1)
 
 
 def _curve(
@@ -160,7 +172,7 @@ def fit(
 
     Args:
         spells: The observations.
-        n_buckets: The number of equal time buckets (at least 1).
+        n_buckets: The number of equal time buckets, a whole number (at least 1).
         t_max: The right edge of the last bucket; by default the longest duration, or 1 when every
             duration is 0.
         ridge: The Beta pseudo-count each bucket is shrunk toward its anchor with (at least 0):
@@ -174,8 +186,11 @@ def fit(
         The fit, or None when there are no spells or a duration is negative or not finite.
 
     Raises:
-        ValueError: `ridge` is negative or not finite, or `t_max` is given and not finite and > 0.
+        ValueError: `n_buckets` is not a whole number >= 1, `ridge` is negative or not finite, or
+            `t_max` is given and not finite and > 0.
     """
+    if isinstance(n_buckets, bool) or not isinstance(n_buckets, int) or n_buckets < 1:
+        raise ValueError(f"n_buckets must be a whole number >= 1, got {n_buckets!r}")
     if not (math.isfinite(ridge) and ridge >= 0.0):
         raise ValueError(f"ridge must be finite and >= 0, got {ridge}")
     if t_max is not None and not (math.isfinite(t_max) and t_max > 0.0):
@@ -183,7 +198,7 @@ def fit(
     rows = [(float(s.duration), bool(s.event), s.group) for s in spells]
     if not rows or any(not (math.isfinite(d) and d >= 0.0) for d, _e, _g in rows):
         return None
-    nb = max(1, int(n_buckets))
+    nb = n_buckets
     n = len(rows)
     n_events = sum(1 for _d, e, _g in rows if e)
     edge = t_max if t_max is not None else max(d for d, _e, _g in rows)
@@ -233,6 +248,9 @@ def hazard(model: HazardFit, t: float, group: str | None = None) -> float:
 
     Returns:
         The bucket's hazard.
+
+    Raises:
+        ValueError: `t` is NaN.
     """
     return curve(model, group)[bucket(t, model.bucket_width, model.n_buckets)]
 
@@ -247,6 +265,9 @@ def survival(model: HazardFit, t: float, group: str | None = None) -> float:
 
     Returns:
         S(t) in [0, 1], non-increasing in `t`.
+
+    Raises:
+        ValueError: `t` is NaN.
     """
     s = 1.0
     for h in curve(model, group)[: bucket(t, model.bucket_width, model.n_buckets) + 1]:

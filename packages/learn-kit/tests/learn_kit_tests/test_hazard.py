@@ -79,6 +79,10 @@ def test_ridge_zero_keeps_an_empty_bucket_at_its_anchor() -> None:
 
 
 def test_bucket_edges() -> None:
+    assert hazard.bucket(math.inf, 1.0, 4) == 3
+    assert hazard.bucket(-math.inf, 1.0, 4) == 0
+    with pytest.raises(ValueError, match="NaN"):
+        hazard.bucket(math.nan, 1.0, 4)
     assert hazard.bucket(-1.0, 1.0, 4) == 0
     assert hazard.bucket(99.0, 1.0, 4) == 3
     assert hazard.bucket(2.0, 0.0, 4) == 0
@@ -91,10 +95,21 @@ def test_nothing_measurable_fits_nothing(bad: list[Spell]) -> None:
     assert hazard.fit(bad) is None
 
 
-@pytest.mark.parametrize("kwargs", [{"ridge": -1.0}, {"ridge": math.nan}, {"t_max": 0.0}, {"t_max": math.inf}])
+@pytest.mark.parametrize(
+    "kwargs",
+    [{"ridge": -1.0}, {"ridge": math.nan}, {"t_max": 0.0}, {"t_max": math.inf}, {"n_buckets": 0}, {"n_buckets": 2.5}],
+)
 def test_bad_parameters_raise(kwargs: dict[str, float]) -> None:
-    with pytest.raises(ValueError, match="must be finite"):
+    with pytest.raises(ValueError, match="must be"):
         hazard.fit([Spell(1.0, True)], **kwargs)  # type: ignore[arg-type]
+
+
+def test_a_fit_is_a_frozen_value() -> None:
+    fit = hazard.fit(stream(2, group="g"), NB, t_max=T_MAX)
+    assert fit is not None
+    with pytest.raises(TypeError):
+        fit.groups["x"] = fit.groups["g"]  # type: ignore[index]
+    assert hazard.survival(fit, math.inf) == hazard.survival(fit, T_MAX)
 
 
 class TestConcordance:
@@ -140,6 +155,7 @@ class TestConcordance:
         fit = hazard.fit(stream(2), NB, t_max=T_MAX)
         assert fit is not None
         assert concordance(fit, []) is None
+        assert concordance(fit, [Spell(1.0, True)]) is None  # one spell: no pair
         assert concordance(fit, [Spell(1.0, False), Spell(2.0, False)]) is None  # every spell censored
         assert concordance(fit, [Spell(math.nan, True), Spell(2.0, False)]) is None
         assert concordance(fit, [Spell(1.0, True), Spell(2.0, False)], at=math.inf) is None
