@@ -6,6 +6,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.10.0]
+
+### Added
+
+- The CONTENT contract 1.5 (a minor: only adds; strangler step S5b). New kind
+  `content_market_actions`: `content_data.market.MarketActions(name, module)`, where `module` is a
+  pluggy plugin whose `market_actions()` hook returns the pack's llm-ports action registry
+  (`llm_ports.adapters.pluggy`). A content pack's work-market producers reach the host's dispatcher
+  through the contract, never through an import of the pack's internals.
+- `market_builtins(found)`: every contribution as `(name, module)` pairs in name order, the shape
+  llm-ports' `load_packs(builtins=)` takes. One module contributed under two names raises
+  `MarketOverlap`. `market_errors(m)`: a contribution name, and a callable `market_actions` hook.
+- `check` holds a `content_market_actions` contribution to `market_errors` and its key's name, and
+  refuses one module contributed twice, across packs.
+
+### Changed
+
+- `CONTENT_CONTRACT` / `SPEAKS` are 1.5. A pack pinning `content = "1.0"` to `"1.4"` still loads.
+
 ## [0.9.0]
 
 ### Added
