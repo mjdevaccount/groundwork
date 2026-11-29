@@ -28,6 +28,7 @@ table, no schedule and no process: the host composes it at its composition root.
 | `registry.configs` | a pack-contributed `content_config` (platform-kit's pack loader) as the loader's arguments | — |
 | `contract` | the CONTENT contract: its id, `CONTENT_CONTRACT`, `SPEAKS` (what a host passes the pack loader), `KINDS`, `check()`, and its own append-only ledger (`python -m content_data.contract surface\|verify`) | — |
 | `claims` | the claim WRITER (contract 1.1): `ClaimProducer` (kind `content_claim_producer`), `ClaimBatch` / `ClaimDraft` / `Evidence`, `write_claims(producer, batch, write=)` (idempotent, refusals counted by reason and the unit marked degraded), `voice_id`, `Window.nightly`, `parity_multiset` | — |
+| `resolvers` | the claim RESOLVER (contract 1.2): `ClaimResolver` (kind `content_claim_resolver`, one per (route, kind), `ANY_KIND`, `give_up`), `DueClaim` / `Resolved`, `ResolverIndex` (overlaps refused), `resolve_with(index, claim, ports=, known_by=)`: a known route with no rule is `na`, an unknown route or a raise stays queued and degrades the unit | — |
 | `gate` | absence, the third state: `absent(reason)`, `is_absent`, `gated(gate, session, id, read)`, `absent_prose`, `absent_notes` over an `InputGate` (platform-kit's `SourceGate` conforms) | — |
 | `registry.schema` | `content.schema.json` rendered from the same model the boot validates with | — |
 | `conformance` / `testing` | the kit a domain's CI runs over its own registry and SYNTHETIC fixtures; `FakeRuns`, `unbound()` | — |
@@ -63,7 +64,8 @@ shipped only the three kinds that had a producer and a consumer -- `content_conf
 `content_source_kind` (a `SourceKind`) and `content_prompt_packs` (a `PromptPacks` root). A
 further kind enters in the MINOR whose adoption step first uses it: 1.1 adds
 `content_claim_producer` (a `claims.ClaimProducer`), and records the value types it hands over
-(`ClaimBatch`, `ClaimDraft`, `Evidence`) in the ledger's `values` under the same shape rule. A pack that contributes a
+(`ClaimBatch`, `ClaimDraft`, `Evidence`) in the ledger's `values` under the same shape rule; 1.2 adds
+`content_claim_resolver` (a `resolvers.ClaimResolver`, handed a `DueClaim`, returning a `Resolved`). A pack that contributes a
 `content_*` kind must pin `content` in its manifest (`check` refuses it otherwise, and refuses a pin
 older than the kind). A minor only adds (a kind whose `since` is that minor, a defaulted field
 APPENDED to a value type); anything else -- a class swapped, a field moved, re-typed or

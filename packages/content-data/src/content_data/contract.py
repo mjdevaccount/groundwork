@@ -24,9 +24,17 @@ Added in 1.1 (strangler step S1, the first live capability):
     content_claim_producer `claims.ClaimProducer`: a reader of dated, gradeable claims; the host
                            writes its drafts with `claims.write_claims`
 
+Added in 1.2 (strangler step S2, grading):
+
+    content_claim_resolver `resolvers.ClaimResolver`: a settler of stored claims past their
+                           horizon, one per (route, kind); the host dispatches with
+                           `resolvers.resolve_with` and writes the `Resolved`. `check` refuses two
+                           resolvers that settle one (route, kind), whichever packs they come from
+
 VALUE TYPES A KIND HANDS OVER are contract too. A `ClaimProducer` returns a `ClaimBatch` of
 `ClaimDraft`s holding `Evidence`: a field moved in any of them breaks every producer exactly as
 one moved in the kind would, so the ledger records them under `values` (the same shape rule).
+A `ClaimResolver` is handed a `DueClaim` and returns a `Resolved` (1.2).
 
 NO TIER IN THE LEDGER (yet). The design names kinds both proofs need "core" and kinds only the deep
 pack needs "optional"; the contract itself forces no pack to provide any kind (depth IS the set a
@@ -62,7 +70,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
-from content_data import claims
+from content_data import claims, resolvers
 from content_data.contract_shape import shape_errors, shape_surface
 from content_data.registry import configs, plugins
 from content_data.registry.loader import ContentRegistryError
@@ -91,7 +99,7 @@ __all__ = [
 
 #: the contract's id: the key a pack's manifest pins it under, and the host's `contracts=` key
 CONTRACT_ID = "content"
-CONTENT_CONTRACT: ContractVersion = ContractVersion(1, 1)
+CONTENT_CONTRACT: ContractVersion = ContractVersion(1, 2)
 #: what a host passes the pack loader to speak this contract (`load_packs(contracts=SPEAKS)`)
 SPEAKS: Mapping[str, ContractVersion] = MappingProxyType({CONTRACT_ID: CONTENT_CONTRACT})
 #: every kind of this contract starts with it; a `content_*` kind not in KINDS is refused
@@ -118,11 +126,14 @@ KINDS: Mapping[str, Kind] = MappingProxyType(
             Kind(plugins.SOURCE_KIND, ContractVersion(1, 0), plugins.SourceKind),
             Kind(plugins.PROMPT_PACKS, ContractVersion(1, 0), plugins.PromptPacks),
             Kind(claims.CLAIM_PRODUCER, ContractVersion(1, 1), claims.ClaimProducer),
+            Kind(resolvers.CLAIM_RESOLVER, ContractVersion(1, 2), resolvers.ClaimResolver),
         )
     }
 )
 #: the value types a kind hands over (a kind's return values), recorded like a kind's own shape
-VALUES: tuple[type, ...] = (claims.ClaimBatch, claims.ClaimDraft, claims.Evidence)
+VALUES: tuple[type, ...] = (
+    claims.ClaimBatch, claims.ClaimDraft, claims.Evidence, resolvers.DueClaim, resolvers.Resolved
+)  # fmt: skip
 
 
 @runtime_checkable
@@ -157,6 +168,8 @@ def _held(key: Key, thing: object, pack: str) -> object:
             return plugins.checked_kind(pack, thing)
         if isinstance(thing, claims.ClaimProducer):
             _check_producer(key, thing, pack)
+        if isinstance(thing, resolvers.ClaimResolver):
+            _check_resolver(key, thing, pack)
         if isinstance(thing, plugins.PromptPacks):
             if not isinstance(thing.root, (str, os.PathLike)):
                 raise _refusal(key, pack, f"root must be a path, got {type(thing.root).__name__}")
@@ -179,6 +192,23 @@ def _check_producer(key: Key, p: claims.ClaimProducer, pack: str) -> None:
         raise _refusal(key, pack, "claims is not callable")
 
 
+def _check_resolver(key: Key, r: resolvers.ClaimResolver, pack: str) -> None:
+    if r.name != key[1]:
+        raise _refusal(key, pack, f"names resolver {r.name!r}")
+    errors = resolvers.resolver_errors(r)
+    if errors:
+        raise _refusal(key, pack, "; ".join(errors))
+
+
+def _overlaps(found: Mapping[str, object], owner: Mapping[Key, str]) -> None:
+    """Two resolvers on one (route, kind) are refused by both names and packs, across packs."""
+    try:
+        resolvers.ResolverIndex(t for t in found.values() if isinstance(t, resolvers.ClaimResolver))
+    except resolvers.ResolverOverlap as exc:
+        packs = sorted({owner[(resolvers.CLAIM_RESOLVER, n)] for n in found})
+        raise ContentRegistryError(f"{resolvers.CLAIM_RESOLVER} (packs {packs}): {exc}") from exc
+
+
 def _pin_errors(key: Key, pack: str, pins: Mapping[str, ContractVersion], since: ContractVersion) -> str | None:
     pin = pins.get(CONTRACT_ID)
     if pin is None:
@@ -198,8 +228,8 @@ def check(report: PackReport) -> dict[str, dict[str, object]]:
     `SourceKind` comes back attributed to its pack); other kinds are not this contract's. Raises
     ContentRegistryError naming the key and its pack for: a kind this contract does not define, a
     contribution with no owning pack, a pack that pins no `content` or a pin this host does not
-    satisfy or that predates the kind, and a contribution that is not its kind's type or fails its
-    kind's checks."""
+    satisfy or that predates the kind, a contribution that is not its kind's type or fails its
+    kind's checks, and two resolvers that settle one (route, kind)."""
     out: dict[str, dict[str, object]] = {}
     for key, thing in sorted(report.contributions.items(), key=lambda kv: kv[0]):
         if not key[0].startswith(PREFIX):
@@ -216,6 +246,7 @@ def check(report: PackReport) -> dict[str, dict[str, object]]:
         if why is not None:
             raise _refusal(key, pack, why)
         out.setdefault(key[0], {})[key[1]] = _held(key, thing, pack)
+    _overlaps(out.get(resolvers.CLAIM_RESOLVER, {}), report.owner)
     return out
 
 
