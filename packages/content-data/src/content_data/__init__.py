@@ -5,4 +5,4 @@ source model, lane spec, ports and report sink, at its composition root. It impo
 (the workspace's import-linter contracts).
 """
 
-__version__ = "0.7.0"
+__version__ = "0.8.0"
