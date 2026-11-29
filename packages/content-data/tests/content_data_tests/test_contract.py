@@ -37,13 +37,13 @@ HISTORY_REQUIRED = "CONTENT_CONTRACT_LEDGER_HISTORY_REQUIRED"
 def test_the_ledger_holds_and_ends_with_the_live_surface() -> None:
     assert contract.ledger_errors() == []
     held = [e["contract"] for e in load_ledger("content_data", contract.LEDGER_RESOURCE)]
-    assert held == ["1.0", "1.1", "1.2", "1.3"]
+    assert held == ["1.0", "1.1", "1.2", "1.3", "1.4"]
     assert contract.main(["verify"]) == 0
 
 
 def test_a_kind_enters_only_in_the_minor_whose_step_first_uses_it() -> None:
     """The pushback recorded in the design: 1.0 froze three kinds; 1.1 adds the claim producer (S1),
-    1.2 the claim resolver (S2), 1.3 the entity resolver (S4)."""
+    1.2 the claim resolver (S2), 1.3 the entity resolver (S4); 1.4 (S5a) adds a field, not a kind."""
     since = {n: str(k.since) for n, k in KINDS.items()}
     assert since == {configs.KIND: "1.0", plugins.SOURCE_KIND: "1.0", plugins.PROMPT_PACKS: "1.0",
                      claims.CLAIM_PRODUCER: "1.1", resolvers.CLAIM_RESOLVER: "1.2",
@@ -66,9 +66,9 @@ def test_a_moved_surface_fails_verify_and_names_the_command() -> None:
 
 
 def test_a_kind_newer_than_the_contract_fails_verify(monkeypatch: pytest.MonkeyPatch) -> None:
-    ahead = dict(KINDS) | {"content_x": contract.Kind("content_x", ContractVersion(1, 4), plugins.PromptPacks)}
+    ahead = dict(KINDS) | {"content_x": contract.Kind("content_x", ContractVersion(1, 5), plugins.PromptPacks)}
     monkeypatch.setattr(contract, "KINDS", ahead)
-    assert "kind 'content_x': since 1.4 is newer than the contract 1.3" in contract.ledger_errors()
+    assert "kind 'content_x': since 1.5 is newer than the contract 1.4" in contract.ledger_errors()
 
 
 def test_verify_exits_1_and_prints_each_finding(
@@ -291,7 +291,7 @@ def test_check_returns_every_content_contribution_by_kind_and_skips_other_kinds(
 
 def test_check_refuses_a_content_kind_the_contract_does_not_define_naming_the_pack() -> None:
     with pytest.raises(
-        ContentRegistryError, match=r"content_grader/g \(pack 'radar'\): content contract 1\.3 has no kind"
+        ContentRegistryError, match=r"content_grader/g \(pack 'radar'\): content contract 1\.4 has no kind"
     ):
         check(report({("content_grader", "g"): object()}, "radar"))
 
@@ -300,8 +300,8 @@ def test_check_refuses_a_content_kind_the_contract_does_not_define_naming_the_pa
     ("pin", "needle"),
     [
         (None, "the pack's manifest pins no 'content' contract"),
-        (ContractVersion(1, 4), "pins 1.4; this host speaks 1.3"),
-        (ContractVersion(2, 0), "pins 2.0; this host speaks 1.3"),
+        (ContractVersion(1, 5), "pins 1.5; this host speaks 1.4"),
+        (ContractVersion(2, 0), "pins 2.0; this host speaks 1.4"),
     ],
     ids=["unpinned", "newer-minor", "other-major"],
 )
@@ -340,16 +340,16 @@ def _manifest(pin: str) -> str:
 
 
 def test_speaks_is_this_contract_by_its_id() -> None:
-    assert dict(SPEAKS) == {CONTRACT_ID: CONTENT_CONTRACT} == {"content": ContractVersion(1, 3)}
+    assert dict(SPEAKS) == {CONTRACT_ID: CONTENT_CONTRACT} == {"content": ContractVersion(1, 4)}
     with pytest.raises(TypeError):
         SPEAKS["other"] = ContractVersion(1, 0)  # type: ignore[index]
 
 
 def test_a_pack_pinning_content_loads_exactly_when_the_host_speaks_it() -> None:
-    assert parse_manifest(_manifest("1.3"), suffix=".toml", contracts=SPEAKS).contract_pins == SPEAKS
-    old = parse_manifest(_manifest("1.0"), suffix=".toml", contracts=SPEAKS)  # a 1.0 pack still loads on 1.3
+    assert parse_manifest(_manifest("1.4"), suffix=".toml", contracts=SPEAKS).contract_pins == SPEAKS
+    old = parse_manifest(_manifest("1.0"), suffix=".toml", contracts=SPEAKS)  # a 1.0 pack still loads on 1.4
     assert old.contract_pins == {CONTRACT_ID: ContractVersion(1, 0)}
-    with pytest.raises(ManifestError, match=r"this host speaks 1\.3"):
-        parse_manifest(_manifest("1.4"), suffix=".toml", contracts=SPEAKS)
+    with pytest.raises(ManifestError, match=r"this host speaks 1\.4"):
+        parse_manifest(_manifest("1.5"), suffix=".toml", contracts=SPEAKS)
     with pytest.raises(ManifestError, match="does not speak it"):
         parse_manifest(_manifest("1.0"), suffix=".toml", contracts=NO_CONTRACTS)

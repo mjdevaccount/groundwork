@@ -6,6 +6,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.9.0]
+
+### Added
+
+- The CONTENT contract 1.4 (a minor: only adds; strangler step S5a). No new kind:
+  `PromptPacks` (kind `content_prompt_packs`) gains `golden`, a DEFAULTED field appended
+  (`None` = the manifests say it all), so every 1.0-1.3 contribution still holds. It maps a pack id
+  to a `content_data.golden.Golden(output, prepare=None, extra=None, role=None)`: the output type
+  the producer passes, the item as fired, row graders beyond the role's call graders, and the role
+  the producer fires when it is not the manifest's. `Golden` is recorded in the ledger's `values`.
+- `golden_index(contributions)`: one pack id -> Golden map over every contribution, in order. A
+  pack id claimed by two contributions raises `GoldenOverlap` naming both, never last-wins.
+- `golden_errors(golden)`: the hand-off's shape (string pack ids, `Golden` values, callable
+  `output`, `prepare` / `role` None or callable, `extra` None or a mapping of names to callables).
+- `check` holds `PromptPacks.golden` to `golden_errors`, refuses an entry naming a pack the root
+  does not ship (`<root>/<pack id>/pack.yaml`), and refuses one pack id with entries from two
+  contributions, across packs.
+
+### Changed
+
+- `CONTENT_CONTRACT` / `SPEAKS` are 1.4. A pack pinning `content = "1.0"` to `"1.3"` still loads.
+
 ## [0.8.0]
 
 ### Added

@@ -38,6 +38,14 @@ Added in 1.3 (strangler step S4, entities):
                            `entities.resolve_entity` and counts each refusal by its declared
                            reason. `check` refuses two resolvers on one axis, across packs
 
+Added in 1.4 (strangler step S5a, the golden hand-off), no new kind:
+
+    content_prompt_packs   gains `golden` (pack id -> `golden.Golden`: output, prepare, extra,
+                           role), a DEFAULTED field appended, so a 1.0 pack's contribution still
+                           holds. The host's harness reads it with `golden.golden_index`. `check`
+                           refuses an entry naming a pack the root does not ship, and one pack id
+                           with entries from two contributions, across packs
+
 VALUE TYPES A KIND HANDS OVER are contract too. A `ClaimProducer` returns a `ClaimBatch` of
 `ClaimDraft`s holding `Evidence`: a field moved in any of them breaks every producer exactly as
 one moved in the kind would, so the ledger records them under `values` (the same shape rule).
@@ -78,7 +86,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
-from content_data import claims, entities, resolvers
+from content_data import claims, entities, golden, resolvers
 from content_data.contract_shape import shape_errors, shape_surface
 from content_data.registry import configs, plugins
 from content_data.registry.loader import ContentRegistryError
@@ -107,7 +115,7 @@ __all__ = [
 
 #: the contract's id: the key a pack's manifest pins it under, and the host's `contracts=` key
 CONTRACT_ID = "content"
-CONTENT_CONTRACT: ContractVersion = ContractVersion(1, 3)
+CONTENT_CONTRACT: ContractVersion = ContractVersion(1, 4)
 #: what a host passes the pack loader to speak this contract (`load_packs(contracts=SPEAKS)`)
 SPEAKS: Mapping[str, ContractVersion] = MappingProxyType({CONTRACT_ID: CONTENT_CONTRACT})
 #: every kind of this contract starts with it; a `content_*` kind not in KINDS is refused
@@ -142,7 +150,7 @@ KINDS: Mapping[str, Kind] = MappingProxyType(
 #: the value types a kind hands over (a kind's return values), recorded like a kind's own shape
 VALUES: tuple[type, ...] = (
     claims.ClaimBatch, claims.ClaimDraft, claims.Evidence, resolvers.DueClaim, resolvers.Resolved,
-    entities.Entity, entities.Refused,
+    entities.Entity, entities.Refused, golden.Golden,
 )  # fmt: skip
 
 
@@ -188,9 +196,29 @@ def _held(key: Key, thing: object, pack: str) -> object:
             if not Path(thing.root).is_absolute():  # resolved against the CWD, it would move with the process
                 raise _refusal(key, pack, f"root {thing.root} is not absolute")
             plugins.checked_root(pack, thing.root)
+            _check_golden(key, thing, pack)
     except plugins.ContentPluginError as exc:
         raise _refusal(key, pack, str(exc)) from exc
     return thing
+
+
+def _check_golden(key: Key, p: plugins.PromptPacks, pack: str) -> None:
+    """The golden hand-off holds its shape, and every entry names a pack the root ships."""
+    errors = golden.golden_errors(p.golden)
+    if not errors:
+        errors = [f"golden names pack {pid!r}, which {p.root} does not ship"
+                  for pid in (p.golden or {}) if not (Path(p.root) / pid / "pack.yaml").is_file()]  # fmt: skip
+    if errors:
+        raise _refusal(key, pack, "; ".join(errors))
+
+
+def _golden_overlaps(found: Mapping[str, object], owner: Mapping[Key, str]) -> None:
+    """One pack id with golden entries from two contributions is refused, across packs."""
+    try:
+        golden.golden_index(t for t in found.values() if isinstance(t, plugins.PromptPacks))
+    except golden.GoldenOverlap as exc:
+        packs = sorted({owner[(plugins.PROMPT_PACKS, n)] for n in found})
+        raise ContentRegistryError(f"{plugins.PROMPT_PACKS} (packs {packs}): {exc}") from exc
 
 
 def _check_producer(key: Key, p: claims.ClaimProducer, pack: str) -> None:
@@ -278,6 +306,7 @@ def check(report: PackReport) -> dict[str, dict[str, object]]:
         out.setdefault(key[0], {})[key[1]] = _held(key, thing, pack)
     _overlaps(out.get(resolvers.CLAIM_RESOLVER, {}), report.owner)
     _entity_overlaps(out.get(entities.ENTITY_RESOLVER, {}), report.owner)
+    _golden_overlaps(out.get(plugins.PROMPT_PACKS, {}), report.owner)
     return out
 
 
