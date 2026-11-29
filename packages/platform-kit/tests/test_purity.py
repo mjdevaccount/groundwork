@@ -38,6 +38,7 @@ DECLARED: dict[str | None, set[str]] = {
     "packs": {"pluggy", "pack-contracts"},
     "dlt": {"dlt", "structlog"},
     "alertmanager": {"pyyaml"},
+    "daemon": {"tenacity"},
 }
 
 #: module path (relative to the package, "/"-separated, no ".py"; a trailing "/" = the subpackage) -> its extra
@@ -53,6 +54,8 @@ MODULE_EXTRA: dict[str, str] = {
     "lanes/land": "dlt",
     "lanes/destination": "dlt",
     "notify/alertmanager": "alertmanager",
+    "daemon/loop": "daemon",
+    "daemon/contention": "daemon",
 }
 
 #: import root -> the distribution that installs it (a declared dependency, or the one that pulls it in)
@@ -69,6 +72,7 @@ ROOT_DIST: dict[str, str] = {
     "pack_contracts": "pack-contracts",
     "dlt": "dlt",
     "yaml": "pyyaml",
+    "tenacity": "tenacity",
 }
 
 #: shipped Windmill step templates: DATA the package copies into a consumer's tree and never imports
@@ -89,7 +93,8 @@ _CORE_PROBE = ["platform_kit", "platform_kit.registry", "platform_kit.stamp", "p
                "platform_kit.notify", "platform_kit.notify.cli", "platform_kit.notify.alertmanager",
                "platform_kit.watch", "platform_kit.watch.runner",
                "platform_kit.watch.pager", "platform_kit.lanes", "platform_kit.lanes.spec",
-               "platform_kit.lanes.gate", "platform_kit.lanes.freshness", "platform_kit.windmill"]  # fmt: skip
+               "platform_kit.lanes.gate", "platform_kit.lanes.freshness", "platform_kit.windmill",
+               "platform_kit.daemon", "platform_kit.daemon.heartbeat", "platform_kit.daemon.requeue"]  # fmt: skip
 
 
 # -- imports ---------------------------------------------------------------------------------------
