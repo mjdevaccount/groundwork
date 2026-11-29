@@ -1,0 +1,236 @@
+"""The claim WRITER: what every claim producer hands its drafts to (content contract 1.1).
+
+A CLAIM is one dated, gradeable thing a voice said: "X will be above Y within a horizon", "this
+leans up". A content pack that reads claims out of its items contributes a `ClaimProducer` (kind
+`content_claim_producer`); the HOST runs it over a `Window` and writes what it returns through its
+own store with `write_claims`. The producer reads and drafts; this module decides what is written,
+so every producer agrees on what `written`, `dup` and `refused` mean.
+
+    batch = await producer.claims(Window.nightly(now), ports={"session": s})
+    run = await write_claims(producer, batch, write=store.record)   # ClaimRun: the summary
+
+THE RULES, ONCE (they were copied per producer before):
+- **A voice id** is the producer's `voice_prefix` then dot-separated slugs (`voice_id`): lowercase,
+  `[a-z0-9-]` only, `unknown` for an empty part. A producer writes only under its own prefix; a
+  model swap or a new author is a new voice, so one record is never blended into another.
+- **Idempotent.** The store writes a draft at most once per `(author, kind, key)`: `key` is the
+  producer's CONTENT key (what was said, by value), so a re-read window writes nothing and every
+  draft of it counts as `dup`. `write` returns True when it wrote, False when the claim was
+  already recorded.
+- **The nightly window** reaches back `NIGHTLY_WINDOW`: a re-read costs nothing, so a run that
+  missed up to ~13 nights loses nothing.
+- **Evidence or nothing.** A draft with no evidence, an empty quote, a naive time, a kind its
+  producer did not declare, or an author outside its prefix is REFUSED, counted by reason and
+  never written; the run is marked degraded (`content_data.observe`), because a refusal here is a
+  producer bug its own abstention counts did not catch. The model reads; code decides.
+
+`parity_key` is the identity the strangler's parity proof compares (an old writer's claims vs a
+producer's, as a multiset): who, about what, what shape, when, how long, what value.
+
+Stdlib only: the store, the session and the clock are the host's.
+"""
+
+from __future__ import annotations
+
+import re
+from collections import Counter
+from collections.abc import Awaitable, Callable, Iterable, Mapping
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Any
+
+from content_data import observe
+
+__all__ = [
+    "CLAIM_PRODUCER",
+    "NIGHTLY_WINDOW",
+    "ClaimBatch",
+    "ClaimDraft",
+    "ClaimProducer",
+    "ClaimRun",
+    "Evidence",
+    "Window",
+    "Write",
+    "parity_key",
+    "parity_multiset",
+    "refusal",
+    "valid_prefix",
+    "voice_id",
+    "voice_slug",
+    "write_claims",
+]
+
+#: the content-contract kind a pack contributes a ClaimProducer under (content 1.1)
+CLAIM_PRODUCER = "content_claim_producer"
+NIGHTLY_WINDOW = timedelta(days=14)
+_NOT_SLUG = re.compile(r"[^a-z0-9]+")
+_VOICE = re.compile(r"^[a-z0-9-]+(\.[a-z0-9-]+)+$")
+_PREFIX = re.compile(r"^[a-z0-9-]+(\.[a-z0-9-]+)*$")
+
+
+def valid_prefix(prefix: str) -> bool:
+    """A voice prefix: one or more dot-separated `[a-z0-9-]` slugs."""
+    return bool(_PREFIX.match(prefix))
+
+
+def voice_slug(part: str | None) -> str:
+    """One dot-free segment of a voice id: lowercase, `[a-z0-9-]` only, `unknown` when empty."""
+    return _NOT_SLUG.sub("-", (part or "").lower()).strip("-") or "unknown"
+
+
+def voice_id(prefix: str, *parts: str | None) -> str:
+    """`prefix` then each part as a slug, dot-joined: `voice_id("p", "Model 9B", "3d")` = `p.model-9b.3d`."""
+    return ".".join((prefix, *(voice_slug(p) for p in parts)))
+
+
+@dataclass(frozen=True)
+class Window:
+    """`[since, until)`, both timezone-aware."""
+
+    since: datetime
+    until: datetime
+
+    def __post_init__(self) -> None:
+        if self.since.tzinfo is None or self.until.tzinfo is None:
+            raise ValueError("Window bounds must be timezone-aware")
+        if self.until <= self.since:
+            raise ValueError("Window.until must be after since")
+
+    @classmethod
+    def nightly(cls, until: datetime, back: timedelta = NIGHTLY_WINDOW) -> Window:
+        """The nightly re-read: `back` (default `NIGHTLY_WINDOW`) up to `until`."""
+        return cls(until - back, until)
+
+
+@dataclass(frozen=True)
+class Evidence:
+    """Where a claim was read: the source, the item in it, the verbatim span, and the producer's
+    own provenance as (name, value) pairs (a fingerprint, a fetch time)."""
+
+    source: str
+    item: str
+    quote: str
+    detail: tuple[tuple[str, object], ...] = ()
+
+
+@dataclass(frozen=True)
+class ClaimDraft:
+    """One claim a producer read, before the writer holds it to the rules.
+
+    `author` is the full voice id the record ranks under (`voice_id`), `subject` what it is about
+    (an entity key), `kind` its shape (`direction`, `level`, ...), `asserted_at` when it was said,
+    `horizon` how long until the world settles it, `key` the producer's content key (the
+    idempotency key with `author` and `kind`), `statement` one plain sentence of it. `value` /
+    `value_text` are what the resolver grades; `hedge` the verbal confidence as written;
+    `extracted_by` what read it (a parser, a model role)."""
+
+    author: str
+    subject: str
+    kind: str
+    asserted_at: datetime
+    horizon: timedelta
+    key: str
+    statement: str
+    evidence: tuple[Evidence, ...]
+    value: float | None = None
+    value_text: str | None = None
+    hedge: str | None = None
+    extracted_by: str | None = None
+
+
+@dataclass(frozen=True)
+class ClaimBatch:
+    """What one producer run read: the items it looked at (`rows`), its drafts, and its own
+    abstentions counted by name (`abstain_no_span`: never silent)."""
+
+    rows: int
+    drafts: tuple[ClaimDraft, ...]
+    counts: Mapping[str, int]
+
+
+@dataclass(frozen=True)
+class ClaimProducer:
+    """A pack's claim reader: `claims(window, *, ports)` returns a ClaimBatch for `[window)`.
+    `ports` is the host's (a session, the clock); the producer never writes, never commits.
+    `kinds` are the claim kinds it drafts; `voice_prefix` the one prefix its voices live under."""
+
+    name: str
+    voice_prefix: str
+    kinds: tuple[str, ...]
+    claims: Callable[..., Awaitable[ClaimBatch]]
+    kind: str = CLAIM_PRODUCER
+
+
+@dataclass(frozen=True)
+class ClaimRun:
+    """One producer run's summary: what every admin run and nightly roll-up reports."""
+
+    producer: str
+    rows: int
+    claims: int
+    written: int
+    dup: int
+    refused: Mapping[str, int]
+    counts: Mapping[str, int]
+    voices: tuple[str, ...]
+
+    def as_dict(self) -> dict[str, Any]:
+        """Flat: the four totals, the producer's counts, `refused_<reason>`, the sorted voices."""
+        return {"rows": self.rows, "claims": self.claims, "written": self.written, "dup": self.dup,
+                **self.counts, **{f"refused_{k}": v for k, v in self.refused.items()},
+                "voices": list(self.voices)}  # fmt: skip
+
+
+#: the host's store: write one draft at most once per (author, kind, key); True = written now
+Write = Callable[[ClaimDraft], Awaitable[bool]]
+
+
+def refusal(producer: ClaimProducer, d: ClaimDraft) -> str | None:
+    """Why `d` may not be written for `producer`, or None. Pure."""
+    if not d.evidence or not all(e.quote.strip() and e.item for e in d.evidence):
+        return "no_evidence"
+    if d.kind not in producer.kinds:
+        return "undeclared_kind"
+    if not (_VOICE.match(d.author) and d.author.startswith(producer.voice_prefix + ".")):
+        return "foreign_voice"
+    if d.asserted_at.tzinfo is None:
+        return "naive_time"
+    if not (d.subject and d.key and d.statement.strip()) or d.horizon <= timedelta(0):
+        return "incomplete"
+    return None
+
+
+async def write_claims(producer: ClaimProducer, batch: ClaimBatch, *, write: Write) -> ClaimRun:
+    """Write every admissible draft of `batch` through `write`; count the rest by reason.
+
+    A refused draft marks the host's unit degraded and the run reports it as `refused_<reason>`;
+    the summary is attached to the unit (`observe.note`). The caller commits."""
+    refused: Counter[str] = Counter()
+    kept: list[ClaimDraft] = []
+    for d in batch.drafts:
+        why = refusal(producer, d)
+        if why is None:
+            kept.append(d)
+        else:
+            refused[why] += 1
+    written = 0
+    for d in kept:
+        if await write(d):
+            written += 1
+    run = ClaimRun(producer=producer.name, rows=batch.rows, claims=len(kept), written=written,
+                   dup=len(kept) - written, refused=dict(sorted(refused.items())), counts=dict(batch.counts),
+                   voices=tuple(sorted({d.author for d in kept})))  # fmt: skip
+    if refused:
+        observe.degraded(f"{producer.name}: {sum(refused.values())} claim drafts refused {dict(refused)}")
+    observe.note(**{f"claims_{producer.name}": run.as_dict()})
+    return run
+
+
+def parity_key(d: ClaimDraft) -> tuple[str, str, str, datetime, timedelta, float | None, str | None]:
+    """The parity identity: (author, subject, kind, asserted_at, horizon, value, value_text)."""
+    return (d.author, d.subject, d.kind, d.asserted_at, d.horizon, d.value, d.value_text)
+
+
+def parity_multiset(drafts: Iterable[ClaimDraft]) -> Counter[tuple[Any, ...]]:
+    """`parity_key` as a multiset: two claim paths agree when these are equal."""
+    return Counter(parity_key(d) for d in drafts)

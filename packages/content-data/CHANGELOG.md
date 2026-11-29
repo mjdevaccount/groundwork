@@ -6,6 +6,33 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.6.0]
+
+### Added
+
+- The CONTENT contract 1.1 (a minor: only adds). New kind `content_claim_producer`, a
+  `content_data.claims.ClaimProducer(name, voice_prefix, kinds, claims)`: `claims(window, *,
+  ports)` returns a `ClaimBatch(rows, drafts, counts)` of `ClaimDraft`s, each carrying its
+  `Evidence`. `check` holds it to its kind (its name is its key; its `voice_prefix` is
+  dot-separated `[a-z0-9-]` slugs; it declares at least one claim kind; `claims` is callable) and
+  refuses it from a pack pinning `content = "1.0"`.
+- `content_data.claims.write_claims(producer, batch, write=)`: the one writer every producer's
+  drafts go through. Idempotent through the host's store (`write` returns whether it wrote, so a
+  re-read counts as `dup`); a draft with no evidence or an empty quote, a kind its producer did not
+  declare, an author outside the producer's prefix, a naive time, or an empty subject, key,
+  statement or horizon is REFUSED, counted as `refused_<reason>`, and marks the host's unit
+  degraded (`observe`). Returns a `ClaimRun`, attached to the unit with `observe.note`.
+  `voice_id` / `voice_slug`, `Window` (`Window.nightly`, `NIGHTLY_WINDOW` = 14 days),
+  `parity_key` / `parity_multiset` (the strangler's parity identity).
+- The ledger records the value types a kind hands over under `values` (`VALUES`: `ClaimBatch`,
+  `ClaimDraft`, `Evidence`), held by the same shape rule; removing one is a major.
+
+### Changed
+
+- `CONTENT_CONTRACT` / `SPEAKS` are 1.1. A pack pinning `content = "1.0"` still loads.
+- Depends on `platform-kit[packs,plugins]` at `platform-kit-v0.6.0` (HEAD's platform-kit, so pip
+  and uv install the same sibling code).
+
 ## [0.5.0]
 
 ### Added
