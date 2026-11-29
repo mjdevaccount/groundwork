@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.5.2]
+
+### Changed
+
+- The `packs` extra pins pack-contracts 0.2.1 (`protocol_surface` reads inherited and class/static
+  members), so a release built on platform-kit installs the same pack-contracts code under pip and uv.
+
 ### Fixed
 
 - `typing.get_type_hints` raised `NameError` on four public dataclasses (`lanes.spec.LaneVocab`,
