@@ -18,7 +18,7 @@ learn-kit = { workspace = true }
 [dependency-groups]
 dev = [
     "primitives-kit",
-    "platform-kit[alertmanager,config,dlt,packs,plugins,service,sql]",
+    "platform-kit[alertmanager,config,daemon,dlt,packs,plugins,service,sql]",
     "pack-contracts",
     "market-ports[all]",
     "content-data[all]",
@@ -42,7 +42,7 @@ lint = [
     "ruff>=0.14",
     "import-linter>=2.5",
     "primitives-kit",
-    "platform-kit[alertmanager,config,dlt,packs,plugins,service,sql]",
+    "platform-kit[alertmanager,config,daemon,dlt,packs,plugins,service,sql]",
     "pack-contracts",
     "market-ports[all]",
     "content-data[all]",
@@ -55,7 +55,7 @@ lint = [
 ]
 types = [
     "primitives-kit",
-    "platform-kit[alertmanager,config,dlt,packs,plugins,service,sql]",
+    "platform-kit[alertmanager,config,daemon,dlt,packs,plugins,service,sql]",
     "pack-contracts",
     "market-ports[all]",
     "content-data[all]",
@@ -373,6 +373,28 @@ source_modules = [
     "market_ports.incremental",
 ]
 forbidden_modules = ["httpx", "stamina", "pyrate_limiter", "pluggy", "hishel", "websockets"]
+
+# The pure analytics (plans repo-shape-libraries.md A2): computation over values the caller passes,
+# never a fetch, a retry, a budget or a plugin, and nothing from the provider layer above the rows.
+[[tool.importlinter.contracts]]
+id = "market-analytics-pure"
+name = "market_ports labels, vwap and options import no I/O library and no provider layer"
+type = "forbidden"
+source_modules = ["market_ports.labels", "market_ports.vwap", "market_ports.options"]
+forbidden_modules = [
+    "httpx",
+    "stamina",
+    "pyrate_limiter",
+    "pluggy",
+    "hishel",
+    "websockets",
+    "market_ports.fetcher",
+    "market_ports.provider",
+    "market_ports.chain",
+    "market_ports.registry",
+    "market_ports.http",
+    "market_ports.adapters",
+]
 
 [[tool.importlinter.contracts]]
 id = "market-adapters-independent"

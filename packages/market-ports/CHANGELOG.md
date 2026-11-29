@@ -6,6 +6,36 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.14.0]
+
+### Added
+
+- `market_ports.labels`: event-to-outcome labels over bars, stdlib only.
+  - `label(events, bars, horizons, *, barriers=None, settle=None, now)` walks each `Event` to a
+    `Label`: the raw % return and mark at every horizon (durations, or bar counts for a daily
+    series, never a mix), side-aware max favourable / adverse excursion, the first barrier hit
+    (`Barriers` in `pct` or `price`, or a per-event `BarrierFn`) with its bar index and minutes,
+    and a `Status` (`ok`; `pending` until matured or while late data may still land; `no_data`
+    once stale). Every convention is a `SettlePolicy` field: `entry` (given, prior close, next
+    close, next open, with `entry_within`), `edges` (`(t0, t0+h]` or `[t0, t0+h)`),
+    `mark_buffer` / `mark_fallback`, `settle_lag`, `stale_after`, `tie` (adverse or ambiguous),
+    `bar`, `early_touch`, and `session_bound`, which reads the session date in an injected
+    `session_tz` (a bound without a zone is refused). `now` is required: nothing reads a clock.
+  - `merge_spans` / `tape_spans`: closed time spans merged so a batch reads its bars once per
+    merged span. (honesty-stats' `purged_cv.merge_spans` merges integer index spans and joins
+    adjacent ones; time spans join only on overlap, and market-ports imports no stats package.)
+  - Over a `(ts, high, low)` path: `first_touch` (minutes to the first bar where a running
+    excursion reaches its barrier), `signal_excursions` (an `Excursions(mfe_pct, mae_pct,
+    time_to_favorable_min)`, unrounded) and `barrier_outcome` (+1 / -1 / 0, None when both
+    barriers were reached). `side` is +1 or -1; anything else raises. A missing or non-positive
+    reference is None, never 0.
+- `market_ports.vwap`: the session VWAP. Typical price x volume over the bars that reported a
+  volume; a missing volume is weightless and uncounted, a 0-volume bar counted but weightless, and
+  no volume-bearing bar gives None (`session_vwap` returns the bar count beside it;
+  `vwap_series` is point-in-time).
+- An import-linter contract (`market-analytics-pure`): `labels`, `vwap` and `options` import no
+  I/O library and nothing from the provider layer.
+
 ## [0.13.0]
 
 ### Changed

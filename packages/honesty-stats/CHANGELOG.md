@@ -48,7 +48,8 @@ Departs from the earlier version on purpose (the parity run compared everything 
   used `state % n`, and the low k bits of a power-of-two LCG cycle with period 2^k: at a pool of
   2, 4, 8, ... lifts every resample drew each lift exactly once, every resample mean was the sample
   mean, and the bar sat ON the mean instead of above the sentinel's luck (too low at any even size).
-  Its bars therefore differ from the earlier version's at every size.
+  Its bars therefore differ from the earlier version's in general (not for a single lift, and not
+  where a pool so small has few distinct resample means that the percentile lands on the same one).
 - `mean_pairwise_rho` counts a pair it cannot correlate (too little overlap, a constant side, a
   non-finite outcome) as 0 in the mean. The earlier version averaged the measured pairs only, so 20
   trials with one identical pair and 189 unmeasured ones read as `rho_bar = 1` and ONE effective

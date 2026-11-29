@@ -6,6 +6,33 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.6.0]
+
+### Added
+
+- `platform_kit.daemon`, the run-loop kit for a long-running worker process. Every gate, clock,
+  logger, liveness hook and event name is the caller's.
+  - `daemon.heartbeat` (stdlib): `HeartbeatFile(path, min_interval_s=, on_beat=)`, the liveness file
+    a healthcheck reads. `beat()` is throttled and never raises; a failed write and a failed hook
+    are counted (`write_failures`, `hook_failures`) and the first of each is logged. `start_task()`
+    spawns the async ticker on the RUNNING loop only (a ticker on a loop that never runs would never
+    beat) and holds the task. `age_s(path)` and `python -m platform_kit.daemon.heartbeat PATH
+    MAX_AGE_S` (0 fresh, 1 stale, 2 absent or unreadable) are the staleness check.
+  - `daemon.requeue` (stdlib): `requeue_failed(pending, buffer, failed_keys, failed_items,
+    max_items=)`, a failed write batch put back ahead of newer rows, the oldest dropped first and
+    counted.
+  - `daemon.loop` (`[daemon]`): `run_forever(run_once, gate=, secs_to_open=, log=, beat=)`, capped
+    exponential backoff and a failure ceiling that raises the last failure, on tenacity. A shut
+    gate does not forgive a failure streak. `beat` has no default: pass None only when the process
+    proves its liveness another way.
+  - `daemon.contention` (`[daemon]`): `retry_contention(fn, on_retry=, on_giveup=)`, a bounded
+    full-jitter retry on the contention SQLSTATEs and the wire desync, the original exception
+    re-raised on give-up; `RetryEvent`, `contention_wait()`. A raising hook is logged and ignored.
+- `sqlkit.is_contention` / `sqlkit.is_wire_desync` (stdlib), with `CONTENTION_SQLSTATES` (55P03,
+  40001, 40P01) and `WIRE_DESYNC_MARKERS`: the two error classes a new attempt can clear, read by
+  duck typing so no driver is needed.
+- The `daemon` extra: `tenacity>=9.0`.
+
 ## [0.5.2]
 
 ### Changed
