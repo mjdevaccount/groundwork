@@ -51,6 +51,7 @@ from typing import TYPE_CHECKING, Any, cast
 import pluggy
 from pydantic import BaseModel
 
+from content_data.golden import Golden
 from content_data.registry import hookspecs, kinds
 from content_data.registry.hookspecs import PROJECT
 from platform_kit import plugins as _ep
@@ -90,11 +91,13 @@ class SourceKind:
 class PromptPacks:
     """A directory of prompt packs a pack contributes (kind `content_prompt_packs`): `name` is its
     key in the pack's manifest, `root` holds `<feature.action>/pack.yaml` (llm-ports' frozen-sha
-    packs). Replaces the deprecated `register_packs` hook."""
+    packs). Replaces the deprecated `register_packs` hook. `golden` (content 1.4) is the golden
+    harness's hand-off per pack id (`content_data.golden.Golden`); None = the manifests say it all."""
 
     name: str
     root: Path
     kind: str = PROMPT_PACKS
+    golden: Mapping[str, Golden] | None = None
 
 
 @dataclass(frozen=True)
