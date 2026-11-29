@@ -24,6 +24,8 @@ Each module answers one way a reported result can mislead:
 - `snooping` and `mcs` (`[arch]` extra): SPA, StepM and the Model Confidence Set over models graded
   on the same rows.
 - `agreement`: chance-corrected agreement of two labellers.
+- `baseline`: a hit rate over the rate luck earns on the same items (an independence or a placebo
+  baseline), with a cluster-bootstrap interval.
 - `forecast`: proper scores of probability forecasts, skill over a reference, a time-ordered replay.
 - `basic`: the small-sample pieces under them (Wilson interval, Brier score, t interval, Sharpe ratio).
 
@@ -43,6 +45,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from honesty_stats import (
         agreement,
+        baseline,
         basic,
         cluster_auc,
         conformal,
@@ -67,6 +70,7 @@ if TYPE_CHECKING:
 _SUBMODULES = frozenset(
     {
         "agreement",
+        "baseline",
         "basic",
         "cluster_auc",
         "conformal",
@@ -91,6 +95,7 @@ _SUBMODULES = frozenset(
 __all__ = [
     "__version__",
     "agreement",
+    "baseline",
     "basic",
     "cluster_auc",
     "conformal",
