@@ -223,7 +223,7 @@ ignore_missing_imports = true
 
 # learn-kit's adapters import these fitting libraries, which ship no inline types.
 [[tool.mypy.overrides]]
-module = ["sklearn.*", "venn_abers.*", "optuna_dashboard.*"]
+module = ["sklearn.*", "venn_abers.*", "optuna_dashboard.*", "sksurv.*"]
 ignore_missing_imports = true
 
 # content-data's Gmail source rides the Google API client and its transport, which ship no types.
@@ -307,6 +307,8 @@ source_modules = [
     "learn_kit.identity",
     "learn_kit.lifecycle",
     "learn_kit.weights",
+    "learn_kit.hazard",
+    "learn_kit.shrinkage",
     "learn_kit.loop",
     "learn_kit.registry",
     "learn_kit.stores",
@@ -321,7 +323,7 @@ source_modules = [
     "learn_kit.forecast.combine",
 ]
 as_packages = false
-forbidden_modules = ["sklearn", "venn_abers", "river", "optuna", "optuna_dashboard", "sqlalchemy", "numpy", "scipy", "pandas"]
+forbidden_modules = ["sklearn", "venn_abers", "river", "optuna", "optuna_dashboard", "sksurv", "sqlalchemy", "numpy", "scipy", "pandas"]
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
@@ -333,6 +335,7 @@ modules = [
     "learn_kit.adapters.venn_abers",
     "learn_kit.adapters.river",
     "learn_kit.adapters.optuna",
+    "learn_kit.adapters.sksurv",
 ]
 
 # market_ports sits on the floor alone: a market-data library needs no service platform and no pack.

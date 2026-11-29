@@ -1,11 +1,11 @@
 [project]
 name = "learn-kit"
-version = "0.2.0"
-description = "The fit side of model evaluation: one gate, one run ledger and one loop runner for learning loops, earned weights, a promoted candidate's lifecycle rules, a test fingerprint, labelled-example readers, and probability calibrators, a verbal-confidence map and forecast combiners, with scikit-learn, venn-abers, River and Optuna behind extras."
+version = "0.3.0"
+description = "The fit side of model evaluation: one gate, one run ledger and one loop runner for learning loops, earned weights, a promoted candidate's lifecycle rules, a test fingerprint, a discrete-time hazard from censored spells, hierarchical empirical-Bayes shrinkage of rates and means, labelled-example readers, and probability calibrators, a verbal-confidence map and forecast combiners, with scikit-learn, venn-abers, River, Optuna and scikit-survival behind extras."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"
-keywords = ["machine-learning", "calibration", "forecast-combination", "learning-loop", "model-registry", "isotonic-regression", "hyperparameter-search"]
+keywords = ["machine-learning", "calibration", "forecast-combination", "learning-loop", "model-registry", "isotonic-regression", "hyperparameter-search", "survival-analysis", "empirical-bayes"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -38,12 +38,14 @@ sklearn = ["scikit-learn>=1.9"]
 venn-abers = ["venn-abers>=1.5.4", "scikit-learn>=1.9"]
 # `adapters.river`: the online logit-pool Combiner.
 river = ["river>=0.26"]
+# `adapters.sksurv`: Harrell's concordance of a discrete-time hazard fit.
+sksurv = ["scikit-survival>=0.28"]
 # `adapters.optuna`: walk-forward hyperparameter search for a Combiner, and its SQL journal storage
 # (Optuna brings SQLAlchemy).
 optuna = ["optuna>=4.0"]
 # `adapters.optuna.serve_dashboard` / `dashboard_app`: the on-demand study UI. Pulls bottle; not in `all`.
 optuna-dashboard = ["optuna-dashboard>=0.17", "optuna>=4.0"]
-all = ["learn-kit[sklearn,venn-abers,river,optuna]"]
+all = ["learn-kit[sklearn,venn-abers,river,optuna,sksurv]"]
 
 [build-system]
 requires = ["hatchling>=1.27"]
