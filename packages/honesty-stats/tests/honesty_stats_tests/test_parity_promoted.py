@@ -35,6 +35,7 @@ from honesty_stats import (
     snooping,
     trials,
 )
+from honesty_stats_tests._synth import ar1, tape
 from honesty_stats_tests.test_parity import canon, close
 
 if TYPE_CHECKING:
@@ -94,24 +95,11 @@ def _coverage(impl: Impl) -> object:
     return out
 
 
-def _tape(rng: random.Random, n_clusters: int, per: int, signal: float) -> tuple[list[float], list[int], list[int]]:
-    p: list[float] = []
-    y: list[int] = []
-    c: list[int] = []
-    for k in range(n_clusters):
-        for _ in range(per):
-            lab = rng.random() < 0.5
-            p.append(rng.gauss(signal if lab else 0.0, 1.0))
-            y.append(int(lab))
-            c.append(k)
-    return p, y, c
-
-
 def _cluster_auc(impl: Impl) -> object:
     rng = _rng(3)
     out = []
     for n_clusters, signal in ((5, 1.0), (12, 0.8), (20, 0.0)):
-        p, y, c = _tape(rng, n_clusters, 15, signal)
+        p, y, c = tape(rng, n_clusters, 15, signal)
         out.append(impl.cluster_bootstrap_auc(p, y, c, n_boot=300))
         out.append(impl.cluster_bootstrap_auc(p, y, c, n_boot=300, strata=[k % 3 for k in c]))
     return out
@@ -126,13 +114,6 @@ def _trials(impl: Impl) -> object:
         [list(base), list(base), [1.0] * 120],
     ]
     return [impl.effective_trials(g) for g in grids]
-
-
-def _ar1(rng: random.Random, n: int, phi: float) -> list[float]:
-    x = [rng.gauss(0.0, 1.0)]
-    for _ in range(n - 1):
-        x.append(phi * x[-1] + rng.gauss(0.0, 1.0))
-    return x
 
 
 def _rank(impl: Impl) -> object:
@@ -156,16 +137,16 @@ def _dependence(impl: Impl) -> object:
     rng = _rng(9)
     out: list[object] = []
     for n, phi in ((12, 0.9), (60, 0.0), (200, 0.5), (500, 0.9)):
-        xs = _ar1(rng, n, phi)
-        ys = _ar1(rng, n, phi / 2)
+        xs = ar1(rng, n, phi)
+        ys = ar1(rng, n, phi / 2)
         out.append([impl.effective_n_pair(xs, ys, 16), impl.effective_n_mean(xs, 16), impl.optimal_block_length(xs)])
     return out
 
 
 def _dependence_arch(impl: Impl) -> object:
     rng = _rng(13)
-    xs = _ar1(rng, 150, 0.6)
-    blocks = [_ar1(rng, 10, 0.4) for _ in range(8)]
+    xs = ar1(rng, 150, 0.6)
+    blocks = [ar1(rng, 10, 0.4) for _ in range(8)]
     return [impl.stationary_bootstrap_mean_ci(xs, n_boot=400), impl.block_bootstrap_mean_ci(blocks, n_boot=400)]
 
 

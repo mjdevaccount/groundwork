@@ -10,6 +10,7 @@ pytest.importorskip("arch")
 
 from honesty_stats import dependence as dep
 from honesty_stats import snooping as sn
+from honesty_stats_tests import _synth
 
 
 def _cols(specs: list[tuple[float, float]], t: int, seed: int = 42) -> list[list[float]]:
@@ -18,11 +19,7 @@ def _cols(specs: list[tuple[float, float]], t: int, seed: int = 42) -> list[list
 
 
 def _ar1(n: int, phi: float, seed: int = 1) -> list[float]:
-    rng = random.Random(seed)
-    x = [rng.gauss(0.0, 1.0)]
-    for _ in range(n - 1):
-        x.append(phi * x[-1] + rng.gauss(0.0, 1.0))
-    return x
+    return _synth.ar1(random.Random(seed), n, phi)
 
 
 def test_spa_rejects_when_a_model_clearly_beats_the_benchmark() -> None:

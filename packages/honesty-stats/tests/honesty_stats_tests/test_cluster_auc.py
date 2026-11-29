@@ -9,22 +9,13 @@ import pytest
 from scipy.stats import mannwhitneyu
 
 from honesty_stats.cluster_auc import MIN_CLUSTERS, auc, cluster_bootstrap_auc
+from honesty_stats_tests import _synth
 
 
 def _tape(
     n_clusters: int, *, per: int = 20, signal: float = 1.0, seed: int = 1
 ) -> tuple[list[float], list[int], list[int]]:
-    rng = random.Random(seed)
-    p: list[float] = []
-    y: list[int] = []
-    c: list[int] = []
-    for k in range(n_clusters):
-        for _ in range(per):
-            lab = rng.random() < 0.5
-            p.append(rng.gauss(signal if lab else 0.0, 1.0))
-            y.append(int(lab))
-            c.append(k)
-    return p, y, c
+    return _synth.tape(random.Random(seed), n_clusters, per, signal)
 
 
 def test_the_point_estimate_is_the_mann_whitney_auc() -> None:

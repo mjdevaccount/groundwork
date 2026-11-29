@@ -8,14 +8,11 @@ import random
 import pytest
 
 from honesty_stats import dependence as dep
+from honesty_stats_tests import _synth
 
 
 def ar1(n: int, phi: float, seed: int = 1) -> list[float]:
-    rng = random.Random(seed)
-    x = [rng.gauss(0.0, 1.0)]
-    for _ in range(n - 1):
-        x.append(phi * x[-1] + rng.gauss(0.0, 1.0))
-    return x
+    return _synth.ar1(random.Random(seed), n, phi)
 
 
 RAMP = [float(i) for i in range(200)]
