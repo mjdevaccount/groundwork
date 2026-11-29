@@ -13,6 +13,33 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   `TYPE_CHECKING` block. Each import is a runtime import again, so pydantic `TypeAdapter`, serialisers
   and `dataclasses` introspection read the annotations. No other change.
 
+## [0.5.1]
+
+### Added
+
+- `Packs.pins`: each LOADED pack's further-contract pins (its manifest's `contracts`, parsed), by
+  pack then contract id. The host's `contracts=` checks only the pins a pack wrote; a contract's own
+  check reads `pins` to refuse a contribution of its kinds from a pack that pinned nothing
+  (content-data's `contract.check`). Defaults to empty, so a `Packs(...)` built by hand still works.
+
+## [0.5.0]
+
+### Added
+
+- `packs.survey` / `load_packs` take `contracts=` (id -> `ContractVersion`): the FURTHER contracts
+  this host speaks (pack-contracts contract 1.1). Step `manifest` refuses a pack whose `contracts`
+  pin the host does not satisfy, or whose id it does not speak, by name, in the report, the boot
+  log and `list`. The default speaks none, so a pin fails closed until the host names its contract.
+- `python -m platform_kit.packs list --speaks ID=MAJOR.MINOR` (an id named twice is a usage error).
+- `packs.SurveyOptions`: `survey`'s keyword arguments but `pin`, as a TypedDict; `load_packs(*, pin, **options)`
+  forwards them, so the two signatures are written once (callers are unchanged).
+- `contracts=None` raises `TypeError`: `pack_contracts` reads `None` as "skip the pin check" (a tool
+  with no host), and the loader is always a host.
+
+### Changed
+
+- The `[packs]` extra names `pack-contracts-v0.2.0` (contract 1.1); primitives-kit-v0.1.0 as before.
+
 ## [0.4.3]
 
 ### Added

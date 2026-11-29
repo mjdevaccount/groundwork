@@ -30,6 +30,12 @@ nobody provides, or is left out by the allow-list is refused before any of its c
   unmet.
 - **The registered keys equal the manifest's `provides`.** This is what tier `loads` claims, and it
   keeps the manifest honest: the pre-import merge is only as good as the declarations it reads.
+- **A further contract is the host's to speak, and the default speaks none.** A pack on
+  pack-contracts 1.1 may pin further contracts a library defines (`contracts = {content = "1.0"}`).
+  The host passes the ones it speaks (`contracts={"content": CONTENT_CONTRACT}`); step `manifest`
+  refuses a pin the host does not satisfy, or an id it does not speak, by name, in the report and in
+  `list` (`--speaks ID=MAJOR.MINOR`). A host that names nothing refuses every pin: a guard that
+  defaulted open would let a pack written for content 2.0 load on a 1.x host without a word.
 
 ## Decision: report everything, raise at boot
 
