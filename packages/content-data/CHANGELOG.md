@@ -11,15 +11,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Added
 
 - `content_data.contract`: the CONTENT contract 1.0 (id `content`), a further contract on
-  pack-contracts 1.1. `SPEAKS` for `load_packs(contracts=)`, `KINDS`, `check(contributions, owner)`
-  (every `content_*` contribution held to its kind; an unknown `content_*` kind or a wrong type
-  refuses by key and pack), and its own append-only ledger `contract-ledger.json`, held by
+  pack-contracts 1.1. `SPEAKS` for `load_packs(contracts=)`, `KINDS`, `check(report)` (every
+  `content_*` contribution of a pack report held to its kind; refused by key and pack: an unknown
+  `content_*` kind, a contribution with no owning pack, a pack that pins no `content` or a pin
+  this host does not satisfy or older than the kind, a wrong type, a `SourceKind` whose name is
+  not its key, a relative `PromptPacks.root`), and its own append-only ledger, held by
   `pack_contracts.surface.verify_ledger` with this contract's `evolution_errors`
   (`python -m content_data.contract surface|verify`). 1.0 ships only the kinds with a producer and
-  a consumer today: `content_config`, `content_source_kind`, `content_prompt_packs`.
-- The PACK path: `plugins.discover` / `loader.load` / `configs.load_config` take `contributions=`
-  and `owner=` (a `platform_kit.packs` report's). A `SourceKind` (now carrying `kind`) and the new
-  `PromptPacks` value type arrive under the same checks and duplicate refusal as the hooks.
+  a consumer today: `content_config`, `content_source_kind`, `content_prompt_packs`. No tier in
+  the ledger until something reads one. A value kind's surface (`content_data.contract_shape`) is
+  its class, `frozen`, and its fields IN ORDER with resolved, qualified annotations, `kw_only` and
+  the default's (or factory's) value: a minor may only append defaulted fields.
+- The PACK path: `plugins.discover` / `loader.load` / `configs.load_config` take `pack_report=`
+  (a `platform_kit.packs` report), held by `contract.check`. A `SourceKind` (now carrying `kind`)
+  and the new `PromptPacks` value type arrive under the same checks and duplicate refusal as the
+  hooks. `plugins.checked_kind` / `checked_root` are the one check both paths run.
 - `Plugins.via_hooks`: every plugin but the core's built-in still registering through the
   deprecated hooks -- the adoption telemetry a host logs at boot.
 - `content_data.gate`: absence as a value (`absent`, `is_absent`, `gated`, `absent_prose`,
@@ -33,7 +39,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
-- Depends on `platform-kit[packs,plugins]` at `platform-kit-v0.5.0` (brings pack-contracts 0.2.0).
+- Depends on `platform-kit[packs,plugins]` at `platform-kit-v0.5.1` (`Packs.pins`; brings
+  pack-contracts 0.2.0).
 
 ## [0.4.0]
 

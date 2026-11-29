@@ -53,18 +53,21 @@ The host speaks it, and holds what the packs contributed to its kinds:
 
 ```python
 report = load_packs(pin=pin, contracts=SPEAKS)
-found = check(report.contributions, report.owner)
-registry = loader.load(path, base=..., spec=..., pin="", contributions=report.contributions, owner=report.owner)
+found = check(report)          # every content_* contribution, held to its kind and its pack's pin
+registry = loader.load(path, base=..., spec=..., pin="", pack_report=report)   # runs check() itself
 ```
 
-A pack's DEPTH is the set of kinds it provides. 1.0 ships only the three kinds that have a producer
-and a consumer today -- `content_config`, `content_source_kind` (a `SourceKind`) and
-`content_prompt_packs` (a `PromptPacks` root) -- each `core`. A further kind enters in the MINOR whose
-adoption step first uses it; a minor only adds (a kind, a defaulted field, optional promoted to
-core), anything else is a major, and the ledger (`contract-ledger.json`, held by pack-contracts'
-one rule) refuses it. The `content_data` hooks (`register_sources`, `register_packs`) still work and
-are DEPRECATED: `Plugins.via_hooks` names every plugin still on them, the warning arrives once the
-hosts have moved, and the hooks go at 1.0.0.
+A pack's DEPTH is the set of kinds it provides; the contract forces no pack to provide any. 1.0
+ships only the three kinds that have a producer and a consumer today -- `content_config`,
+`content_source_kind` (a `SourceKind`) and `content_prompt_packs` (a `PromptPacks` root). A
+further kind enters in the MINOR whose adoption step first uses it. A pack that contributes a
+`content_*` kind must pin `content` in its manifest (`check` refuses it otherwise, and refuses a pin
+older than the kind). A minor only adds (a kind whose `since` is that minor, a defaulted field
+APPENDED to a value type); anything else -- a class swapped, a field moved, re-typed or
+re-defaulted, a Protocol member changed -- is a major, and the ledger (`contract-ledger.json`, held
+by pack-contracts' one rule) refuses it. The `content_data` hooks (`register_sources`,
+`register_packs`) still work and are DEPRECATED: `Plugins.via_hooks` names every plugin still on
+them, the warning arrives once the hosts have moved, and the hooks go at 1.0.0.
 
 ## Rules it keeps
 

@@ -3,27 +3,40 @@
 A content pack is a pack-contracts pack (manifest + plugin, one hook) that pins this contract in its
 manifest, `contracts = {content = "1.0"}`, and contributes through pack-contracts' one hook. Each
 capability is a contribution KIND: a slug, the Protocol or frozen value type a contribution of that
-kind must be, its tier, and the content-contract version that added it. A pack's DEPTH is the set
-of kinds it provides; a shallow pack provides the core, a deep one adds optional kinds. A kind a
-pack uses but another provides is a manifest `needs`, as for any pack-contracts key.
+kind must be, and the content-contract version that added it. A pack's DEPTH is the set of kinds
+it provides; a shallow pack provides a few, a deep one more. A kind a pack uses but another provides
+is a manifest `needs`, as for any pack-contracts key.
 
-    report = load_packs(pin=pin, contracts=SPEAKS)             # the host speaks this contract
-    found = check(report.contributions, report.owner)          # every content_* contribution, held to its kind
+    report = load_packs(pin=pin, contracts=SPEAKS)   # the host speaks this contract
+    found = check(report)                            # every content_* contribution, held to its kind
+    loaded = load_config(cfg, spec=Spec, packs=report)   # the pack path runs check() itself
 
 Kinds in 1.0 (each already has a producer and a consumer; a kind enters the contract in the MINOR
 whose adoption step first uses it, never as a guess frozen in a ledger):
 
-    content_config         core   `registry.configs.ContentConfig`: the domain's content.yaml, model, built-ins
-    content_source_kind    core   `registry.plugins.SourceKind`: a `kind:` content.yaml may name (was a hook)
-    content_prompt_packs   core   `registry.plugins.PromptPacks`: a prompt-pack root (was a hook)
+    content_config         `registry.configs.ContentConfig`: the domain's content.yaml, model, built-ins
+    content_source_kind    `registry.plugins.SourceKind`: a `kind:` content.yaml may name (was a hook)
+    content_prompt_packs   `registry.plugins.PromptPacks`: a prompt-pack root (was a hook)
+
+NO TIER IN THE LEDGER (yet). The design names kinds both proofs need "core" and kinds only the deep
+pack needs "optional"; the contract itself forces no pack to provide any kind (depth IS the set a
+pack provides), and nothing reads a tier. A field nobody reads would be frozen into an append-only
+ledger as a promise nobody keeps, so the tier enters in the minor that adds its first optional
+kind AND the host-side reader that acts on it.
+
+A PACK MUST PIN THIS CONTRACT to contribute its kinds. `check(report)` reads a pack report
+(`platform_kit.packs.Packs`: contributions, owner, pins) and refuses a `content_*` contribution
+from a pack whose manifest pins no `content` (the host's range check only sees pins a pack WROTE),
+or whose pin is older than the kind (a pack pinning 1.0 cannot use a kind that arrived in 1.1).
 
 VERSIONING: `CONTENT_CONTRACT` is `MAJOR.MINOR` on its own committed ledger (`contract-ledger.json`),
 held by pack-contracts' rule (`pack_contracts.surface.verify_ledger` with this module's
-`evolution_errors`). A MINOR only adds: a new kind, a DEFAULTED field on a value type, an optional
-kind promoted to core. Everything else is a MAJOR: a kind removed, renamed or re-typed, a Protocol
-member added or changed (a runtime Protocol cannot hold an optional member, so new depth inside a
-capability is a NEW kind), a field's type or default changed. A pack's pin is a range (`1.2` = at
-least 1.2, below 2.0), checked by the pack loader before any pack code runs.
+`evolution_errors`). A MINOR only adds: a new kind (its `since` the new version), a DEFAULTED field
+APPENDED to a value type. Everything else is a MAJOR: a kind removed, renamed or re-typed (its
+class), a Protocol member added or changed (a runtime Protocol cannot hold an optional member, so
+new depth inside a capability is a NEW kind), a field moved, re-typed or re-defaulted
+(`content_data.contract_shape`). A pack's pin is a range (`1.2` = at least 1.2, below 2.0), checked
+by the pack loader before any pack code runs.
 
 `python -m content_data.contract surface` prints the live entry the ledger must end with.
 """
@@ -31,17 +44,18 @@ least 1.2, below 2.0), checked by the pack loader before any pack code runs.
 from __future__ import annotations
 
 import argparse
-import dataclasses
 import json
 import sys
 from dataclasses import dataclass
+from pathlib import Path
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Protocol
 
+from content_data.contract_shape import shape_errors, shape_surface
 from content_data.registry import configs, plugins
 from content_data.registry.loader import ContentRegistryError
-from pack_contracts.contract import ContractVersion
-from pack_contracts.surface import load_ledger, protocol_surface, verify_ledger
+from pack_contracts.contract import ContractVersion, satisfies
+from pack_contracts.surface import load_ledger, verify_ledger
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -54,6 +68,7 @@ __all__ = [
     "PREFIX",
     "SPEAKS",
     "Kind",
+    "PackReport",
     "check",
     "evolution_errors",
     "ledger_errors",
@@ -69,16 +84,15 @@ SPEAKS: Mapping[str, ContractVersion] = MappingProxyType({CONTRACT_ID: CONTENT_C
 #: every kind of this contract starts with it; a `content_*` kind not in KINDS is refused
 PREFIX = "content_"
 LEDGER_RESOURCE = "contract-ledger.json"
-Tier = Literal["core", "optional"]
+Key = tuple[str, str]
 
 
 @dataclass(frozen=True)
 class Kind:
-    """One capability: its slug, tier, the version that added it, and the type a contribution of it
-    must be (a runtime-checkable Protocol, or a frozen dataclass value type)."""
+    """One capability: its slug, the version that added it, and the type a contribution of it must
+    be (a runtime-checkable Protocol, or a frozen dataclass value type)."""
 
     name: str
-    tier: Tier
     since: ContractVersion
     shape: type
 
@@ -87,56 +101,91 @@ KINDS: Mapping[str, Kind] = MappingProxyType(
     {
         k.name: k
         for k in (
-            Kind(configs.KIND, "core", ContractVersion(1, 0), configs.ContentConfig),
-            Kind(plugins.SOURCE_KIND, "core", ContractVersion(1, 0), plugins.SourceKind),
-            Kind(plugins.PROMPT_PACKS, "core", ContractVersion(1, 0), plugins.PromptPacks),
+            Kind(configs.KIND, ContractVersion(1, 0), configs.ContentConfig),
+            Kind(plugins.SOURCE_KIND, ContractVersion(1, 0), plugins.SourceKind),
+            Kind(plugins.PROMPT_PACKS, ContractVersion(1, 0), plugins.PromptPacks),
         )
     }
 )
 
 
-def check(
-    contributions: Mapping[tuple[str, str], object], owner: Mapping[tuple[str, str], str] | None = None
-) -> dict[str, dict[str, object]]:
-    """Every `content_*` contribution, by kind then name, each held to its kind; other kinds are not
-    this contract's. Raises ContentRegistryError naming the key (and its pack, from `owner`) for a
-    kind this contract does not define or a contribution that is not its kind's type."""
-    own = owner or {}
+class PackReport(Protocol):
+    """What `check` reads of a pack report; `platform_kit.packs.Packs` (0.5.1+) conforms."""
+
+    @property
+    def contributions(self) -> Mapping[Key, object]: ...
+    @property
+    def owner(self) -> Mapping[Key, str]: ...
+    @property
+    def pins(self) -> Mapping[str, Mapping[str, ContractVersion]]: ...
+
+
+def _refusal(key: Key, pack: str | None, why: str) -> ContentRegistryError:
+    who = f" (pack {pack!r})" if pack is not None else ""
+    return ContentRegistryError(f"{key[0]}/{key[1]}{who}: {why}")
+
+
+def _held(key: Key, thing: object, pack: str) -> object:
+    """One contribution held to its kind's type and checks, as the hook path holds the same thing."""
+    kind, name = key
+    if kind == configs.KIND:
+        configs.configs({key: thing}, {key: pack})  # the deep check: the file exists, the model is a SourceBase
+        return thing
+    shape = KINDS[kind].shape
+    if not isinstance(thing, shape):
+        raise _refusal(key, pack, f"a {type(thing).__name__}, not a {shape.__name__}")
+    try:
+        if isinstance(thing, plugins.SourceKind):
+            if thing.name != name:
+                raise _refusal(key, pack, f"names kind {thing.name!r}")
+            return plugins.checked_kind(pack, thing)
+        if isinstance(thing, plugins.PromptPacks):
+            if not Path(thing.root).is_absolute():  # resolved against the CWD, it would move with the process
+                raise _refusal(key, pack, f"root {thing.root} is not absolute")
+            plugins.checked_root(pack, thing.root)
+    except plugins.ContentPluginError as exc:
+        raise _refusal(key, pack, str(exc)) from exc
+    return thing
+
+
+def _pin_errors(key: Key, pack: str, pins: Mapping[str, ContractVersion], since: ContractVersion) -> str | None:
+    pin = pins.get(CONTRACT_ID)
+    if pin is None:
+        return (
+            f"the pack's manifest pins no {CONTRACT_ID!r} contract "
+            f'(`[contracts] {CONTRACT_ID} = "{CONTENT_CONTRACT}"`), so nothing checked it against this host'
+        )
+    if not satisfies(CONTENT_CONTRACT, pin):
+        return f"pins {pin}; this host speaks {CONTENT_CONTRACT}"
+    if pin < since:
+        return f"kind {key[0]!r} arrived in {since}; the pack pins {pin}"
+    return None
+
+
+def check(report: PackReport) -> dict[str, dict[str, object]]:
+    """Every `content_*` contribution of `report`, by kind then name, each held to its kind (a
+    `SourceKind` comes back attributed to its pack); other kinds are not this contract's. Raises
+    ContentRegistryError naming the key and its pack for: a kind this contract does not define, a
+    contribution with no owning pack, a pack that pins no `content` or a pin this host does not
+    satisfy or that predates the kind, and a contribution that is not its kind's type or fails its
+    kind's checks."""
     out: dict[str, dict[str, object]] = {}
-    for key, thing in sorted(contributions.items(), key=lambda kv: kv[0]):
-        kind, name = key
-        if not kind.startswith(PREFIX):
+    for key, thing in sorted(report.contributions.items(), key=lambda kv: kv[0]):
+        if not key[0].startswith(PREFIX):
             continue
-        who = f" (pack {own[key]!r})" if key in own else ""
-        spec = KINDS.get(kind)
+        pack = report.owner.get(key)
+        if pack is None:
+            raise _refusal(key, None, "no owning pack (not from a pack report)")
+        spec = KINDS.get(key[0])
         if spec is None:
-            raise ContentRegistryError(
-                f"{kind}/{name}{who}: content contract {CONTENT_CONTRACT} has no kind {kind!r} (kinds: {sorted(KINDS)})"
+            raise _refusal(
+                key, pack, f"content contract {CONTENT_CONTRACT} has no kind {key[0]!r} (kinds: {sorted(KINDS)})"
             )
-        if kind == configs.KIND:
-            configs.configs({key: thing}, own)  # the deep check: the file exists, the model is a SourceBase
-        elif not isinstance(thing, spec.shape):
-            raise ContentRegistryError(f"{kind}/{name}{who}: a {type(thing).__name__}, not a {spec.shape.__name__}")
-        out.setdefault(kind, {})[name] = thing
+        why = _pin_errors(key, pack, report.pins.get(pack, {}), spec.since)
+        if why is not None:
+            raise _refusal(key, pack, why)
+        out.setdefault(key[0], {})[key[1]] = _held(key, thing, pack)
     return out
-
-
-def _value_surface(shape: type) -> dict[str, dict[str, Any]]:
-    out: dict[str, dict[str, Any]] = {}
-    for f in dataclasses.fields(shape):
-        entry: dict[str, Any] = {"annotation": str(f.type), "required": True}
-        if f.default is not dataclasses.MISSING:
-            entry |= {"required": False, "default": repr(f.default)}
-        elif f.default_factory is not dataclasses.MISSING:
-            entry |= {"required": False, "default": f"{getattr(f.default_factory, '__name__', '?')}()"}
-        out[f.name] = entry
-    return out
-
-
-def _shape_surface(shape: type) -> dict[str, Any]:
-    if dataclasses.is_dataclass(shape):
-        return {"value": _value_surface(shape)}
-    return {"protocol": protocol_surface(shape)[shape.__name__]}
 
 
 def live_surface() -> dict[str, Any]:
@@ -144,10 +193,7 @@ def live_surface() -> dict[str, Any]:
     return {
         "contract": str(CONTENT_CONTRACT),
         "id": CONTRACT_ID,
-        "kinds": {
-            n: {"tier": k.tier, "since": str(k.since), "shape": _shape_surface(k.shape)}
-            for n, k in sorted(KINDS.items())
-        },
+        "kinds": {n: {"since": str(k.since), "shape": shape_surface(k.shape)} for n, k in sorted(KINDS.items())},
     }
 
 
@@ -163,31 +209,24 @@ def evolution_errors(old: Mapping[str, Any], new: Mapping[str, Any]) -> list[str
             continue
         if now["since"] != was["since"]:
             errors.append(f"kind {name!r}: since changed {was['since']} -> {now['since']}")
-        if now["tier"] != was["tier"] and (was["tier"], now["tier"]) != ("optional", "core"):
-            errors.append(
-                f"kind {name!r}: tier {was['tier']} -> {now['tier']} (a minor only promotes optional to core)"
-            )
-        errors += _shape_errors(name, was["shape"], now["shape"])
-    return errors
-
-
-def _shape_errors(name: str, was: Mapping[str, Any], now: Mapping[str, Any]) -> list[str]:
-    if set(was) != set(now):
-        return [f"kind {name!r}: its shape changed between a Protocol and a value type"]
-    if "protocol" in was:
-        return [] if was == now else [f"kind {name!r}: a Protocol member was added, removed or changed"]
-    old_f, new_f = was["value"], now["value"]
-    errors = [f"kind {name!r}: field {f!r} was removed or changed" for f, d in old_f.items() if new_f.get(f) != d]
-    added = sorted(f for f, d in new_f.items() if f not in old_f and d["required"])
-    if added:
-        errors.append(f"kind {name!r}: new required fields {added} (a minor adds only defaulted ones)")
+        errors += shape_errors(name, was["shape"], now["shape"])
+    errors += [
+        f"kind {name!r}: new in {new['contract']} but since {now['since']}"
+        for name, now in new["kinds"].items()
+        if name not in old["kinds"] and now["since"] != new["contract"]
+    ]
     return errors
 
 
 def ledger_errors(entries: Sequence[Mapping[str, Any]] | None = None) -> list[str]:
     """The committed ledger (or `entries`) held to the rule and to the live surface; empty when it holds."""
     held = load_ledger("content_data", LEDGER_RESOURCE) if entries is None else entries
-    return verify_ledger(
+    errors = [
+        f"kind {n!r}: since {k.since} is newer than the contract {CONTENT_CONTRACT}"
+        for n, k in sorted(KINDS.items())
+        if k.since > CONTENT_CONTRACT
+    ]
+    return errors + verify_ledger(
         held,
         live_surface(),
         CONTENT_CONTRACT,

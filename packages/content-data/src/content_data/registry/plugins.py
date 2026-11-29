@@ -25,9 +25,11 @@ loader's boot read -- so a broken plugin is a crashed boot, never a source quiet
 THE PACK PATH, AND THE SHIM (content contract 1.0). A source kind and a pack root are now
 contribution KINDS of the content contract (`content_data.contract`): a pack registers a
 `SourceKind` as kind `content_source_kind` and a `PromptPacks` as kind `content_prompt_packs`
-through pack-contracts' one hook, and the host hands the pack report's `contributions` (and
-`owner`) to `discover()`. Both paths land in ONE `Plugins`, under the same checks and the same
-duplicate refusal, so a kind moved from a hook to a pack is the same kind. The two `content_data`
+through pack-contracts' one hook, and the host hands the pack REPORT to `discover(pack_report=)`, which
+holds it with `content_data.contract.check` (an unknown `content_*` kind, an unpinned pack and a
+wrong shape are refused there, as ContentRegistryError). Both paths land in ONE `Plugins`, under
+the same checks and the same duplicate refusal, so a kind moved from a hook to a pack is the same
+kind. The two `content_data`
 hooks are DEPRECATED and still work. 0.5.0 warns nobody: a warning before any host has moved
 would fail every consumer suite that runs `-W error`, and the strangler moves one host at a time.
 Instead `Plugins.via_hooks` names every plugin (but the core's own built-in) that still registered
@@ -44,7 +46,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from importlib import metadata
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import pluggy
 from pydantic import BaseModel
@@ -53,6 +55,9 @@ from content_data.registry import hookspecs, kinds
 from content_data.registry.hookspecs import PROJECT
 from platform_kit import plugins as _ep
 from platform_kit.registry import Registry
+
+if TYPE_CHECKING:
+    from content_data.contract import PackReport
 
 #: The core's own built-in plugin, registered first by every discover(): the built-in kinds.
 CORE_BUILTINS: tuple[tuple[str, object], ...] = ((kinds.__name__, kinds),)
@@ -109,7 +114,10 @@ def installed() -> frozenset[str]:
     return frozenset(ep.name for ep in metadata.entry_points(group=PROJECT))
 
 
-def _kind(plugin: str, k: SourceKind) -> SourceKind:
+def checked_kind(plugin: str, k: SourceKind) -> SourceKind:
+    """`k` held to a kind's rules (snake_case name, a pydantic attributes model with
+    `extra="forbid"`) and attributed to `plugin`. Raises ContentPluginError naming it."""
+
     def refuse(why: str) -> ContentPluginError:
         return ContentPluginError(PROJECT, plugin, "register", f"kind {k.name!r} {why}")
 
@@ -122,7 +130,8 @@ def _kind(plugin: str, k: SourceKind) -> SourceKind:
     return dataclasses.replace(k, plugin=plugin)
 
 
-def _root(plugin: str, root: object) -> Path:
+def checked_root(plugin: str, root: object) -> Path:
+    """`root` resolved, when it is a directory. Raises ContentPluginError naming `plugin`."""
     p = Path(str(root)).resolve()
     if not p.is_dir():
         raise ContentPluginError(PROJECT, plugin, "register", f"pack root {p} is not a directory")
@@ -130,37 +139,27 @@ def _root(plugin: str, root: object) -> Path:
 
 
 def _from_packs(
-    contributions: Mapping[tuple[str, str], object],
+    held: Mapping[str, Mapping[str, object]],
     owner: Mapping[tuple[str, str], str],
     kinds_by: dict[str, SourceKind],
     roots: dict[Path, str],
 ) -> None:
-    """The pack path: every `content_source_kind` / `content_prompt_packs` contribution, attributed
-    to its pack, under the hook path's checks and duplicate refusal."""
-    for key, thing in sorted(contributions.items(), key=lambda kv: kv[0]):
-        who = owner.get(key, f"pack:{key[1]}")
-        if key[0] == SOURCE_KIND:
-            if not isinstance(thing, SourceKind):
-                raise ContentPluginError(
-                    PROJECT, who, "register", f"{key} is a {type(thing).__name__}, not a SourceKind"
-                )
-            if thing.name != key[1]:
-                raise ContentPluginError(PROJECT, who, "register", f"{key} names kind {thing.name!r}")
-            if thing.name in kinds_by:
-                why = f"kind {thing.name!r} registered by both {kinds_by[thing.name].plugin!r} and {who!r}"
-                raise ContentPluginError(PROJECT, who, "duplicate", why)
-            kinds_by[thing.name] = _kind(who, thing)
-        elif key[0] == PROMPT_PACKS:
-            if not isinstance(thing, PromptPacks):
-                raise ContentPluginError(
-                    PROJECT, who, "register", f"{key} is a {type(thing).__name__}, not PromptPacks"
-                )
-            p = _root(who, thing.root)
-            if p in roots:
-                raise ContentPluginError(
-                    PROJECT, who, "duplicate", f"pack root {p} registered by both {roots[p]!r} and {who!r}"
-                )
-            roots[p] = who
+    """The pack path: `contract.check`'s held source kinds and prompt-pack roots (already checked,
+    a kind attributed to its pack), under the hook path's duplicate refusal."""
+    for thing in held.get(SOURCE_KIND, {}).values():
+        k = cast("SourceKind", thing)  # check() held every content_source_kind to SourceKind
+        if k.name in kinds_by:
+            why = f"kind {k.name!r} registered by both {kinds_by[k.name].plugin!r} and {k.plugin!r}"
+            raise ContentPluginError(PROJECT, k.plugin, "duplicate", why)
+        kinds_by[k.name] = k
+    for name, thing in held.get(PROMPT_PACKS, {}).items():
+        who = owner[(PROMPT_PACKS, name)]
+        p = Path(cast("PromptPacks", thing).root).resolve()  # check() held it to PromptPacks
+        if p in roots:
+            raise ContentPluginError(
+                PROJECT, who, "duplicate", f"pack root {p} registered by both {roots[p]!r} and {who!r}"
+            )
+        roots[p] = who
 
 
 def discover(
@@ -169,13 +168,13 @@ def discover(
     builtins: Sequence[tuple[str, object]] = (),
     extra: Iterable[tuple[str, object]] = (),
     entry_points: Callable[[], Iterable[Any]] | None = None,
-    contributions: Mapping[tuple[str, str], object] | None = None,
-    owner: Mapping[tuple[str, str], str] | None = None,
+    pack_report: PackReport | None = None,
 ) -> Plugins:
     """Load CORE_BUILTINS, the caller's `builtins`, `extra` (in-process plugins: tests), then the
-    pinned entry points; collect every kind and pack root; then the PACK path (`contributions`, a
-    `platform_kit.packs` report's, with its `owner`). Raises ContentPluginError on any load
-    failure, refusal or collision. A plugin but the core's built-in that registered through a hook
+    pinned entry points; collect every kind and pack root; then the PACK path (`pack_report`, a
+    `platform_kit.packs` report, held by `content_data.contract.check`). Raises ContentPluginError
+    on any load failure, hook refusal or collision, ContentRegistryError on a contribution the
+    contract refuses. A plugin but the core's built-in that registered through a hook
     is named in `via_hooks` (the pack path replaces the hooks)."""
     pm = pluggy.PluginManager(PROJECT)
     loaded = _ep.load(
@@ -201,11 +200,11 @@ def discover(
                     "duplicate",
                     f"kind {k.name!r} registered by both {kinds_by[k.name].plugin!r} and {name!r}",
                 )
-            kinds_by[k.name] = _kind(name, k)
+            kinds_by[k.name] = checked_kind(name, k)
         got_roots: Registry[object] = Registry("pack root", key=lambda r: str(Path(str(r)).resolve()))
         _ep.collect(pm, "register_packs", got_roots, loaded=one)
         for r in got_roots.values():
-            p = _root(name, r)
+            p = checked_root(name, r)
             if p in roots:
                 raise ContentPluginError(
                     PROJECT, name, "duplicate", f"pack root {p} registered by both {roots[p]!r} and {name!r}"
@@ -213,5 +212,8 @@ def discover(
             roots[p] = name
         if (got_kinds or got_roots) and name not in _CORE_NAMES:
             via_hooks.append(name)
-    _from_packs(contributions or {}, owner or {}, kinds_by, roots)
+    if pack_report is not None:
+        from content_data import contract  # contract imports this module: a local import
+
+        _from_packs(contract.check(pack_report), pack_report.owner, kinds_by, roots)
     return Plugins(kinds=kinds_by, pack_roots=tuple(roots), names=loaded.plugins, via_hooks=tuple(via_hooks))
