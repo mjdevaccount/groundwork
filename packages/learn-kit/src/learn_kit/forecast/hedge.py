@@ -13,7 +13,7 @@ or sources that each used the word once), and to `MAX_STRENGTH` (near-full pooli
 sources agree within noise.
 
 Invariants:
-    - Pure, standard library only.
+    - Pure: the standard library and honesty-stats.
     - Hedge text is compared normalised: case-folded, whitespace collapsed.
     - A word never seen resolved has no probability (None), never a guess.
 

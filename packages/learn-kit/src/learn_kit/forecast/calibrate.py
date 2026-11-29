@@ -11,7 +11,7 @@
   where no fitting library is installed.
 
 Invariants:
-    - Pure, standard library only; the fitting libraries live in adapters.
+    - Pure: the standard library and honesty-stats; the fitting libraries live in adapters.
     - A calibrated probability is always in [0, 1].
 
 Rationale: llm-ports ADR-0013.

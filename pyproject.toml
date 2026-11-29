@@ -281,13 +281,18 @@ source_modules = ["learn_kit"]
 forbidden_modules = ["primitives_kit", "platform_kit", "pack_contracts", "llm_ports", "content_data", "market_ports"]
 
 # A fitting library is an adapter's alone: the loop core and the forecast seams import none, so a
-# core-only install fits with the standard library (Platt, the hedge map, the pools) and applies a
-# map fitted elsewhere. A direct import only; the module-scope rule is test_core_imports.py.
+# core-only install fits with no fitting library (Platt, the hedge map, the pools; honesty-stats
+# brings numpy and scipy, which no core module imports directly) and applies a map fitted elsewhere. A direct import only; the module-scope rule is test_core_imports.py.
 [[tool.importlinter.contracts]]
 id = "learn-core-is-light"
 name = "learn_kit's core imports no fitting library"
 type = "forbidden"
+# Every core module by name (as_packages = false), so the package roots are in it too:
+# `learn_kit` and `learn_kit.adapters` hold the adapters below them, which a package-wide source would
+# drag in. A new core module joins this list in the change that adds it.
 source_modules = [
+    "learn_kit",
+    "learn_kit._extras",
     "learn_kit._types",
     "learn_kit._protocols",
     "learn_kit.gate",
@@ -295,8 +300,16 @@ source_modules = [
     "learn_kit.registry",
     "learn_kit.stores",
     "learn_kit.examples",
+    "learn_kit.adapters",
     "learn_kit.forecast",
+    "learn_kit.forecast._types",
+    "learn_kit.forecast._estimator",
+    "learn_kit.forecast.calibrate",
+    "learn_kit.forecast.platt",
+    "learn_kit.forecast.hedge",
+    "learn_kit.forecast.combine",
 ]
+as_packages = false
 forbidden_modules = ["sklearn", "venn_abers", "river", "optuna", "optuna_dashboard", "sqlalchemy", "numpy", "scipy", "pandas"]
 allow_indirect_imports = true
 

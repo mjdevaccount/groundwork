@@ -27,9 +27,10 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from honesty_stats.agreement import YES, Pairs, cohen_kappa, gwet_ac1, kappa_ci
+from learn_kit._types import Source  # noqa: TC001 -- a dataclass annotation: get_type_hints resolves it
 
 if TYPE_CHECKING:
-    from learn_kit._types import Example, Source
+    from learn_kit._types import Example
 
 SOURCES: tuple[Source, ...] = ("human", "model", "judge", "outcome")
 _EPOCH = datetime.min.replace(tzinfo=UTC)
@@ -76,9 +77,9 @@ class Agreement:
     Attributes:
         n: Subjects both labelled.
         agree: The share of those on which they agree; None when `n` is 0.
-        kappa: Cohen's kappa; None where it is undefined (`stats.cohen_kappa`).
+        kappa: Cohen's kappa; None where it is undefined (`honesty_stats.agreement.cohen_kappa`).
         ac1: Gwet's AC1; None under two subjects.
-        kappa_low: The 95% interval's lower end (`stats.kappa_ci`); None where kappa is.
+        kappa_low: The 95% interval's lower end (`honesty_stats.agreement.kappa_ci`); None where kappa is.
         kappa_high: Its upper end; None where kappa is.
     """
 
@@ -158,7 +159,7 @@ def pairs(
 ) -> dict[str, list[tuple[str, str]]]:
     """Return, per topic, the `(measured, reference)` label pairs on the subjects both labelled.
 
-    Each label reads as binary: `"yes"` (`stats.YES`) when it is `positive`, else `"no"`. Pairs are
+    Each label reads as binary: `"yes"` (`honesty_stats.agreement.YES`) when it is `positive`, else `"no"`. Pairs are
     ordered by subject, so the result is deterministic.
 
     Args:
@@ -241,7 +242,7 @@ def few_shot(examples: Iterable[Example], k: int, *, topic: str, source: Source 
 
 
 def _yes(value: str | float, positive: str) -> str:
-    """Return `stats.YES` when `value` is the positive class, else `no`."""
+    """Return `honesty_stats.agreement.YES` when `value` is the positive class, else `no`."""
     return YES if value == positive else "no"
 
 

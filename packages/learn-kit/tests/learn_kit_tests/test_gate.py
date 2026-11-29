@@ -75,29 +75,29 @@ class TestDecide:
         assert g.decide("cal", [g.check("unknown", None)], unevaluated="insufficient").decision == "insufficient"
 
     @pytest.mark.parametrize(
-        ("n", "lift_role", "lift_ok", "displacement", "deflated", "want"),
+        ("n", "lift_role", "lift_ok", "veto_ok", "bar_ok", "want"),
         [
-            (865, "floor", True, True, True, "pass"),  # promote
-            (865, "floor", True, None, True, "insufficient"),  # displacement unknown: hold
-            (865, "floor", True, False, True, "fail"),  # artifact: reject
-            (865, "veto", False, True, True, "fail"),  # no lift at all: reject
-            (865, "floor", False, True, True, "insufficient"),  # lift not robust: hold
+            (500, "floor", True, True, True, "pass"),  # promote
+            (500, "floor", True, None, True, "insufficient"),  # veto unknown: hold
+            (500, "floor", True, False, True, "fail"),  # artifact: reject
+            (500, "veto", False, True, True, "fail"),  # no lift at all: reject
+            (500, "floor", False, True, True, "insufficient"),  # lift not robust: hold
             (50, "floor", True, False, True, "fail"),  # reject beats hold (underpowered + artifact)
             (50, "floor", True, True, True, "insufficient"),  # underpowered: hold
-            (865, "floor", True, True, None, "insufficient"),  # no deflation bar supplied: hold
-            (865, "floor", True, True, False, "insufficient"),  # under the deflated bar: hold
+            (500, "floor", True, True, None, "insufficient"),  # no bar supplied: hold
+            (500, "floor", True, True, False, "insufficient"),  # under the bar: hold
         ],
     )
     def test_promote_hold_reject_maps_exactly(
-        self, n: int, lift_role: str, lift_ok: bool, displacement: bool | None, deflated: bool | None, want: str
+        self, n: int, lift_role: str, lift_ok: bool, veto_ok: bool | None, bar_ok: bool | None, want: str
     ) -> None:
         clauses = [
-            g.at_least("min_sample", n, 100, role="floor"),
-            g.check("reaction_lift", lift_ok, role=lift_role),  # type: ignore[arg-type]  # parametrized Role
-            g.check("displacement", displacement, role="veto"),
-            g.check("deflated_bar", deflated, role="floor"),
+            g.at_least("floor_n", n, 100, role="floor"),
+            g.check("lift", lift_ok, role=lift_role),  # type: ignore[arg-type]  # parametrized Role
+            g.check("veto_x", veto_ok, role="veto"),
+            g.check("bar", bar_ok, role="floor"),
         ]
-        assert g.decide("level-source", clauses, unevaluated="insufficient").decision == want
+        assert g.decide("demo-gate", clauses, unevaluated="insufficient").decision == want
 
     def test_no_clauses_never_passes(self) -> None:
         v = g.decide("cal", [])

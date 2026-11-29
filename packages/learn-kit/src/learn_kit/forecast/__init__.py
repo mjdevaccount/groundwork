@@ -10,8 +10,8 @@ estimators (`fit(X, y)`, `predict_proba(X)`, `get_params`), combiners are River 
 
 - `calibrate`: the `Calibrator` port and `PiecewiseLinear`, a fitted map applied without a
   fitting library (fitters: `adapters.sklearn`, `adapters.venn_abers`).
-- `platt`: `PlattCalibrator`, a two-parameter logistic map fitted and applied with the
-  standard library; it refuses a slope that inverts the voice's ranking.
+- `platt`: `PlattCalibrator`, a two-parameter logistic map fitted and applied without a
+  fitting library; it refuses a slope that inverts the voice's ranking.
 - `hedge`: `HedgeMap`, the probability each source's verbal confidence has earned.
 - `combine`: `LogitPool` (the fixed baseline), `PriorPool` (shrink toward and fall back to a
   prior voice, extremize), `BestVoice` (the best-single-voice baseline) and the log-odds

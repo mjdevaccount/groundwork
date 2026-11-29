@@ -31,3 +31,8 @@ What they scored with now comes from honesty-stats 0.1.0, the same code at numer
 agreement) and the scoring half of `llm_ports.forecast` are honesty-stats', not this package's.
 The MLflow ledger and registry adapter, and the conformance checks for the ledger and registry
 ports, stay in llm-ports for now.
+
+One difference a caller can see: importing the core loads numpy and scipy (honesty-stats' floor),
+where the llm-ports modules were standard library only. No core module imports either directly,
+and every public dataclass still resolves its annotations at runtime (`typing.get_type_hints`),
+which a test holds.

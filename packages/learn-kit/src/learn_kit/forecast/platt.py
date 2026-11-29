@@ -1,4 +1,4 @@
-"""Platt scaling: a two-parameter logistic calibration map, fitted and applied with the standard library.
+"""Platt scaling: a two-parameter logistic calibration map, fitted and applied without a fitting library.
 
 `PlattCalibrator` is a scikit-learn estimator (the `Calibrator` port): `fit(X, y)` fits
 `P(yes) = sigmoid(a * logit(p) + b)` by ridge-stabilised Newton steps and keeps the result as a
@@ -14,7 +14,7 @@ diagnosis. A calibration error such as ECE cannot see that inversion: a map comp
 base rate scores well on ECE with no skill at all.
 
 Invariants:
-    - Standard library only.
+    - The standard library and honesty-stats only; no fitting library.
     - Never raises across the port: too few pairs, one outcome only, a non-finite step or an
       inverted slope leave `map_` None and the reason in `insufficient_`.
     - A fitted `Platt` has a finite slope `a > 0` and a finite intercept, so it is monotone

@@ -29,12 +29,10 @@ Rationale: llm-ports ADR-0013.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Literal, get_args
+from datetime import datetime  # noqa: TC003 -- a dataclass annotation: get_type_hints resolves it
+from typing import Literal, get_args
 
 from honesty_stats.forecast import valid_p
-
-if TYPE_CHECKING:
-    from datetime import datetime
 
 #: How a forecast resolved: it happened, it did not, or it can no longer be graded.
 Resolution = Literal["yes", "no", "annulled"]

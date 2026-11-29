@@ -121,10 +121,10 @@ async def test_a_loop_may_choose_the_unevaluated_policy() -> None:
 
 async def test_record_writes_a_verdict_row_outside_a_loop() -> None:
     ledger = MemoryRunLedger()
-    v = g.decide("card-system", [g.check("sealed_gate_passed", True)], subject="NYC")
-    got = await record(ledger, "card_system", v, metrics={"n": 4})
+    v = g.decide("demo-gate", [g.check("bar_passed", True)], subject="s1")
+    got = await record(ledger, "demo_gate", v, metrics={"n": 4})
     (row,) = ledger.rows
-    assert got.ok and row.subject == "NYC" and row.metrics[VERDICT_KEY] == v.as_dict() and row.verdict == v
+    assert got.ok and row.subject == "s1" and row.metrics[VERDICT_KEY] == v.as_dict() and row.verdict == v
     assert (await record(_Raising(), "k", v)).outcome == "unavailable"
 
 

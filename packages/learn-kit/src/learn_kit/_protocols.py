@@ -12,18 +12,20 @@ Async, as the stores a loop reads usually are; a synchronous backend runs its ca
 Invariants:
     - No I/O: the module holds Protocols only.
     - A ledger, store or registry never raises for a backend failure; the failure is the result's
-      `outcome`. `llm_ports.testing.conformance` checks a backend against these contracts.
+      `outcome`. llm-ports' `testing.conformance` (2.0, which re-exports this package) checks a
+      backend against these contracts.
 
 Rationale: llm-ports ADR-0010, ADR-0016.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping  # noqa: TC003 -- a dataclass annotation: get_type_hints resolves it
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Protocol
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Sequence
     from datetime import datetime
 
     from learn_kit._types import (

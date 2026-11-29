@@ -37,6 +37,7 @@ import json
 import math
 import re
 from dataclasses import dataclass
+from datetime import datetime  # noqa: TC003 -- a dataclass annotation: get_type_hints resolves it
 from typing import TYPE_CHECKING, Any
 
 from honesty_stats.forecast.score import Score, brier_score, score
@@ -46,7 +47,6 @@ from learn_kit.forecast.calibrate import Insufficient
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping, Sequence
-    from datetime import datetime
 
     from learn_kit.forecast.combine import Combiner
 

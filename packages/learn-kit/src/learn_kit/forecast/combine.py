@@ -25,15 +25,12 @@ Rationale: llm-ports ADR-0013.
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping  # noqa: TC003 -- a dataclass annotation: get_type_hints resolves it
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
 
 from honesty_stats.forecast import finite_real, valid_p
 from honesty_stats.forecast.score import EPS, brier_score
 from honesty_stats.forecast.walk import Combiner
-
-if TYPE_CHECKING:
-    from collections.abc import Mapping
 
 
 def logit(p: float, eps: float = EPS) -> float:

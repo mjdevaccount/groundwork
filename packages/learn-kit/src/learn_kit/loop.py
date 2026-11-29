@@ -32,13 +32,14 @@ import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from learn_kit._protocols import Fit  # noqa: TC001 -- a dataclass annotation: get_type_hints resolves it
 from learn_kit._types import VERDICT_KEY, Verdict, Written
 from learn_kit.gate import Unevaluated, could_not_run, decide
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
-    from learn_kit._protocols import Fit, Loop, RunLedger
+    from learn_kit._protocols import Loop, RunLedger
 
 #: Metric keys `run` writes; a fit metric of the same name is replaced.
 RESERVED = (VERDICT_KEY, "learn_model", "learn_apply", "learn_apply_reason", "learn_seconds", "learn_artifact_uri")
@@ -142,7 +143,7 @@ async def record(
 
 def _policy(value: object) -> Unevaluated:
     """Return a loop's `unevaluated` policy; an unknown value is the loop's error, not a silent "fail"."""
-    if value in {"fail", "insufficient"}:
+    if value in ("fail", "insufficient"):
         return value
     raise ValueError(f"unevaluated must be 'fail' or 'insufficient', got {value!r}")
 
