@@ -9,10 +9,10 @@ and HTTP caching come from small, well-known libraries rather than hand-rolled l
 >
 > ```toml
 > [tool.uv.sources]
-> market-ports = { git = "https://github.com/mjdevaccount/groundwork", tag = "market-ports-v0.9.0", subdirectory = "packages/market-ports" }
+> market-ports = { git = "https://github.com/mjdevaccount/groundwork", tag = "market-ports-v0.11.0", subdirectory = "packages/market-ports" }
 > ```
 >
-> or, for pip: `market-ports @ git+https://github.com/mjdevaccount/groundwork@market-ports-v0.9.0#subdirectory=packages/market-ports`.
+> or, for pip: `market-ports @ git+https://github.com/mjdevaccount/groundwork@market-ports-v0.11.0#subdirectory=packages/market-ports`.
 
 ## The pieces
 
@@ -27,6 +27,8 @@ and HTTP caching come from small, well-known libraries rather than hand-rolled l
 | `registry` | `register_providers(register)` plugins over the `market_ports` entry-point group; a failed load raises; `MARKET_PORTS_PLUGINS=` pins the set | pluggy |
 | `hooks` | `Hooks(on_result, on_exhausted, on_contract_violation, on_dropped, on_limiter_wait, on_attempt_failed, on_quota)`: callbacks your app wires to its metrics. An adapter never drops a row or nulls a field silently: it is counted through `on_dropped` | — |
 | `testing` | the contract kit: recorded payload JSON -> expected rows, plus `replay_client` for `extract` | httpx `MockTransport` |
+| `options` | the OSI symbol codec: `encode`, `decode` (compact or OCC-padded), `parse` (None for a non-symbol), `OsiSymbol(root, expiry, right, strike)` with an exact `Decimal` strike; a strike that is not a whole number of thousandths is refused, never rounded | stdlib |
+| `time` | `SessionCalendar(code, tz=...)`: is a day a session, the next/previous one, sessions in a range, each session's real bells (`Session(day, open, close)`, half days included), sessions between two dates, session hours of a span. Two failure policies: a guard gets None from `calendar()` and degrades to a weekday walk; a reporter (`calendar(strict=True)`, `sessions_in_range`, `schedule`) gets `CalendarUnavailable`. Outside the calendar's window a guard degrades and `session_hours` is None, never a clamp (extra `calendars`) | exchange_calendars |
 
 ## Adapters (one entry point each)
 

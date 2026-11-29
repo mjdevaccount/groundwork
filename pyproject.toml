@@ -11,6 +11,7 @@ primitives-kit = { workspace = true }
 platform-kit = { workspace = true }
 pack-contracts = { workspace = true }
 market-ports = { workspace = true }
+content-data = { workspace = true }
 honesty-stats = { workspace = true }
 
 [dependency-groups]
@@ -19,10 +20,12 @@ dev = [
     "platform-kit[alertmanager,config,dlt,packs,plugins,service,sql]",
     "pack-contracts",
     "market-ports[all]",
+    "content-data[all]",
     "honesty-stats",
     "aiosqlite>=0.21",
     "asyncpg>=0.30",
     "httpx2",
+    "import-linter>=2.5",  # content-data's contract-firing test runs it
     "packaging>=24",
     "pytest>=9.2",
     "pytest-asyncio>=1.4",
@@ -37,6 +40,7 @@ lint = [
     "platform-kit[alertmanager,config,dlt,packs,plugins,service,sql]",
     "pack-contracts",
     "market-ports[all]",
+    "content-data[all]",
     "honesty-stats",
     "twine>=7.0",
     "vulture>=2.16",
@@ -48,6 +52,7 @@ types = [
     "platform-kit[alertmanager,config,dlt,packs,plugins,service,sql]",
     "pack-contracts",
     "market-ports[all]",
+    "content-data[all]",
     "honesty-stats",
     "aiosqlite>=0.21",
     "asyncpg>=0.30",
@@ -74,7 +79,7 @@ filterwarnings = ["error"]
 
 [tool.coverage.run]
 branch = true
-source = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports", "honesty_stats"]
+source = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports", "content_data", "honesty_stats"]
 
 [tool.coverage.report]
 # Raised only, never lowered. It holds every package but market-ports, which arrived at 98.9% and
@@ -109,8 +114,12 @@ convention = "google"
 # (PLC0415); public factory signatures whose keyword arguments are the API (PLR0913); long table
 # rows in docstrings (E501). Its docstrings follow the Google convention (D), source only.
 "packages/market-ports/**" = ["TC001", "TC002", "TC003", "PLC0415", "PLR0913", "E501"]
+# content-data: pydantic models read their annotations at runtime (TC); an extra's stack is imported
+# inside the function that needs it, so the core stays light (PLC0415); keyword-argument APIs
+# (PLR0913, PLR0917); the once-per-process ports binding and report sink are module globals (PLW0603).
+"packages/content-data/**" = ["TC001", "TC002", "TC003", "PLC0415", "PLR0913", "PLR0917", "PLW0603"]
 # The docstring rules (D) hold market-ports' source alone: the other packages never carried them.
-"packages/{primitives-kit,platform-kit,pack-contracts}/**" = ["D"]
+"packages/{primitives-kit,platform-kit,pack-contracts,content-data}/**" = ["D"]
 "packages/market-ports/tests/**" = ["D"]
 # honesty-stats: docstrings follow the Google convention (D), source only; public signatures whose
 # arguments are the statistic's parameters (argument count).
@@ -125,13 +134,18 @@ convention = "google"
 "packages/platform-kit/tests/lanes/*" = ["C408", "E501"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports", "honesty_stats"]
+known-first-party = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports", "content_data", "honesty_stats"]
 
 # Dead code in market-ports (its first home's gate): the package and its tests (tests count as use).
 # At 80% it reports unreachable code and unused arguments; public row fields read only by consumers
 # sit below that line by design.
 [tool.vulture]
-paths = ["packages/market-ports/src", "packages/market-ports/tests"]
+paths = [
+    "packages/market-ports/src",
+    "packages/market-ports/tests",
+    "packages/content-data/src",
+    "packages/content-data/tests",
+]
 min_confidence = 80
 
 [tool.mypy]
@@ -146,6 +160,8 @@ files = [
     "packages/pack-contracts/tests",
     "packages/market-ports/src",
     "packages/market-ports/tests",
+    "packages/content-data/src",
+    "packages/content-data/tests",
     "packages/honesty-stats/src",
     "packages/honesty-stats/tests",
     "tests",
@@ -181,11 +197,23 @@ disable_error_code = ["arg-type", "attr-defined", "import-untyped", "no-any-retu
 module = ["yfinance.*", "openpyxl.*"]
 ignore_missing_imports = true
 
+# content-data's Gmail source rides the Google API client and its transport, which ship no types.
+[[tool.mypy.overrides]]
+module = ["googleapiclient.*", "httplib2.*"]
+ignore_missing_imports = true
+
+# content-data's suite came over from its first home with its tests outside mypy --strict. They are
+# checked now, with the error codes they still raise switched off for that suite alone. Ratchet:
+# fix a code's findings and drop it from the list; this override shrinks, never grows.
+[[tool.mypy.overrides]]
+module = ["content_data_tests", "content_data_tests.*"]
+disable_error_code = ["arg-type", "attr-defined", "no-untyped-call", "no-untyped-def", "operator", "type-arg", "var-annotated"]
+
 # The layers between the workspace packages (bottom-up). primitives-kit is the floor: it imports no
 # other first-party package, so any library can depend on it without a cycle. A package added
 # here joins the contract in the same change that adds it.
 [tool.importlinter]
-root_packages = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports", "honesty_stats"]
+root_packages = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports", "content_data", "honesty_stats"]
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
@@ -273,3 +301,51 @@ modules = [
     "market_ports.adapters.ssga",
     "market_ports.adapters.forexfactory",
 ]
+
+# content_data sits on platform_kit alone (the plugin loader, the Registry, the lane core). It
+# never imports market data, the budget contract or a pack's contracts.
+[[tool.importlinter.contracts]]
+id = "content"
+name = "content_data imports no first-party library but platform_kit"
+type = "forbidden"
+source_modules = ["content_data"]
+forbidden_modules = ["primitives_kit", "pack_contracts", "market_ports"]
+
+# A content core stays domain-neutral: no market-data, dataframe or numeric stack, and no second LLM
+# framework (llm-ports is its one model seam).
+[[tool.importlinter.contracts]]
+id = "content-neutral"
+name = "content_data imports no market-data, numeric or LLM-framework library"
+type = "forbidden"
+source_modules = ["content_data"]
+forbidden_modules = [
+    "pandas", "numpy", "scipy", "sklearn", "statsmodels", "arch", "polars", "yfinance",
+    "exchange_calendars", "financedatabase", "claude_agent_sdk", "dspy", "litellm",
+]
+
+# content-data's core imports no extra's library at module scope; `kinds`' gmail normalizer and
+# `packs`' graders import their stacks INSIDE the function.
+[[tool.importlinter.contracts]]
+id = "content-core-is-light"
+name = "content_data's registry, ports and hook import no extra's library directly"
+type = "forbidden"
+source_modules = [
+    "content_data.ports",
+    "content_data.observe",
+    "content_data.testing",
+    "content_data.conformance",
+    "content_data.rag.vectors",
+    "content_data.registry.model",
+    "content_data.registry.loader",
+    "content_data.registry.plugins",
+    "content_data.registry.kinds",
+    "content_data.registry.hookspecs",
+    "content_data.registry.packs",
+    "content_data.registry.configs",
+    "content_data.registry.schema",
+    "content_data.mail.domain",
+]
+# A direct import only: grimp cannot tell module scope from a lazy import, so the module-scope
+# rule is test_core_imports.py, run by a core-only test-lowest leg.
+forbidden_modules = ["sqlalchemy", "dlt", "google", "googleapiclient", "httplib2", "tenacity", "structlog"]
+allow_indirect_imports = true

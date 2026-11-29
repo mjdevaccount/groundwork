@@ -79,6 +79,8 @@ jobs:
         run: uv run --no-sync pyright --verifytypes pack_contracts --ignoreexternal
       - name: pyright --verifytypes market_ports
         run: uv run --no-sync pyright --verifytypes market_ports --ignoreexternal
+      - name: pyright --verifytypes content_data
+        run: uv run --no-sync pyright --verifytypes content_data --ignoreexternal
       - name: pyright --verifytypes honesty_stats
         run: uv run --no-sync pyright --verifytypes honesty_stats --ignoreexternal
 
@@ -122,14 +124,20 @@ jobs:
           PACK_CONTRACTS_LEDGER_HISTORY_REQUIRED: "1"
           GROUNDWORK_TAG_HISTORY_REQUIRED: "1" # tests/test_internal_deps.py: pip/uv sibling parity per release tag
         run: uv run --no-sync pytest -q --cov --cov-report= --cov-fail-under=0
-      # One run, two floors (raised only): every package but market-ports at the pyproject's
-      # `fail_under`; market-ports at its own until it reaches that one.
+      # One run, three floors (raised only): every package but market-ports and content-data at the
+      # pyproject's `fail_under`; each of those two at its own until it reaches that one.
       - name: coverage floor (workspace)
-        run: uv run --no-sync coverage report --omit="packages/market-ports/*"
+        run: uv run --no-sync coverage report --omit="packages/market-ports/*,packages/content-data/*"
       - name: coverage floor (market-ports)
         env:
           MARKET_PORTS_COVERAGE_FLOOR: "98.9"
         run: uv run --no-sync coverage report --include="packages/market-ports/*" --precision=1 --fail-under="${MARKET_PORTS_COVERAGE_FLOOR}"
+      # content-data arrived with the suites of the code that left it and much of its pack loader
+      # covered only by its first consumer's tests (registry/packs.py is the gap).
+      - name: coverage floor (content-data)
+        env:
+          CONTENT_DATA_COVERAGE_FLOOR: "77.5"
+        run: uv run --no-sync coverage report --include="packages/content-data/*" --precision=1 --fail-under="${CONTENT_DATA_COVERAGE_FLOOR}"
 
   # A plain (non-editable) install of each package at its lowest declared bounds, so the test
   # imports the built package, not the checkout, and a lower bound nobody ever ran is caught.
@@ -164,6 +172,16 @@ jobs:
           - package: market-ports
             with: ./packages/primitives-kit
             tests: tests/market_ports_tests/contract/test_core_imports.py
+          # Every extra at its floor, platform-kit from the checkout; import-linter for the
+          # contract-firing test, sqlite for the SQL base.
+          - package: content-data
+            extras: "[all]"
+            with: ./packages/platform-kit
+            test_deps: aiosqlite import-linter
+          # The core alone, no extra: every core module imports and loads no extra's vendor.
+          - package: content-data
+            with: ./packages/platform-kit
+            tests: tests/content_data_tests/test_core_imports.py
           # numpy and scipy at their floors (the oldest releases with Python 3.12 wheels).
           - package: honesty-stats
     steps:

@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.4.3]
+
+### Added
+
+- `testing.imports`: `walk_modules(package, skip=)` and `loaded_vendors(modules, vendors)`, the
+  fresh-interpreter probe a package runs to prove its core imports no extra's vendor (standard
+  library only, no extra). content-data's core-import test is its first caller.
+
 ## [0.4.2]
 
 ### Changed

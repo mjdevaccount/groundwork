@@ -1,6 +1,6 @@
 [project]
 name = "platform-kit"
-version = "0.4.2"
+version = "0.4.3"
 description = "The general service platform: typed config knobs, a duplicate-guarded registry, a strict plugin loader, the push-notification pipeline and its quota-policy reader, the watchdog plane, a shared Postgres rate window, ingest lanes, shipped Windmill step templates and a FastAPI service chassis."
 readme = "README.md"
 license = "MIT"

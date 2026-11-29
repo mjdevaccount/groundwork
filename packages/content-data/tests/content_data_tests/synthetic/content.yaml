@@ -1,0 +1,30 @@
+# The synthetic `house` domain's registry: data only, validated against HouseSource (tests/synthetic/domain.py).
+schema_version: 1
+sources:
+  - id: meter_kwh
+    kind: meter
+    note: The SYNTHETIC kitchen meter, read every hour.
+    room: kitchen
+    attributes:
+      meter_id: kitchen_main
+    rights: owned
+    cadence:
+      every_h: 1
+      due_h: 3
+    entrypoint: house.lanes.meter
+    domain_tables: [house.meter_reading]
+    freshness:
+      table: house.meter_reading
+      column: read_at
+    schedules: ["timer:house-meter"]
+  - id: notices
+    kind: api
+    note: The SYNTHETIC building notices feed.
+    rights:
+      tier: public
+      link_required: true
+    cadence: event
+    entrypoint: house.lanes.notices
+    domain_tables: [house.notice]
+    heartbeat: notices
+    schedules: ["daemon:house-notices"]

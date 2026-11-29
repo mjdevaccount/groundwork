@@ -16,7 +16,17 @@ import market_ports
 
 #: Vendor modules only an extra installs.
 #: The adapters import theirs lazily, at fetch time, so they count as core modules here.
-EXTRA_VENDORS = ("hishel", "websockets", "yfinance", "pandas", "numpy", "scipy", "curl_cffi", "openpyxl")
+EXTRA_VENDORS = (
+    "hishel",
+    "websockets",
+    "yfinance",
+    "pandas",
+    "numpy",
+    "scipy",
+    "curl_cffi",
+    "openpyxl",
+    "exchange_calendars",
+)
 #: Modules whose import needs an extra (none may be reached from the core).
 NEEDS_AN_EXTRA: tuple[str, ...] = ()
 

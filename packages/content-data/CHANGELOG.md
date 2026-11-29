@@ -1,0 +1,33 @@
+# Changelog: content-data
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package uses
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html). Releases are tagged
+`content-data-vX.Y.Z`.
+
+## [Unreleased]
+
+## [0.4.0]
+
+The first release from the groundwork workspace (`packages/content-data`). Releases up to 0.3.0
+were made from a private repository; only the code moved, not its history.
+
+### Changed
+
+- Released by the tag `content-data-vX.Y.Z`; the distribution name (`content-data`) and the import
+  path (`content_data`) are unchanged.
+- The plugin entry-point group (and pluggy project name) is `content_data`
+  (`registry.hookspecs.PROJECT`).
+- `Email.primary_label(label_map)` takes any `Mapping[str, str]` and returns `str`; the fallback is
+  the module constant `OTHER` (`"other"`). The fixed label-class `Literal` is gone: the classes are
+  the deployment's.
+- `requires-python` is `>=3.12` (was `>=3.13`), and platform-kit is named by its release tag
+  `platform-kit-v0.4.3`.
+- `mail.sources.gmail.run(dataset_name=)` names the dlt dataset (default `DATASET_NAME`).
+- Floors: `pyyaml>=6.0.1` (6.0 has no 3.12 wheel), `httplib2>=0.31.1` (the first on pyparsing's
+  snake_case API).
+
+### Removed
+
+- Every repository and use case bound to one deployment's tables (the mail, rag and registry
+  repositories, the rag store step and its corpus text, the registry mirror). They belong to the
+  domain that owns those tables. The `rag` extra went with them; `rag.vectors` needs none.
