@@ -109,11 +109,16 @@ def expected_max_z(n_trials: float) -> float:
 
     Returns:
         The expected maximum, floored at 0.0 (the approximation goes negative just above one
-        trial); 0.0 for one trial or fewer (no selection to correct) or a non-finite count.
+        trial); 0.0 for one trial or fewer (no selection to correct); NaN for a NaN count (unknown,
+        never "no correction") and infinity for an infinite one.
     """
     n = float(n_trials)
-    if not math.isfinite(n) or n <= 1.0:
+    if math.isnan(n):
+        return math.nan
+    if n <= 1.0:
         return 0.0
+    if math.isinf(n):
+        return math.inf
     from scipy import stats
 
     z1 = float(stats.norm.ppf(1.0 - 1.0 / n))

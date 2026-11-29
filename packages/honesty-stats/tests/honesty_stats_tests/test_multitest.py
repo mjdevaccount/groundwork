@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import random
 from typing import Literal
 
@@ -116,7 +117,8 @@ class TestExpectedMaxZ:
         assert multitest.expected_max_z(1.9) > 0.0
         assert multitest.expected_max_z(2) < multitest.expected_max_z(2.5) < multitest.expected_max_z(3)
         assert multitest.expected_max_z(1.0001) == 0.0  # the approximation's negative tail, floored
-        assert multitest.expected_max_z(float("nan")) == 0.0
+        assert math.isnan(multitest.expected_max_z(float("nan")))
+        assert multitest.expected_max_z(float("inf")) == math.inf
 
     def test_grows_with_trials_and_tracks_the_simulated_maximum(self) -> None:
         assert multitest.expected_max_z(1000) > multitest.expected_max_z(10) > 0.0

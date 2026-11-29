@@ -144,9 +144,9 @@ def two_sided_p(t: float | None, df: float | None) -> float | None:
         df: The degrees of freedom (for a correlation, the effective count minus 2), or None.
 
     Returns:
-        The p-value; None when either input is None or `df <= 0`.
+        The p-value; None when either input is None or non-finite, or `df <= 0`.
     """
-    if t is None or df is None or df <= 0:
+    if t is None or df is None or not (math.isfinite(t) and math.isfinite(df)) or df <= 0:
         return None
     from scipy import stats
 

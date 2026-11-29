@@ -126,24 +126,28 @@ def psr(sr: float, t_eff: float, sr_star: float = 0.0, g3: float = 0.0, g4: floa
     return float(stats.norm.cdf((sr - sr_star) / se))
 
 
-def sr0_from_variance(v: float, n: int) -> float:
+def sr0_from_variance(v: float, n: float) -> float:
     """Return SR0 from a known cross-trial Sharpe variance `v` over `n` trials.
+
+    `n` may be fractional (`trials.effective_trials`); it is never floored, which would always
+    under-deflate.
 
     Returns:
         The expected maximum of `n` null estimates; 0.0 when `n <= 1` or `v <= 0` (no selection,
-        no deflation).
+        no deflation); NaN for a NaN `n`.
     """
     if n <= 1 or v <= 0.0:
         return 0.0
     return math.sqrt(v) * multitest.expected_max_z(n)
 
 
-def expected_max_sharpe(sharpes: Sequence[float], n_trials: int | None = None) -> float | None:
+def expected_max_sharpe(sharpes: Sequence[float], n_trials: float | None = None) -> float | None:
     """Return SR0, the Sharpe ratio to EXPECT as the maximum of N null trials.
 
     Args:
         sharpes: The candidates' Sharpe estimates; their ddof=1 variance is V.
-        n_trials: The effective number of independent trials; defaults to `len(sharpes)`.
+        n_trials: The effective number of independent trials (fractional allowed, never floored);
+            defaults to `len(sharpes)`.
 
     Returns:
         SR0 (0.0 when N <= 1 or V is 0), or None for fewer than two candidates (V undefined).
@@ -153,7 +157,7 @@ def expected_max_sharpe(sharpes: Sequence[float], n_trials: int | None = None) -
         return None
     mean = sum(sharpes) / m
     v = sum((s - mean) ** 2 for s in sharpes) / (m - 1)
-    return sr0_from_variance(v, int(n_trials) if n_trials is not None else m)
+    return sr0_from_variance(v, n_trials if n_trials is not None else m)
 
 
 def deflated_sharpe(
@@ -161,7 +165,7 @@ def deflated_sharpe(
     t_eff: float,
     sharpes: Sequence[float],
     *,
-    n_trials: int | None = None,
+    n_trials: float | None = None,
     g3: float = 0.0,
     g4: float = GAUSS_KURT,
 ) -> float | None:

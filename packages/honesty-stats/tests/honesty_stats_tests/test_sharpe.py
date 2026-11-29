@@ -31,6 +31,10 @@ def test_expected_max_sharpe() -> None:
     assert ss.expected_max_sharpe([0.3], n_trials=1) is None  # fewer than 2 candidates
     assert ss.expected_max_sharpe([0.3, 0.3, 0.3]) == 0.0  # no variance
     assert ss.expected_max_sharpe(s, n_trials=1) == 0.0  # N = 1: no selection
+    # an effective (fractional) count is not floored: 1.9 effective trials still deflate
+    frac = ss.expected_max_sharpe(s, n_trials=1.9)
+    assert frac is not None
+    assert 0.0 < frac < ss.expected_max_sharpe(s, n_trials=2)  # type: ignore[operator]
 
 
 def test_expected_max_sharpe_grows_with_n() -> None:

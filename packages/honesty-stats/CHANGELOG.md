@@ -59,7 +59,10 @@ Fail-closed where the earlier version was not (no parity case reaches these; eac
   the stationary-bootstrap intervals return None, `rank.corr_tstat`, `fisher_z_test` and
   `expected_max_corr` return None, and `cluster_bootstrap_auc` withholds the AUC and its interval
   (one NaN score used to leave a finite `p_le_half`).
-- `expected_max_z` (and `expected_max_corr`) no longer floor a fractional trial count.
+- `expected_max_z`, `expected_max_corr` and `sharpe.expected_max_sharpe` / `deflated_sharpe` /
+  `sr0_from_variance` no longer floor a fractional trial count (`n_trials` is typed `float`): an
+  effective 1.9 trials used to apply no deflation at all. A NaN count gives NaN, an infinite one an
+  infinite bar.
 - `spa_test` and `stepm` read a negative `benchmark_idx` from the end; it used to keep the benchmark
   among the models it was compared with.
 

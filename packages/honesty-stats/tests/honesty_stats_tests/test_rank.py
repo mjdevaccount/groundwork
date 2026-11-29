@@ -112,3 +112,5 @@ def test_non_finite_inputs_are_unknown() -> None:
     assert rank.fisher_z_test(0.1, 50, 0.1, math.inf) is None
     assert rank.expected_max_corr(nan, 50) is None
     assert rank.expected_max_corr(10, nan) is None
+    assert rank.two_sided_p(nan, 30) is None
+    assert rank.two_sided_p(2.0, math.inf) is None
