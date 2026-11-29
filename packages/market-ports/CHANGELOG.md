@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.11.0]
+
+### Added
+
+- `market_ports.options`: the OSI option symbol codec, stdlib only. `encode(root, expiry, right,
+  strike)` writes the compact form (`ABC260717C00150000`); `decode(symbol)` reads it or the OCC's
+  21-character padded form into `OsiSymbol(root, expiry, right, strike)` (`str()` re-encodes,
+  `.padded()` writes the OCC form); `parse` is `decode` with None for a non-symbol (a filter over
+  a tape). The strike is an exact `Decimal`: one that is not a whole number of thousandths, not
+  positive, or over 99999.999 is refused, never rounded (a rounded strike names another
+  contract); a float strike is read through its repr. Roots are 1-6 characters, a letter first.
+
 ## [0.10.0]
 
 ### Added
