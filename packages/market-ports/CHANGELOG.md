@@ -6,6 +6,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.13.0]
+
+### Changed
+
+- **Breaking:** the registry reads no environment variable. `load_registry(pin=...)` is the only
+  pin (the shared loader contract's R6 form: None loads every installed plugin, `"a,b"` exactly
+  those, `""` none); `MARKET_PORTS_PLUGINS` is no longer read and `registry.PIN_ENV` is gone. A
+  consumer that pinned through the environment passes the value itself:
+  `load_registry(pin=os.environ.get("MY_PLUGINS"))`.
+
+### Fixed
+
+- Two installed entry points with one name in the `market_ports` group now raise
+  `PluginLoadError` naming both targets. The selection kept the last one and dropped the other
+  silently. The same target seen twice (one distribution on two paths) is still one plugin.
+- `TradierHistory` (and `tradier_provider(calendar=...)`) marks a session bar `partial` until
+  that session's REAL close when a `market_ports.time.SessionCalendar` is bound: an early close
+  ends the bar at its own bell, where it used to read partial until 16:00 New York. With no
+  calendar, or one that cannot load, the bound stays 16:00, so a bar can read partial late but
+  never final early.
+
 ## [0.12.1]
 
 ### Fixed

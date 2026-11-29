@@ -14,16 +14,18 @@ and is installed by declaring it in its package metadata:
     my_vendor = "my_package.plugin"
 
 Loading is strict. A plugin that fails to import, a hook that raises, an unknown hook name, two
-providers with one name, or a pinned plugin that is not installed each raise `PluginLoadError`: a
-provider that silently did not load is indistinguishable from one the vendor dropped.
+providers with one name, two installed entry points with one name, or a pinned plugin that is not
+installed each raise `PluginLoadError`: a provider that silently did not load is
+indistinguishable from one the vendor dropped.
 
-`MARKET_PORTS_PLUGINS` pins the set: unset loads every installed plugin; a comma-separated list
-loads exactly those entry-point names; an empty value loads none (tests).
+The caller pins the set (`load_registry(pin=...)`, the shared loader contract's R6): None loads
+every installed plugin; a comma-separated list loads exactly those entry-point names; an empty
+value loads none (tests). The library reads no environment variable: where a pin comes from (a
+setting, a flag, a file) is the consumer's choice, and it passes the value in.
 """
 
 from __future__ import annotations
 
-import os
 from collections.abc import Callable, Iterable, Mapping
 from importlib.metadata import EntryPoint, entry_points
 from types import MappingProxyType
@@ -35,7 +37,6 @@ from market_ports.provider import Provider
 
 __all__ = [
     "ENTRY_POINT_GROUP",
-    "PIN_ENV",
     "ProviderSpec",
     "Registry",
     "hookimpl",
@@ -45,8 +46,6 @@ __all__ = [
 
 #: The pluggy project name and the entry-point group plugins are installed under.
 ENTRY_POINT_GROUP = "market_ports"
-#: The environment variable that pins which entry-point plugins load.
-PIN_ENV = "MARKET_PORTS_PLUGINS"
 
 #: Marks the hook specification.
 hookspec: pluggy.HookspecMarker = pluggy.HookspecMarker(ENTRY_POINT_GROUP)
@@ -93,13 +92,20 @@ def _pinned(pin: str | None) -> set[str] | None:
 
 
 def _selected(eps: Iterable[EntryPoint], pin: str | None) -> list[EntryPoint]:
-    available = {ep.name: ep for ep in eps}
+    available: dict[str, EntryPoint] = {}
+    for ep in eps:
+        seen = available.get(ep.name)
+        if seen is not None and seen.value != ep.value:
+            raise PluginLoadError(
+                f"two installed plugins share the entry-point name {ep.name!r}: {seen.value} and {ep.value}"
+            )
+        available[ep.name] = ep
     wanted = _pinned(pin)
     if wanted is None:
         return [available[n] for n in sorted(available)]
     absent = sorted(wanted - set(available))
     if absent:
-        raise PluginLoadError(f"{PIN_ENV} pins {absent}, which are not installed (installed: {sorted(available)})")
+        raise PluginLoadError(f"the pin names {absent}, which are not installed (installed: {sorted(available)})")
     return [available[n] for n in sorted(wanted)]
 
 
@@ -114,18 +120,18 @@ def load_registry(
     Args:
         plugins: extra in-process plugins as `(name, plugin)` pairs, registered after entry points.
         use_entry_points: discover installed plugins in the `market_ports` entry-point group.
-        pin: overrides `MARKET_PORTS_PLUGINS` (None reads the environment).
+        pin: the entry-point names to load, comma-separated; None loads every installed plugin,
+            an empty string none.
 
     Raises:
         PluginLoadError: a plugin failed to load or to register, a pinned plugin is missing,
-            or two providers share a name.
+            two installed entry points share a name, or two providers share a name.
     """
     pm = pluggy.PluginManager(ENTRY_POINT_GROUP)
     pm.add_hookspecs(ProviderSpec)
     loaded: list[str] = []
     if use_entry_points:
-        pin_value = pin if pin is not None else os.environ.get(PIN_ENV)
-        for ep in _selected(entry_points(group=ENTRY_POINT_GROUP), pin_value):
+        for ep in _selected(entry_points(group=ENTRY_POINT_GROUP), pin):
             try:
                 plugin = ep.load()
             except Exception as exc:

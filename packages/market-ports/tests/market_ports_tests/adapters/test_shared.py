@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from market_ports.adapters._util import dec, require_extra
-from market_ports.registry import PIN_ENV, load_registry
+from market_ports.registry import load_registry
 
 
 @pytest.mark.parametrize(
@@ -43,8 +43,7 @@ def test_require_extra_names_the_extra() -> None:
         require_extra("market_ports_no_such_vendor_lib", "ssga")
 
 
-def test_every_adapter_registers_through_its_entry_point(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv(PIN_ENV, raising=False)
+def test_every_adapter_registers_through_its_entry_point() -> None:
     r = load_registry()
     assert {"yfinance", "fred", "cboe", "ssga", "forexfactory"} <= set(r.plugins)
     assert {"yfinance", "fred", "fred_graph", "cboe", "ssga", "forexfactory"} <= set(r.providers)

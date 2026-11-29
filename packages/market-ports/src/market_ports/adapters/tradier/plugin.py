@@ -41,6 +41,7 @@ from market_ports.hooks import QuotaEvent
 from market_ports.http import FetchContext, RetryPolicy
 from market_ports.provider import Provider
 from market_ports.registry import hookimpl
+from market_ports.time import SessionCalendar
 
 __all__ = [
     "EXPIRY_AHEAD_S",
@@ -188,6 +189,7 @@ def tradier_provider(
     session_filter: Literal["open", "all"] = "open",
     underlying_price: bool = True,
     include_all_roots: bool = True,
+    calendar: SessionCalendar | None = None,
 ) -> Provider:
     """A Tradier provider against `base_url` (`SANDBOX_URL` for the sandbox).
 
@@ -204,6 +206,8 @@ def tradier_provider(
         session_filter: timesales `open` (regular hours) or `all` (extended hours too).
         underlying_price: quote the underlying with each chain (one more request).
         include_all_roots: list and pick expirations across non-standard roots.
+        calendar: the exchange's session calendar; a daily bar is `partial` until its real close
+            (an early close included). None takes every close as 16:00 New York.
     """
     return Provider(
         name=name,
@@ -215,7 +219,7 @@ def tradier_provider(
                 base_url, underlying_price=underlying_price, include_all_roots=include_all_roots
             ),
             Capability.BARS_INTRADAY: TradierTimesales(base_url, session_filter=session_filter),
-            Capability.BARS_DAILY: TradierHistory(base_url),
+            Capability.BARS_DAILY: TradierHistory(base_url, calendar=calendar),
         },
         rates=rates,
         retry=retry,
