@@ -6,6 +6,49 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.2.0]
+
+### Added
+
+- `sample_weighting`: average uniqueness of overlapping labels (Lopez de Prado, AFML ch. 4), the
+  effective count, labels sharing one horizon, per-group uniqueness weights, and the weighted rate
+  and Brier score.
+- `coverage`: a fail-closed classifier of a sampled window (`complete`, `sparse`, `truncated`,
+  `overrun`, `unknown`), its thresholds as keyword arguments.
+- `cluster_auc`: the Mann-Whitney AUC, stratified on request, with a cluster-bootstrap interval that
+  is withheld below `min_clusters` or when most draws are one-class.
+- `trials`: Galwey's effective number of independent trials (`numpy.corrcoef`, `numpy.linalg.eigvalsh`).
+- `rank`: Spearman (and weighted) rank correlation, its t statistic, the Student-t p-value, the
+  minimum track-record length in correlation units, the expected maximum over N trials, and
+  Fisher's r-to-z difference test.
+- `dependence`: Bartlett effective counts for a correlation and for a mean, the Politis-White
+  stationary-bootstrap block length, and (`[arch]`) stationary-bootstrap mean intervals.
+- `multitest`: `qvalues` (scipy's `false_discovery_control`, an untested hypothesis kept as None) and
+  `expected_max_z`, which `sharpe.sr0_from_variance` now uses (same arithmetic).
+- `snooping` (`[arch]`): Hansen's SPA, Romano-Wolf StepM and a Model Confidence Set summary, the
+  differentials studentized once before arch sees them.
+- `mcs` (`[arch]`): the Hansen-Lunde-Nason Model Confidence Set (range statistic) by block, with
+  duplicate columns collapsed, the integer `arch_block_size`, and a sentinel `power_check`.
+- The `[arch]` extra (`arch>=9.0`), imported inside the functions that need it only.
+
+### Changed
+
+- `import honesty_stats` loads no submodule: each loads on first attribute access (PEP 562), so the
+  package import costs neither scipy nor arch. `from honesty_stats import basic` and
+  `honesty_stats.basic` work as before. The new modules import scipy when called.
+
+The modules arrive from one earlier home with a numerical parity test that holds them to it
+(`test_parity_promoted.py`, frozen in `parity_promoted_frozen.json`): every number agrees, all but
+`trials` bit for bit (`numpy.corrcoef` replaced a hand-written correlation; the counts agree to the
+fixture's tolerance). Renamed or reworded on the way:
+
+- `coverage.classify` takes `window_open` / `window_close`; its reasons say "samples" where the
+  earlier version said "snapshots".
+- `spa_test`'s result names its winner `best_model` (was `best_config`); the procedures' `note`s and
+  the MCS's underpowered reason name models and rows.
+- `spans_from_timestamps` and `effective_n_from_timestamps` take `horizon` (was `horizon_min`): the
+  timeline's unit is the caller's.
+
 ## [0.1.0]
 
 ### Added

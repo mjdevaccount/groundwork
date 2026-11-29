@@ -190,8 +190,12 @@ jobs:
           - package: content-data
             with: ./packages/platform-kit
             tests: tests/content_data_tests/test_core_imports.py
-          # numpy and scipy at their floors (the oldest releases with Python 3.12 wheels).
+          # numpy and scipy at their floors (the oldest releases with Python 3.12 wheels); the
+          # `[arch]` suites skip.
           - package: honesty-stats
+          # The `[arch]` extra at its floor, with the snooping, MCS and bootstrap suites.
+          - package: honesty-stats
+            extras: "[arch]"
           # Every extra at its floor, honesty-stats from the checkout (pandas: the sklearn suite feeds
           # a pandas column; it is no bound this package declares).
           - package: learn-kit

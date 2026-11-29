@@ -7,18 +7,105 @@ Each module answers one way a reported result can mislead:
 - `pbo`: how often the in-sample best lands below the out-of-sample median (CSCV).
 - `purged_cv`: folds whose training data never saw a test label (purge) or its tail (embargo).
 - `conformal`: finite-sample intervals and label sets with a coverage guarantee, per group.
-- `multitest`: which of a family of p-values survive false-discovery control.
+- `multitest`: which of a family of p-values survive false-discovery control; the expected maximum of
+  N null z-scores.
+- `trials`: how many INDEPENDENT trials a correlated search was worth.
+- `rank`: rank correlation, its t statistic on an effective count, and the bar a selected one clears.
+- `dependence`: how many independent observations an autocorrelated series is worth; block lengths
+  and intervals that widen with the dependence.
+- `sample_weighting`: the effective count and weights of OVERLAPPING labels (average uniqueness).
+- `cluster_auc`: an AUC whose interval resamples clusters, not rows.
+- `coverage`: whether a sampled window is whole, or a fragment that looks like a quiet one.
+- `snooping` and `mcs` (`[arch]` extra): SPA, StepM and the Model Confidence Set over models graded
+  on the same rows.
 - `agreement`: chance-corrected agreement of two labellers.
 - `forecast`: proper scores of probability forecasts, skill over a reference, a time-ordered replay.
 - `basic`: the small-sample pieces under them (Wilson interval, Brier score, t interval, Sharpe ratio).
 
 The package scores; it never fits a model. Unknown is None, never 0.
+
+Importing the package loads none of its modules: each loads on first attribute access (PEP 562), so
+`import honesty_stats` costs neither scipy nor arch. `arch` is imported only inside the functions
+that need it.
 """
 
+from __future__ import annotations
+
+import importlib
 from importlib.metadata import version
+from typing import TYPE_CHECKING
 
-from honesty_stats import agreement, basic, conformal, forecast, multitest, pbo, purged_cv, sharpe
+if TYPE_CHECKING:
+    from honesty_stats import (
+        agreement,
+        basic,
+        cluster_auc,
+        conformal,
+        coverage,
+        dependence,
+        forecast,
+        mcs,
+        multitest,
+        pbo,
+        purged_cv,
+        rank,
+        sample_weighting,
+        sharpe,
+        snooping,
+        trials,
+    )
 
-__all__ = ["__version__", "agreement", "basic", "conformal", "forecast", "multitest", "pbo", "purged_cv", "sharpe"]
+#: The submodules, loaded on first access.
+_SUBMODULES = frozenset(
+    {
+        "agreement",
+        "basic",
+        "cluster_auc",
+        "conformal",
+        "coverage",
+        "dependence",
+        "forecast",
+        "mcs",
+        "multitest",
+        "pbo",
+        "purged_cv",
+        "rank",
+        "sample_weighting",
+        "sharpe",
+        "snooping",
+        "trials",
+    }
+)
+
+__all__ = [
+    "__version__",
+    "agreement",
+    "basic",
+    "cluster_auc",
+    "conformal",
+    "coverage",
+    "dependence",
+    "forecast",
+    "mcs",
+    "multitest",
+    "pbo",
+    "purged_cv",
+    "rank",
+    "sample_weighting",
+    "sharpe",
+    "snooping",
+    "trials",
+]
 
 __version__: str = version("honesty-stats")
+
+
+def __getattr__(name: str) -> object:
+    """Load a submodule on first access (PEP 562)."""
+    if name in _SUBMODULES:
+        return importlib.import_module(f"{__name__}.{name}")
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | _SUBMODULES)

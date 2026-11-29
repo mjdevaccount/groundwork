@@ -27,12 +27,12 @@ from typing import TYPE_CHECKING, TypedDict
 
 from scipy import stats
 
-from honesty_stats import basic
+from honesty_stats import basic, multitest
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-EULER_MASCHERONI = 0.5772156649015329
+EULER_MASCHERONI = multitest.EULER_MASCHERONI
 #: The full (non-excess) kurtosis of a normal distribution.
 GAUSS_KURT = 3.0
 
@@ -135,9 +135,7 @@ def sr0_from_variance(v: float, n: int) -> float:
     """
     if n <= 1 or v <= 0.0:
         return 0.0
-    z1 = float(stats.norm.ppf(1.0 - 1.0 / n))
-    z2 = float(stats.norm.ppf(1.0 - 1.0 / (n * math.e)))
-    return math.sqrt(v) * ((1.0 - EULER_MASCHERONI) * z1 + EULER_MASCHERONI * z2)
+    return math.sqrt(v) * multitest.expected_max_z(n)
 
 
 def expected_max_sharpe(sharpes: Sequence[float], n_trials: int | None = None) -> float | None:

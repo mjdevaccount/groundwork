@@ -1,11 +1,11 @@
 [project]
 name = "honesty-stats"
-version = "0.1.0"
-description = "Statistics that keep a model evaluation honest: deflated and probabilistic Sharpe ratios, purged and embargoed combinatorial cross-validation, the probability of overfitting by CSCV, split-conformal intervals, proper forecast scores, false-discovery control and labeller agreement."
+version = "0.2.0"
+description = "Statistics that keep a model evaluation honest: deflated and probabilistic Sharpe ratios, purged and embargoed combinatorial cross-validation, the probability of overfitting by CSCV, split-conformal intervals, proper forecast scores, false-discovery control, effective sample sizes under overlap and serial dependence, cluster-bootstrap AUC, the Model Confidence Set, SPA and StepM, and labeller agreement."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"
-keywords = ["statistics", "multiple-testing", "cross-validation", "conformal-prediction", "calibration", "forecast-verification", "overfitting"]
+keywords = ["statistics", "multiple-testing", "cross-validation", "conformal-prediction", "calibration", "forecast-verification", "overfitting", "bootstrap", "model-confidence-set"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -25,6 +25,13 @@ classifiers = [
 # core. The lower bounds are the oldest releases with Python 3.12 wheels, and the suite passes on
 # them (CI `lowest-direct`).
 dependencies = ["numpy>=1.26", "scipy>=1.11.2"]
+
+[project.optional-dependencies]
+# The data-snooping procedures (`snooping`, `mcs`) and the stationary-bootstrap intervals
+# (`dependence`) call arch's; arch is imported inside those functions only, so the core never loads it
+# (the workspace tests/test_floor_purity.py holds both). 9.0 is the floor: it takes an integer
+# block_size and studentizes per replicate, which `mcs.arch_block_size` and `snooping` are written to.
+arch = ["arch>=9.0"]
 
 [project.urls]
 Repository = "https://github.com/mjdevaccount/groundwork"
