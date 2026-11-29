@@ -22,7 +22,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import yaml
 from pydantic import ValidationError
@@ -30,6 +30,9 @@ from pydantic import ValidationError
 from content_data.registry import packs as _packs
 from content_data.registry import plugins as _plugins
 from content_data.registry.model import SUPPORTED_VERSIONS, SourceBase, build
+
+if TYPE_CHECKING:
+    from content_data.contract import PackReport
 
 
 class ContentRegistryError(RuntimeError):
@@ -100,11 +103,18 @@ def load(
     builtins: Sequence[tuple[str, object]] = (),
     plugins: _plugins.Plugins | None = None,
     extra_plugins: Iterable[tuple[str, object]] = (),
+    pack_report: PackReport | None = None,
 ) -> Loaded:
     """Validate the whole file against `base` and build every `spec`. `pin` and `builtins` are the
-    domain's (plugins.discover). Raises ContentRegistryError on ANY defect."""
+    domain's, `pack_report` its pack report (plugins.discover). `plugins` (an already-discovered
+    set) and `pack_report` exclude each other: the report would go unchecked. Raises
+    ContentRegistryError on ANY defect."""
+    if plugins is not None and pack_report is not None:
+        raise ContentRegistryError(
+            f"{path.name}: pass plugins= or pack_report=, not both (an already-discovered set skips the report)"
+        )
     try:
-        found = plugins or _plugins.discover(pin, builtins=builtins, extra=extra_plugins)
+        found = plugins or _plugins.discover(pin, builtins=builtins, extra=extra_plugins, pack_report=pack_report)
     except _plugins.ContentPluginError as exc:
         raise ContentRegistryError(f"{path.name}: {exc}") from exc
     raw = read(path)

@@ -580,11 +580,11 @@ wheels = [
 
 [[package]]
 name = "content-data"
-version = "0.4.0"
+version = "0.5.0"
 source = { editable = "packages/content-data" }
 dependencies = [
     { name = "llm-ports" },
-    { name = "platform-kit", extra = ["plugins"] },
+    { name = "platform-kit", extra = ["packs", "plugins"] },
     { name = "pydantic" },
     { name = "pyyaml" },
 ]
@@ -625,7 +625,7 @@ requires-dist = [
     { name = "google-auth", extras = ["requests"], marker = "extra == 'gmail'", specifier = ">=2.40" },
     { name = "httplib2", marker = "extra == 'gmail'", specifier = ">=0.31.1" },
     { name = "llm-ports", specifier = ">=1.26.0" },
-    { name = "platform-kit", extras = ["plugins"], editable = "packages/platform-kit" },
+    { name = "platform-kit", extras = ["packs", "plugins"], editable = "packages/platform-kit" },
     { name = "pydantic", specifier = ">=2.14" },
     { name = "pydantic-ai-slim", marker = "extra == 'evals'", specifier = ">=2.67" },
     { name = "pydantic-evals", marker = "extra == 'evals'", specifier = ">=2.67" },
