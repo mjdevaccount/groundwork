@@ -23,6 +23,7 @@ dev = [
     "aiosqlite>=0.21",
     "asyncpg>=0.30",
     "httpx2",
+    "import-linter>=2.5",  # content-data's contract-firing test runs it
     "packaging>=24",
     "pytest>=9.2",
     "pytest-asyncio>=1.4",
@@ -130,7 +131,12 @@ known-first-party = ["primitives_kit", "platform_kit", "pack_contracts", "market
 # At 80% it reports unreachable code and unused arguments; public row fields read only by consumers
 # sit below that line by design.
 [tool.vulture]
-paths = ["packages/market-ports/src", "packages/market-ports/tests"]
+paths = [
+    "packages/market-ports/src",
+    "packages/market-ports/tests",
+    "packages/content-data/src",
+    "packages/content-data/tests",
+]
 min_confidence = 80
 
 [tool.mypy]
@@ -301,7 +307,7 @@ forbidden_modules = [
 # `packs`' graders import their stacks INSIDE the function.
 [[tool.importlinter.contracts]]
 id = "content-core-is-light"
-name = "content_data's registry, ports and hook import no extra's library at module scope"
+name = "content_data's registry, ports and hook import no extra's library directly"
 type = "forbidden"
 source_modules = [
     "content_data.ports",
@@ -319,5 +325,7 @@ source_modules = [
     "content_data.registry.schema",
     "content_data.mail.domain",
 ]
-forbidden_modules = ["sqlalchemy", "dlt", "googleapiclient", "httplib2", "tenacity", "structlog"]
+# A direct import only: grimp cannot tell module scope from a lazy import, so the module-scope
+# rule is test_core_imports.py, run by a core-only test-lowest leg.
+forbidden_modules = ["sqlalchemy", "dlt", "google", "googleapiclient", "httplib2", "tenacity", "structlog"]
 allow_indirect_imports = true

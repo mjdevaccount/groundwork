@@ -134,7 +134,7 @@ jobs:
       # covered only by its first consumer's tests (registry/packs.py is the gap).
       - name: coverage floor (content-data)
         env:
-          CONTENT_DATA_COVERAGE_FLOOR: "76.6"
+          CONTENT_DATA_COVERAGE_FLOOR: "77.5"
         run: uv run --no-sync coverage report --include="packages/content-data/*" --precision=1 --fail-under="${CONTENT_DATA_COVERAGE_FLOOR}"
 
   # A plain (non-editable) install of each package at its lowest declared bounds, so the test
@@ -176,6 +176,10 @@ jobs:
             extras: "[all]"
             with: ./packages/platform-kit
             test_deps: aiosqlite import-linter
+          # The core alone, no extra: every core module imports and loads no extra's vendor.
+          - package: content-data
+            with: ./packages/platform-kit
+            tests: tests/content_data_tests/test_core_imports.py
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

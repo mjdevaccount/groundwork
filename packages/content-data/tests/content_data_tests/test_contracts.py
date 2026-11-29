@@ -75,5 +75,6 @@ def test_the_package_keeps_every_content_contract(tmp_path: Path) -> None:
 def test_a_planted_import_breaks_its_contract(tmp_path: Path, rel: str, line: str, contract: str) -> None:
     res = _lint(_planted(tmp_path, rel, line))
     assert res.returncode == 1, res.stdout + res.stderr
-    assert contract in res.stdout, res.stdout
-    assert "BROKEN" in res.stdout, res.stdout
+    # The summary prints every contract once with its verdict; THIS contract's line must say BROKEN.
+    verdicts = [ln for ln in res.stdout.splitlines() if ln.startswith(contract) and ln.endswith(("KEPT", "BROKEN"))]
+    assert len(verdicts) == 1 and verdicts[0].endswith("BROKEN"), res.stdout

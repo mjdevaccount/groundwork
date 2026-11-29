@@ -24,7 +24,7 @@ classifiers = [
 # imported at module scope only by that extra's modules (the `content-core-is-light` contract).
 dependencies = [
     "pydantic>=2.14",
-    "pyyaml>=6.0",
+    "pyyaml>=6.0.1",  # 6.0 has no 3.12 wheel and no longer builds
     # The plugin loader, the Registry and the lane core (`platform_kit.lanes`).
     "platform-kit[plugins] @ git+https://github.com/mjdevaccount/groundwork@platform-kit-v0.4.2#subdirectory=packages/platform-kit",
     # Content items and data classes, prompt packs, the Embedder port.
@@ -43,7 +43,7 @@ gmail = [
     "dlt>=1.27.2",
     "google-auth[requests]>=2.40",
     "google-api-python-client>=2.170",
-    "httplib2>=0.22",
+    "httplib2>=0.31.1",  # the first that calls pyparsing's snake_case API (no deprecation)
     "tenacity>=9.0",
     "structlog>=24.4",
 ]

@@ -1,8 +1,9 @@
 """dlt source: Gmail via Google Gmail API.
 
 Pulls messages from a configurable list of Gmail labels and lands them in the dlt dataset
-`DATASET_NAME`, table `emails`. One row per msg_id; labels are stored as a JSON array. The labels
-are configured per deployment by *id* (never a hard-coded label-name to label-id mapping).
+`run(dataset_name=)` names (default `DATASET_NAME`), table `emails`. One row per msg_id;
+labels are stored as a JSON array. The labels are configured per deployment by *id* (never a
+hard-coded label-name to label-id mapping).
 
 Auth: OAuth 2.0 refresh-token flow. The owner runs an offline OAuth
 dance once and produces a `token.json` (the refresh token file). The
@@ -187,8 +188,8 @@ def _shape_message(msg: dict[str, Any]) -> dict[str, Any]:
     primary_key="msg_id",
     # Keep label_ids + attachment_names as JSON columns on the parent
     # table; without this dlt normalizes them into child tables
-    # (emails__label_ids, emails__attachment_names), which breaks the
-    # promote_emails() SELECT.
+    # (emails__label_ids, emails__attachment_names), which breaks a
+    # reader that selects them from the parent row.
     columns={
         "label_ids": {"data_type": "json"},
         "attachment_names": {"data_type": "json"},
@@ -289,6 +290,7 @@ def run(
     destination: Any,
     max_results_per_label: int = 50,
     query: str | None = None,
+    dataset_name: str = DATASET_NAME,
 ) -> dict[str, Any]:
     """One pull into `destination` (a dlt destination: REQUIRED, never a default -- a silent
     default would pick a write disposition the host did not choose, such as a TRUNCATE that takes
@@ -318,7 +320,7 @@ def run(
     pipeline = dlt.pipeline(
         pipeline_name=PIPELINE_NAME,
         destination=destination,
-        dataset_name=DATASET_NAME,
+        dataset_name=dataset_name,
     )
     stats = FetchStats()
     info = pipeline.run(
@@ -333,7 +335,7 @@ def run(
     )
     return {
         "pipeline": PIPELINE_NAME,
-        "dataset": DATASET_NAME,
+        "dataset": dataset_name,
         "labels": label_ids,
         "load_info": str(info),
         "fetch": report_fetch(stats),
