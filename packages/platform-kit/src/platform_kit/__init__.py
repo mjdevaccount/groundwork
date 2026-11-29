@@ -4,11 +4,14 @@ Standard library only (import without an extra):
 
 - `registry`: `Registry`, the duplicate-guarded spec table (`freeze()` after boot).
 - `stamp`: canonical JSON fingerprints.
-- `sqlkit`: table-name validation, one SAVEPOINT per fan-out member, jsonb text.
+- `sqlkit`: table-name validation, one SAVEPOINT per fan-out member, jsonb text, the contention and
+  wire-desync classifiers.
 - `notify`: `Notifier.notify(Notice) -> Delivery`, the one push path (dedup, budget, record, never
   raises), with an in-memory fallback ledger; the push-quota policy reader, the sender registry and
   the `platform-kit-notify` CLI.
 - `watch`: the watchdog plane (spec, runner, pager).
+- `daemon.heartbeat`, `daemon.requeue`: the liveness file a healthcheck reads and its staleness
+  check; a failed write batch put back, bounded.
 
 Behind an extra:
 
@@ -18,6 +21,8 @@ Behind an extra:
 - `[service]`: `service` (the FastAPI composition root).
 - `[plugins]`: `plugins` (the strict entry-point loader) and `testing.plugin_conformance`.
 - `[alertmanager]`: `notify.alertmanager` (an Alertmanager night mute judged against the policy).
+- `[daemon]`: `daemon.loop` (a run-loop behind an injected gate, capped backoff, a failure ceiling)
+  and `daemon.contention` (a bounded full-jitter retry of a write on the contention class).
 """
 
 from __future__ import annotations

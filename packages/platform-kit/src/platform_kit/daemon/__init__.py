@@ -1,0 +1,15 @@
+"""platform_kit.daemon -- the run-loop kit for a long-running worker process.
+
+    heartbeat   HeartbeatFile: the liveness file a supervisor's healthcheck reads, throttled, never
+                raising, with an injected per-write hook (a scraped gauge); `age_s()` and
+                `python -m platform_kit.daemon.heartbeat PATH MAX_AGE_S`, the staleness check (stdlib)
+    requeue     requeue_failed: put a failed write batch back for the next flush, bounded, oldest
+                dropped first and counted (stdlib)
+    loop        run_forever: a work loop behind an injected open/closed gate, capped exponential
+                backoff, a failure ceiling that RAISES (extra `[daemon]`, tenacity)
+    contention  retry_contention: a bounded full-jitter retry of a write on the lock/serialization
+                class and the wire-desync class only, read by `platform_kit.sqlkit` (extra `[daemon]`)
+
+Importing this package imports nothing optional; `loop` and `contention` need `platform-kit[daemon]`.
+The gate, the clock, the logger, the liveness hook and every event name are the caller's.
+"""

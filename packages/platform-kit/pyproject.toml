@@ -1,11 +1,11 @@
 [project]
 name = "platform-kit"
-version = "0.5.2"
-description = "The general service platform: typed config knobs, a duplicate-guarded registry, a strict plugin loader, the push-notification pipeline and its quota-policy reader, the watchdog plane, a shared Postgres rate window, ingest lanes, shipped Windmill step templates and a FastAPI service chassis."
+version = "0.6.0"
+description = "The general service platform: typed config knobs, a duplicate-guarded registry, a strict plugin loader, the push-notification pipeline and its quota-policy reader, the watchdog plane, a shared Postgres rate window, ingest lanes, a daemon run-loop kit, shipped Windmill step templates and a FastAPI service chassis."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
-keywords = ["config", "registry", "plugins", "packs", "notifications", "watchdog", "rate-limit", "fastapi", "ingest", "dlt", "windmill", "alertmanager"]
+keywords = ["config", "registry", "plugins", "packs", "notifications", "watchdog", "rate-limit", "fastapi", "ingest", "dlt", "daemon", "heartbeat", "retry", "windmill", "alertmanager"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Framework :: FastAPI",
@@ -61,6 +61,11 @@ dlt = ["dlt[postgres]>=1.27.2", "structlog>=24.4"]
 # night window. PyYAML is imported only when a file is judged; the policy reader and the CLI are
 # the standard library and run without it (`am-night` alone exits 2 when it is missing).
 alertmanager = ["pyyaml>=6.0.1"]
+
+# platform_kit.daemon.loop and platform_kit.daemon.contention: the gated run-loop and the bounded
+# contention retry, on tenacity's backoff and stop rules. The heartbeat file and the requeue are the
+# standard library and import without it.
+daemon = ["tenacity>=9.0"]
 
 [project.scripts]
 platform-kit-notify = "platform_kit.notify.cli:main"

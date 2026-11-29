@@ -43,7 +43,7 @@ dev = [
     { name = "market-ports", extras = ["all"], editable = "packages/market-ports" },
     { name = "pack-contracts", editable = "packages/pack-contracts" },
     { name = "packaging", specifier = ">=24" },
-    { name = "platform-kit", extras = ["alertmanager", "config", "dlt", "packs", "plugins", "service", "sql"], editable = "packages/platform-kit" },
+    { name = "platform-kit", extras = ["alertmanager", "config", "daemon", "dlt", "packs", "plugins", "service", "sql"], editable = "packages/platform-kit" },
     { name = "primitives-kit", editable = "packages/primitives-kit" },
     { name = "pytest", specifier = ">=9.2" },
     { name = "pytest-asyncio", specifier = ">=1.4" },
@@ -60,7 +60,7 @@ lint = [
     { name = "learn-kit", extras = ["all", "optuna-dashboard"], editable = "packages/learn-kit" },
     { name = "market-ports", extras = ["all"], editable = "packages/market-ports" },
     { name = "pack-contracts", editable = "packages/pack-contracts" },
-    { name = "platform-kit", extras = ["alertmanager", "config", "dlt", "packs", "plugins", "service", "sql"], editable = "packages/platform-kit" },
+    { name = "platform-kit", extras = ["alertmanager", "config", "daemon", "dlt", "packs", "plugins", "service", "sql"], editable = "packages/platform-kit" },
     { name = "primitives-kit", editable = "packages/primitives-kit" },
     { name = "ruff", specifier = ">=0.14" },
     { name = "twine", specifier = ">=7.0" },
@@ -78,7 +78,7 @@ types = [
     { name = "mypy", specifier = ">=2.4" },
     { name = "pack-contracts", editable = "packages/pack-contracts" },
     { name = "packaging", specifier = ">=24" },
-    { name = "platform-kit", extras = ["alertmanager", "config", "dlt", "packs", "plugins", "service", "sql"], editable = "packages/platform-kit" },
+    { name = "platform-kit", extras = ["alertmanager", "config", "daemon", "dlt", "packs", "plugins", "service", "sql"], editable = "packages/platform-kit" },
     { name = "primitives-kit", editable = "packages/primitives-kit" },
     { name = "pyright", extras = ["nodejs"], specifier = ">=1.1.414" },
     { name = "pytest", specifier = ">=9.2" },
@@ -2775,7 +2775,7 @@ wheels = [
 
 [[package]]
 name = "platform-kit"
-version = "0.5.2"
+version = "0.6.0"
 source = { editable = "packages/platform-kit" }
 dependencies = [
     { name = "tzdata", marker = "sys_platform == 'win32'" },
@@ -2788,6 +2788,9 @@ alertmanager = [
 config = [
     { name = "pydantic" },
     { name = "pydantic-settings" },
+]
+daemon = [
+    { name = "tenacity" },
 ]
 dlt = [
     { name = "dlt", extra = ["postgres"] },
@@ -2829,9 +2832,10 @@ requires-dist = [
     { name = "sqlalchemy", extras = ["asyncio"], marker = "extra == 'sql'", specifier = ">=2.0.36" },
     { name = "structlog", marker = "extra == 'dlt'", specifier = ">=24.4" },
     { name = "structlog", marker = "extra == 'service'", specifier = ">=24.4" },
+    { name = "tenacity", marker = "extra == 'daemon'", specifier = ">=9.0" },
     { name = "tzdata", marker = "sys_platform == 'win32'", specifier = ">=2025.2" },
 ]
-provides-extras = ["sql", "config", "service", "plugins", "packs", "dlt", "alertmanager"]
+provides-extras = ["sql", "config", "service", "plugins", "packs", "dlt", "alertmanager", "daemon"]
 
 [[package]]
 name = "platformdirs"
