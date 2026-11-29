@@ -7,6 +7,19 @@ version; each release notes the contract it ships.
 
 ## [Unreleased]
 
+## [0.2.1]
+
+Contract 1.1, unchanged (the ledger's entries are byte-identical: neither `Contribution` nor
+`PackSpec` inherits a member or declares a class/static method).
+
+### Fixed
+
+- `surface.protocol_surface` read only the protocol's own `vars`: a member a BASE protocol declares,
+  and every `classmethod` / `staticmethod` (a descriptor, not `callable`), were missing, so a
+  further contract (content-data's) could change either without its ledger seeing it. It now walks
+  the MRO (the nearest definition wins; `object`, `Protocol`, `Generic` are machinery) and records
+  a class or static method by its signature under that name.
+
 ## [0.2.0]
 
 Contract 1.1 (a minor: everything a 1.0 pack declares loads unchanged).

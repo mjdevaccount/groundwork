@@ -28,15 +28,12 @@ No DB, no I/O. Stdlib only.
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
 
 from platform_kit.registry import Registry
 
 from .freshness import WALL, get_clock
-
-if TYPE_CHECKING:
-    from collections.abc import Mapping
 
 KINDS: tuple[str, ...] = ("content", "data")
 #: How the bytes arrive. `computed` = derived from a library or another table with no external call;

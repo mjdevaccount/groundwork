@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.1.1]
+
+### Fixed
+
+- `typing.get_type_hints` raised `NameError` on `forecast.walk.Event`: its `Mapping` and `datetime`
+  annotations were imported only under `TYPE_CHECKING`. Both are runtime imports again; no number
+  this package returns changes.
+
 ## [0.1.0]
 
 ### Added

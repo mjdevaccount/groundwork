@@ -109,6 +109,12 @@ ignore = ["PLR2004", "PT018", "D105", "D107"]
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 
+# A dataclass field annotation is read at RUNTIME (`typing.get_type_hints`, pydantic `TypeAdapter`,
+# serialisers), so its import stays out of a `TYPE_CHECKING` block: TC004 flags one moved there.
+# tests/test_dataclass_hints.py is the runtime half.
+[tool.ruff.lint.flake8-type-checking]
+runtime-evaluated-decorators = ["dataclasses.dataclass"]
+
 [tool.ruff.lint.per-file-ignores]
 # platform-kit: public signatures whose keyword arguments are the API (argument count), and imports
 # deferred on purpose so each extra stays optional (import-outside-top-level).

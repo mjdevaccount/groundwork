@@ -20,7 +20,7 @@ Rationale: llm-ports ADR-0010, ADR-0016.
 
 from __future__ import annotations
 
-from collections.abc import Mapping  # noqa: TC003 -- a dataclass annotation: get_type_hints resolves it
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Protocol
 

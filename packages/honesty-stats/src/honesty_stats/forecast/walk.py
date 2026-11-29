@@ -27,15 +27,16 @@ learning library. This module needs only the two-method protocol below, so any r
 from __future__ import annotations
 
 import heapq
+from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from typing import TYPE_CHECKING, Protocol
 
 from honesty_stats.forecast._types import valid_p
 from honesty_stats.forecast.score import Score, score
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
-    from datetime import datetime
+    from collections.abc import Sequence
 
 
 class Combiner(Protocol):
