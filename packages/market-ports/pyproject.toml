@@ -1,6 +1,6 @@
 [project]
 name = "market-ports"
-version = "0.13.0"
+version = "0.14.0"
 description = "Typed market-data ports: frozen pydantic rows, a three-step Fetcher, capability-mapped Providers, fallback chains that name the answering tier, stamina retries, pyrate-limiter budgets, a pluggy provider registry and a recorded-payload contract kit."
 readme = "README.md"
 license = "MIT"
