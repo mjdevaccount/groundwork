@@ -1,6 +1,6 @@
 [project]
 name = "content-data"
-version = "0.9.0"
+version = "0.10.0"
 description = "A content-source registry as data: content.yaml validated against kinds that plugins register, prompt-pack pins with one fingerprint, a conformance kit a domain runs over its own registry, a Gmail source, embed-result helpers and a session-bound SQL repository base."
 readme = "README.md"
 license = "MIT"

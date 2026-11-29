@@ -46,6 +46,13 @@ Added in 1.4 (strangler step S5a, the golden hand-off), no new kind:
                            refuses an entry naming a pack the root does not ship, and one pack id
                            with entries from two contributions, across packs
 
+Added in 1.5 (strangler step S5b, work-market producers):
+
+    content_market_actions `market.MarketActions`: a pluggy plugin whose `market_actions()` hook
+                           returns the pack's llm-ports action registry; the host hands every one
+                           to its dispatcher with `market.market_builtins`. `check` refuses a
+                           module with no callable hook, and one module contributed twice
+
 VALUE TYPES A KIND HANDS OVER are contract too. A `ClaimProducer` returns a `ClaimBatch` of
 `ClaimDraft`s holding `Evidence`: a field moved in any of them breaks every producer exactly as
 one moved in the kind would, so the ledger records them under `values` (the same shape rule).
@@ -86,7 +93,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
-from content_data import claims, entities, golden, resolvers
+from content_data import claims, entities, golden, market, resolvers
 from content_data.contract_shape import shape_errors, shape_surface
 from content_data.registry import configs, plugins
 from content_data.registry.loader import ContentRegistryError
@@ -115,7 +122,7 @@ __all__ = [
 
 #: the contract's id: the key a pack's manifest pins it under, and the host's `contracts=` key
 CONTRACT_ID = "content"
-CONTENT_CONTRACT: ContractVersion = ContractVersion(1, 4)
+CONTENT_CONTRACT: ContractVersion = ContractVersion(1, 5)
 #: what a host passes the pack loader to speak this contract (`load_packs(contracts=SPEAKS)`)
 SPEAKS: Mapping[str, ContractVersion] = MappingProxyType({CONTRACT_ID: CONTENT_CONTRACT})
 #: every kind of this contract starts with it; a `content_*` kind not in KINDS is refused
@@ -144,6 +151,7 @@ KINDS: Mapping[str, Kind] = MappingProxyType(
             Kind(claims.CLAIM_PRODUCER, ContractVersion(1, 1), claims.ClaimProducer),
             Kind(resolvers.CLAIM_RESOLVER, ContractVersion(1, 2), resolvers.ClaimResolver),
             Kind(entities.ENTITY_RESOLVER, ContractVersion(1, 3), entities.EntityResolver),
+            Kind(market.MARKET_ACTIONS, ContractVersion(1, 5), market.MarketActions),
         )
     }
 )
@@ -190,6 +198,8 @@ def _held(key: Key, thing: object, pack: str) -> object:
             _check_resolver(key, thing, pack)
         if isinstance(thing, entities.EntityResolver):
             _check_entity_resolver(key, thing, pack)
+        if isinstance(thing, market.MarketActions):
+            _check_market(key, thing, pack)
         if isinstance(thing, plugins.PromptPacks):
             if not isinstance(thing.root, (str, os.PathLike)):
                 raise _refusal(key, pack, f"root must be a path, got {type(thing.root).__name__}")
@@ -219,6 +229,23 @@ def _golden_overlaps(found: Mapping[str, object], owner: Mapping[Key, str]) -> N
     except golden.GoldenOverlap as exc:
         packs = sorted({owner[(plugins.PROMPT_PACKS, n)] for n in found})
         raise ContentRegistryError(f"{plugins.PROMPT_PACKS} (packs {packs}): {exc}") from exc
+
+
+def _check_market(key: Key, m: market.MarketActions, pack: str) -> None:
+    if m.name != key[1]:
+        raise _refusal(key, pack, f"names market actions {m.name!r}")
+    errors = market.market_errors(m)
+    if errors:
+        raise _refusal(key, pack, "; ".join(errors))
+
+
+def _market_overlaps(found: Mapping[str, object], owner: Mapping[Key, str]) -> None:
+    """One plugin module contributed twice is refused, across packs."""
+    try:
+        market.market_builtins(found)
+    except market.MarketOverlap as exc:
+        packs = sorted({owner[(market.MARKET_ACTIONS, n)] for n in found})
+        raise ContentRegistryError(f"{market.MARKET_ACTIONS} (packs {packs}): {exc}") from exc
 
 
 def _check_producer(key: Key, p: claims.ClaimProducer, pack: str) -> None:
@@ -286,8 +313,9 @@ def check(report: PackReport) -> dict[str, dict[str, object]]:
     ContentRegistryError naming the key and its pack for: a kind this contract does not define, a
     contribution with no owning pack, a pack that pins no `content` or a pin this host does not
     satisfy or that predates the kind, a contribution that is not its kind's type or fails its
-    kind's checks, two resolvers that settle one (route, kind), and two entity resolvers on one
-    axis."""
+    kind's checks, two resolvers that settle one (route, kind), two entity resolvers on one
+    axis, one pack id with golden entries from two contributions, and one market-actions module
+    contributed twice."""
     out: dict[str, dict[str, object]] = {}
     for key, thing in sorted(report.contributions.items(), key=lambda kv: kv[0]):
         if not key[0].startswith(PREFIX):
@@ -307,6 +335,7 @@ def check(report: PackReport) -> dict[str, dict[str, object]]:
     _overlaps(out.get(resolvers.CLAIM_RESOLVER, {}), report.owner)
     _entity_overlaps(out.get(entities.ENTITY_RESOLVER, {}), report.owner)
     _golden_overlaps(out.get(plugins.PROMPT_PACKS, {}), report.owner)
+    _market_overlaps(out.get(market.MARKET_ACTIONS, {}), report.owner)
     return out
 
 
