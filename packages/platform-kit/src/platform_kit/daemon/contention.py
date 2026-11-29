@@ -43,7 +43,7 @@ from typing import TYPE_CHECKING, TypeVar, cast
 
 from tenacity import RetryCallState, Retrying, retry_if_exception, stop_after_attempt, wait_random_exponential
 
-from platform_kit.sqlkit import is_contention, is_wire_desync
+from platform_kit.sqlkit import is_contention, is_wire_desync, sqlstate
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -83,12 +83,11 @@ def _event(rs: RetryCallState, max_attempts: int, delay_s: float | None) -> Retr
     assert rs.outcome is not None  # a hook runs only after an attempt failed
     exc = rs.outcome.exception()
     assert exc is not None
-    sqlstate = getattr(exc, "sqlstate", None)
     return RetryEvent(
         attempt=rs.attempt_number,
         max_attempts=max_attempts,
         error=exc,
-        sqlstate=sqlstate if isinstance(sqlstate, str) else None,
+        sqlstate=sqlstate(exc),
         wire_desync=is_wire_desync(exc),
         delay_s=delay_s,
     )
@@ -103,7 +102,7 @@ def _call(hook: Callable[[RetryEvent], object] | None, event: RetryEvent) -> Non
         log.warning("contention_hook_failed attempt=%s", event.attempt, exc_info=True)
 
 
-def retry_contention[T](
+def retry_contention(  # noqa: UP047 -- the 3.11 floor
     fn: Callable[[], T],
     *,
     max_attempts: int = MAX_ATTEMPTS,

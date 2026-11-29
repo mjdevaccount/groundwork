@@ -135,7 +135,16 @@ def test_main_exit_codes(tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[s
     assert main([str(p)]) == 2
     assert main([str(p), "soon"]) == 2
     err = capsys.readouterr().err
-    assert "absent" in err and "stale" in err and "usage" in err and "must be a number" in err
+    assert "absent" in err and "stale" in err and "usage" in err and "positive finite" in err
+
+
+@pytest.mark.parametrize("limit", ["nan", "inf", "0", "-5"])
+def test_main_refuses_a_limit_that_could_never_read_stale(tmp_path: pathlib.Path, limit: str) -> None:
+    """MUST-FIRE: `age >= nan` is always False, so a mis-templated nan limit would read fresh forever."""
+    p = tmp_path / "hb"
+    p.write_text("0", encoding="ascii")
+    os.utime(p, (1.0, 1.0))
+    assert main([str(p), limit]) == 2
 
 
 def test_main_reads_argv_when_none_is_passed(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:

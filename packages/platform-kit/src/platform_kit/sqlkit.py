@@ -5,12 +5,13 @@
                             table; every tenant that writes one takes its name from the consumer.
     savepoint(session)      one SAVEPOINT per member of a fan-out over a SHARED session.
     json_text(value)        a python value as the text a `CAST(:x AS jsonb)` bind takes.
+    sqlstate(exc)           the SQLSTATE an error carries, directly or through a wrapper's driver error.
     is_contention(exc)      the lock / serialization / deadlock SQLSTATEs a new attempt can clear.
     is_wire_desync(exc)     libpq's protocol desync, which carries no SQLSTATE.
 
-The two classifiers read the exception by duck typing (`.sqlstate`, the text), so they need no
-driver and a test drives them with a stub; `platform_kit.daemon.contention.retry_contention` is the
-bounded retry built on them.
+The classifiers read the exception by duck typing (`.sqlstate` on it, its `.orig` or its
+`__cause__`; the text), so they need no driver and a test drives them with a stub;
+`platform_kit.daemon.contention.retry_contention` is the bounded retry built on them.
 
 `savepoint` lives here, not in `platform_kit.service.db`, so the watchdog runner, which is
 stdlib, can use the ONE copy; `platform_kit.service.db.savepoint` re-exports it unchanged.
@@ -110,12 +111,24 @@ WIRE_DESYNC_MARKERS: tuple[str, ...] = (
 )
 
 
+def sqlstate(exc: BaseException) -> str | None:
+    """The SQLSTATE an error carries, or None: `exc.sqlstate` (psycopg's attribute), else the same on
+    the driver error a wrapper holds (SQLAlchemy's `.orig`, else `__cause__`). A wrapper with no
+    SQLSTATE of its own must not read as "no SQLSTATE": that would hide contention behind it and
+    let a server error pass as a wire desync."""
+    for candidate in (exc, getattr(exc, "orig", None), exc.__cause__):
+        code = getattr(candidate, "sqlstate", None)
+        if isinstance(code, str):
+            return code
+    return None
+
+
 def is_contention(exc: BaseException) -> bool:
-    """True only for `CONTENTION_SQLSTATES`, read off `exc.sqlstate` (psycopg's attribute).
+    """True only for `CONTENTION_SQLSTATES`, read by `sqlstate()` (direct or through a wrapper).
 
     An exception without a SQLSTATE did not come from the server and is never contention.
     """
-    return getattr(exc, "sqlstate", None) in CONTENTION_SQLSTATES
+    return sqlstate(exc) in CONTENTION_SQLSTATES
 
 
 def is_wire_desync(exc: BaseException) -> bool:
@@ -126,7 +139,7 @@ def is_wire_desync(exc: BaseException) -> bool:
     refused connect, an authentication failure and a timeout word themselves differently and stay
     outside it: they have their own causes.
     """
-    if getattr(exc, "sqlstate", None) is not None:
+    if sqlstate(exc) is not None:
         return False
     text = str(exc)
     return any(m in text for m in WIRE_DESYNC_MARKERS)

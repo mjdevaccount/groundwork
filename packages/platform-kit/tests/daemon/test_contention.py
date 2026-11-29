@@ -18,7 +18,7 @@ from platform_kit.daemon.contention import (
     contention_wait,
     retry_contention,
 )
-from platform_kit.sqlkit import CONTENTION_SQLSTATES, is_contention, is_wire_desync
+from platform_kit.sqlkit import CONTENTION_SQLSTATES, is_contention, is_wire_desync, sqlstate
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -105,6 +105,40 @@ def test_other_connection_failures_are_not_the_desync_class(text: str) -> None:
     """MUST-NOT-FIRE: the retry set may not creep toward 'connection errors we saw once'."""
     assert is_wire_desync(_wire(text)) is False
     assert is_contention(_wire(text)) is False
+
+
+def test_a_wrapped_driver_error_is_read_through_its_wrapper() -> None:
+    """SQLAlchemy raises its own OperationalError around the driver's: the SQLSTATE sits on `.orig`.
+    Read only off the wrapper, contention would never retry and a server error would pass as a desync."""
+    sa_exc = pytest.importorskip("sqlalchemy.exc")
+    lock = sa_exc.OperationalError("INSERT ...", {}, _PgError("55P03"))
+    assert sqlstate(lock) == "55P03" and is_contention(lock) is True
+    server = sa_exc.OperationalError("INSERT ...", {}, _PgError("23505", DESYNC_TEXT))
+    assert is_wire_desync(server) is False
+    wire = sa_exc.OperationalError("INSERT ...", {}, _wire())
+    assert sqlstate(wire) is None and is_wire_desync(wire) is True
+
+
+def test_a_chained_cause_is_read_when_there_is_no_orig() -> None:
+    outer = RuntimeError("wrapped")
+    outer.__cause__ = _PgError("40001")
+    assert sqlstate(outer) == "40001" and is_contention(outer) is True
+    assert sqlstate(RuntimeError("plain")) is None
+
+
+def test_a_wrapped_contention_error_is_retried_and_reported_with_its_sqlstate() -> None:
+    sa_exc = pytest.importorskip("sqlalchemy.exc")
+    events: list[RetryEvent] = []
+    calls = {"n": 0}
+
+    def fn() -> str:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise sa_exc.OperationalError("INSERT ...", {}, _PgError("55P03"))
+        return "written"
+
+    assert retry_contention(fn, sleep=lambda _s: None, on_retry=events.append) == "written"
+    assert [e.sqlstate for e in events] == ["55P03"]
 
 
 # -- the wait ---------------------------------------------------------------------------------------

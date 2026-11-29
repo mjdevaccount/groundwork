@@ -7,7 +7,8 @@ gone, and they go exactly when the database is stressed: a silent hole that a re
 for a quiet period. This is the pure re-merge, with a bound so a dead database cannot grow the
 buffer without limit.
 
-The caller holds whatever lock guards the two buffers: this mutates them.
+The caller holds whatever lock guards the two buffers: this mutates them. The buffer is a `list`
+(prepend and head-drop are slice operations; a `deque` has none).
 """
 
 from __future__ import annotations
@@ -15,15 +16,15 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, TypeVar
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, MutableSequence, MutableSet, Sequence
+    from collections.abc import Iterable, Sequence
 
 K = TypeVar("K")
 T = TypeVar("T")
 
 
-def requeue_failed[K, T](
-    pending: MutableSet[K],
-    buffer: MutableSequence[T],
+def requeue_failed(  # noqa: UP047 -- the 3.11 floor
+    pending: set[K],
+    buffer: list[T],
     failed_keys: Iterable[K],
     failed_items: Sequence[T],
     *,

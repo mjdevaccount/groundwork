@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import os
 import sys
 import time
@@ -152,7 +153,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         limit = float(args[1])
     except ValueError:
-        print(f"MAX_AGE_S must be a number, got {args[1]!r}", file=sys.stderr)
+        limit = math.nan
+    if not math.isfinite(limit) or limit <= 0:  # nan would read every age as fresh
+        print(f"MAX_AGE_S must be a positive finite number, got {args[1]!r}", file=sys.stderr)
         return 2
     age = age_s(args[0])
     if age is None:
