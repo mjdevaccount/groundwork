@@ -384,14 +384,17 @@ modules = [
     "market_ports.adapters.forexfactory",
 ]
 
-# content_data sits on platform_kit alone (the plugin loader, the Registry, the lane core). It
-# never imports market data, the budget contract or a pack's contracts.
+# content_data sits on platform_kit (the plugin loader, the Registry, the lane core) and on
+# pack_contracts: it DEFINES a further contract (`content_data.contract`, the content contract),
+# versioned by pack-contracts' one rule (`pack_contracts.surface`) and pinned in a pack's manifest
+# (plans repo-shape-content.md, C3/C4). The reverse stays forbidden ("pack-contracts" above). It
+# never imports market data or the budget contract.
 [[tool.importlinter.contracts]]
 id = "content"
-name = "content_data imports no first-party library but platform_kit"
+name = "content_data imports no first-party library but platform_kit and pack_contracts"
 type = "forbidden"
 source_modules = ["content_data"]
-forbidden_modules = ["primitives_kit", "pack_contracts", "market_ports", "learn_kit"]
+forbidden_modules = ["primitives_kit", "market_ports", "learn_kit"]
 
 # A content core stays domain-neutral: no market-data, dataframe or numeric stack, and no second LLM
 # framework (llm-ports is its one model seam).
