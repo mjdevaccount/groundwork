@@ -498,6 +498,10 @@ def cached_transport(
     Use it for definitions and calendars that change daily at most. Never for quotes: a cached
     quote is a stale quote with a fresh `ts_recv`.
 
+    RFC 9111 is passed explicitly (`rfc=True`): hishel 2.0's own default ignores `Cache-Control`
+    and keeps every GET until the storage's TTL, which is none by default, so a vendor's
+    `no-store` or `max-age` would be ignored and a reference read would never refresh.
+
     Args:
         next_transport: the transport to cache in front of (default: a plain `httpx.AsyncHTTPTransport`).
         storage: a hishel storage (default: hishel's own default).
@@ -509,4 +513,4 @@ def cached_transport(
         from hishel.httpx import AsyncCacheTransport
     except ImportError as exc:
         raise ImportError("cached_transport needs the `cache` extra: pip install 'market-ports[cache]'") from exc
-    return AsyncCacheTransport(next_transport or httpx.AsyncHTTPTransport(), storage=storage)
+    return AsyncCacheTransport(next_transport or httpx.AsyncHTTPTransport(), storage=storage, rfc=True)

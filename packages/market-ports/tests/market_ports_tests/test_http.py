@@ -8,6 +8,7 @@ import sys
 import traceback
 from collections.abc import AsyncIterator
 from decimal import Decimal
+from pathlib import Path
 from typing import Any, ClassVar
 
 import httpx
@@ -195,6 +196,37 @@ def test_cached_transport_without_the_extra_names_it(monkeypatch: pytest.MonkeyP
     monkeypatch.setitem(sys.modules, "hishel.httpx", None)  # None in sys.modules: import raises
     with pytest.raises(ImportError, match=r"needs the `cache` extra"):
         cached_transport()
+
+
+async def _gets(cache_control: str, tmp_path: Path) -> int:
+    """Two GETs through `cached_transport`; how many reached the upstream."""
+    from hishel import AsyncSqliteStorage
+
+    calls = 0
+
+    def upstream(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(200, json={"n": calls}, headers={"Cache-Control": cache_control})
+
+    storage = AsyncSqliteStorage(database_path=tmp_path / "cache.db")
+    try:
+        transport = cached_transport(httpx.MockTransport(upstream), storage=storage)
+        async with httpx.AsyncClient(transport=transport, base_url="https://ref.test") as client:
+            for _ in range(2):
+                (await client.get("/defs")).raise_for_status()
+    finally:
+        await storage.close()
+    return calls
+
+
+async def test_cached_transport_serves_a_fresh_response_from_cache(tmp_path: Path) -> None:
+    assert await _gets("max-age=600", tmp_path) == 1
+
+
+async def test_cached_transport_honours_no_store(tmp_path: Path) -> None:
+    """RFC 9111, not hishel 2.0's default (which ignores headers and keeps an entry forever)."""
+    assert await _gets("no-store", tmp_path) == 2
 
 
 class TestRequestShape:
