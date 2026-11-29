@@ -12,7 +12,7 @@ import shutil
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import pytest
 
@@ -20,14 +20,12 @@ from content_data import contract
 from content_data.contract import CONTENT_CONTRACT, CONTRACT_ID, KINDS, SPEAKS, check, evolution_errors
 from content_data.registry import configs, plugins
 from content_data.registry.loader import ContentRegistryError
+from content_data.registry.model import SourceBase
 from content_data_tests.synthetic import domain
 from content_data_tests.synthetic.report import report
 from pack_contracts.contract import ContractVersion
 from pack_contracts.discovery import NO_CONTRACTS, ManifestError, parse_manifest
 from pack_contracts.surface import append_only_errors, ledger_entries, load_ledger
-
-if TYPE_CHECKING:
-    from content_data.registry.model import SourceBase
 
 LEDGER_PATH = "packages/content-data/src/content_data/contract-ledger.json"
 HISTORY_REQUIRED = "CONTENT_CONTRACT_LEDGER_HISTORY_REQUIRED"

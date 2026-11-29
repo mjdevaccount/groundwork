@@ -3,15 +3,11 @@ mappings, so a suite holds the pack path without installing a pack."""
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
 
 from content_data.contract import CONTENT_CONTRACT, CONTRACT_ID
-
-if TYPE_CHECKING:
-    from collections.abc import Mapping
-
-    from pack_contracts.contract import ContractVersion
+from pack_contracts.contract import ContractVersion
 
 Key = tuple[str, str]
 
