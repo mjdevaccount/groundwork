@@ -25,7 +25,13 @@ installed. Stages, in the order they are checked:
   contract   the manifest's `contract` is one this host does not satisfy (another MAJOR, or a newer
              MINOR). Checked on the parsed data BEFORE the model validates it: a pack written for a
              newer minor may use a field this host's model does not know yet, and the fix is to
-             upgrade the host, not to edit the manifest.
+             upgrade the host, not to edit the manifest. The FURTHER contracts a 1.1 manifest pins
+             (`contracts`, id -> MAJOR.MINOR) are checked here too, against the ones the host says
+             it speaks (`contracts=`, id -> `ContractVersion`): an id it does not speak, or a pin it
+             does not satisfy, refuses the pack; so does a `contracts` map under `contract` 1.0,
+             which no 1.0 host could read. `contracts=None` skips the further-contract check (a
+             tool with no host, like `python -m pack_contracts validate`); the default is the empty
+             mapping, so a host that names nothing refuses every further pin.
   validate   the content is not a valid `PackManifest`
   identity   the manifest's `id` is not the entry-point name, or its `version` is not the installed
              distribution's
@@ -50,22 +56,25 @@ import importlib.machinery
 import importlib.util
 import json
 import logging
+import re
 import tomllib
 from dataclasses import dataclass
 from importlib.metadata import entry_points as _installed
 from pathlib import Path
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import ValidationError
 
 from pack_contracts.contract import CONTRACT_VERSION, ContractVersion, satisfies
-from pack_contracts.manifest import PackManifest
+from pack_contracts.manifest import SLUG_PATTERN, PackManifest
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable
+    from collections.abc import Callable, Iterable, Mapping
 
 __all__ = [
     "MANIFEST_GROUP",
+    "NO_CONTRACTS",
     "STAGES",
     "ManifestError",
     "ManifestRecord",
@@ -83,6 +92,12 @@ MANIFEST_GROUP = "pack_contracts.manifest"
 
 Stage = Literal["duplicate", "locate", "read", "contract", "validate", "identity"]
 STAGES: tuple[str, ...] = ("duplicate", "locate", "read", "contract", "validate", "identity")
+#: the further contracts a host speaks when it names none: none, so every further pin is refused
+NO_CONTRACTS: Mapping[str, ContractVersion] = MappingProxyType({})
+#: the first contract whose manifest has the `contracts` map
+_CONTRACTS_SINCE = ContractVersion(1, 1)
+_SLUG = re.compile(SLUG_PATTERN)
+_SLUG_MAX = 64  # the manifest's `propertyNames` maxLength
 
 
 def _unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -154,11 +169,17 @@ class Manifests:
 
 
 def parse_manifest(
-    text: str, *, suffix: str, pack: str = "?", host: ContractVersion = CONTRACT_VERSION
+    text: str,
+    *,
+    suffix: str,
+    pack: str = "?",
+    host: ContractVersion = CONTRACT_VERSION,
+    contracts: Mapping[str, ContractVersion] | None = NO_CONTRACTS,
 ) -> PackManifest:
     """Parse manifest `text` in the format `suffix` names (`.toml` or `.json`), check its contract
-    against `host`, then validate it. Raises `ManifestError` at `read`, `contract` or `validate`;
-    `pack` only labels the error."""
+    against `host` and its further pins against `contracts` (None = do not check them), then
+    validate it. Raises `ManifestError` at `read`, `contract` or `validate`; `pack` only labels the
+    error."""
     parser = _PARSERS.get(suffix.lower())
     if parser is None:
         raise ManifestError(pack, "read", f"a manifest is .toml or .json, not {suffix or 'no suffix'!r}")
@@ -166,25 +187,61 @@ def parse_manifest(
         data = parser(text)
     except ValueError as exc:  # tomllib.TOMLDecodeError and json.JSONDecodeError are both ValueErrors
         raise ManifestError(pack, "read", f"not valid {suffix.lower()[1:]}: {exc}") from exc
-    _check_contract(data, pack=pack, host=host)
+    wanted = _check_contract(data, pack=pack, host=host)
+    _check_further(data, pack=pack, wanted=wanted, speaks=contracts)
     try:
         return PackManifest.model_validate(data)
     except ValidationError as exc:
         raise ManifestError(pack, "validate", str(exc)) from exc
 
 
-def _check_contract(data: Any, *, pack: str, host: ContractVersion) -> None:
-    """The contract check, on the parsed data. A `contract` that is absent or not `MAJOR.MINOR` is
-    left to `validate`, which names it."""
+def _check_contract(data: Any, *, pack: str, host: ContractVersion) -> ContractVersion | None:
+    """The contract check, on the parsed data; returns the contract read. A `contract` that is
+    absent or not `MAJOR.MINOR` is left to `validate`, which names it (and None is returned)."""
     raw = data.get("contract") if isinstance(data, dict) else None
     if not isinstance(raw, str):
-        return
+        return None
     try:
         wanted = ContractVersion.parse(raw)
     except ValueError:
-        return
+        return None
     if not satisfies(host, wanted):
         raise ManifestError(pack, "contract", f"the pack targets contract {wanted}; this host speaks {host}")
+    return wanted
+
+
+def _check_further(
+    data: Any, *, pack: str, wanted: ContractVersion | None, speaks: Mapping[str, ContractVersion] | None
+) -> None:
+    """The further-contract check, on the parsed data. A map, id or pin of the wrong shape (an id
+    that is not a whole slug of at most 64 characters, a pin that is not `MAJOR.MINOR`) is skipped
+    here and left to `validate`, which names it."""
+    raw = data.get("contracts") if isinstance(data, dict) else None
+    if not isinstance(raw, dict) or not raw:
+        return
+    if wanted is not None and wanted < _CONTRACTS_SINCE:
+        raise ManifestError(
+            pack, "contract", f"the `contracts` map is contract {_CONTRACTS_SINCE}; the pack targets {wanted}"
+        )
+    if speaks is None:
+        return
+    for cid in sorted(k for k in raw if isinstance(k, str) and len(k) <= _SLUG_MAX and _SLUG.fullmatch(k)):
+        try:
+            pin = ContractVersion.parse(raw[cid]) if isinstance(raw[cid], str) else None
+        except ValueError:
+            pin = None
+        if pin is None:
+            continue
+        have = speaks.get(cid)
+        if have is None:
+            spoken = ", ".join(f"{k} {v}" for k, v in sorted(speaks.items())) or "none"
+            raise ManifestError(
+                pack,
+                "contract",
+                f"the pack pins contract {cid!r} {pin}; this host does not speak it (speaks: {spoken})",
+            )
+        if not satisfies(have, pin):
+            raise ManifestError(pack, "contract", f"the pack pins contract {cid!r} {pin}; this host speaks {have}")
 
 
 def _package_dirs(pack: str, module: str) -> list[Path]:
@@ -213,9 +270,12 @@ def _origin(ep: Any) -> tuple[str, str | None]:
     return f"entry-point {getattr(ep, 'value', '?')}", None
 
 
-def read_manifest(ep: Any, *, host: ContractVersion = CONTRACT_VERSION) -> ManifestRecord:
+def read_manifest(
+    ep: Any, *, host: ContractVersion = CONTRACT_VERSION, contracts: Mapping[str, ContractVersion] | None = NO_CONTRACTS
+) -> ManifestRecord:
     """Locate, read, validate and check ONE manifest entry point (an `importlib.metadata.EntryPoint`,
-    or anything with its `name`, `value` and `dist`). Never calls `ep.load()`."""
+    or anything with its `name`, `value` and `dist`). Never calls `ep.load()`. `contracts`: the
+    further contracts the host speaks (`parse_manifest`)."""
     pack = ep.name
     module, sep, filename = str(ep.value).partition(":")
     module, filename = module.strip(), filename.strip()
@@ -230,7 +290,7 @@ def read_manifest(ep: Any, *, host: ContractVersion = CONTRACT_VERSION) -> Manif
         text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
         raise ManifestError(pack, "read", f"{path}: {exc}") from exc
-    manifest = parse_manifest(text, suffix=path.suffix, pack=pack, host=host)
+    manifest = parse_manifest(text, suffix=path.suffix, pack=pack, host=host, contracts=contracts)
     origin, dist_version = _origin(ep)
     if manifest.id != pack:
         raise ManifestError(pack, "identity", f"manifest id {manifest.id!r} is not the entry-point name {pack!r}")
@@ -246,6 +306,7 @@ def read_manifests(
     group: str = MANIFEST_GROUP,
     entry_points: Callable[[], Iterable[Any]] | None = None,
     host: ContractVersion = CONTRACT_VERSION,
+    contracts: Mapping[str, ContractVersion] | None = NO_CONTRACTS,
 ) -> Manifests:
     """Read every manifest in `group`, sorted by entry-point name. `entry_points` replaces the
     installed set (a test suite pins it; it never reads the developer's site-packages). Any refusal
@@ -258,7 +319,7 @@ def read_manifests(
         if ep.name in by_name:
             raise ManifestError(ep.name, "duplicate", "two installed entry points share the name")
         by_name[ep.name] = ep
-    records = tuple(read_manifest(by_name[name], host=host) for name in sorted(by_name))
+    records = tuple(read_manifest(by_name[name], host=host, contracts=contracts) for name in sorted(by_name))
     found = Manifests(group, records)
     log.info(
         "pack_manifests_read group=%s packs=%s origin=%s",

@@ -37,6 +37,13 @@ call lacks it, then an implementation naming it fails with `HookCallError`); a r
 the implementation that names it.
 
 Regenerate the live surface with `python -m pack_contracts surface`.
+
+ANOTHER CONTRACT, THE SAME RULE (1.1). A library that defines a further contract (`contract.py`,
+"FURTHER CONTRACTS") keeps its own ledger and holds it with these same functions:
+`load_ledger(package, resource)` reads its committed file, `verify_ledger(..., current=, evolve=,
+regenerate=)` takes its version, its own evolution check (its entries need not have hooks or a
+manifest) and the command that prints its live surface, and `append_only_errors` is entry-agnostic.
+The rule exists once; each contract supplies what its surface IS.
 """
 
 from __future__ import annotations
@@ -173,7 +180,11 @@ def manifest_surface(schema: Mapping[str, Any] | None = None) -> dict[str, Any]:
 
 
 def rules_surface(model: type[BaseModel] = PackManifest) -> dict[str, str]:
-    """`model`'s validators: name -> `field <fields> <mode>` or `model <mode>`."""
+    """`model`'s validators: name -> `field <fields> <mode>` or `model <mode>`.
+
+    Decorated validators ONLY (`__pydantic_decorators__`): a validator carried in a field's
+    `Annotated` type (`AfterValidator`, `BeforeValidator`, ...) is invisible here. A rule that
+    refuses input must therefore be a decorated validator, or the ledger will not see it added."""
     decorators = model.__pydantic_decorators__
     out = {n: f"field {','.join(d.info.fields)} {d.info.mode}" for n, d in decorators.field_validators.items()}
     out |= {n: f"model {d.info.mode}" for n, d in decorators.model_validators.items()}
@@ -192,9 +203,10 @@ def live_surface() -> dict[str, Any]:
     }
 
 
-def load_ledger() -> list[dict[str, Any]]:
-    """The committed ledger's entries, oldest first."""
-    return ledger_entries(files("pack_contracts").joinpath(LEDGER_RESOURCE).read_text(encoding="utf-8"))
+def load_ledger(package: str = "pack_contracts", resource: str = LEDGER_RESOURCE) -> list[dict[str, Any]]:
+    """The committed ledger's entries, oldest first: `resource` in `package` (this contract's by
+    default; another contract names its own)."""
+    return ledger_entries(files(package).joinpath(resource).read_text(encoding="utf-8"))
 
 
 def ledger_entries(text: str) -> list[dict[str, Any]]:
@@ -253,8 +265,13 @@ def verify_ledger(
     entries: Sequence[Mapping[str, Any]],
     live: Mapping[str, Any],
     current: ContractVersion = CONTRACT_VERSION,
+    *,
+    evolve: Callable[[Mapping[str, Any], Mapping[str, Any]], list[str]] = evolution_errors,
+    regenerate: str = "python -m pack_contracts surface",
 ) -> list[str]:
-    """Every way the ledger breaks the rule, or disagrees with the live surface; empty when it holds."""
+    """Every way the ledger breaks the rule, or disagrees with the live surface; empty when it holds.
+    `evolve(old, new)` says why `new` is not a minor evolution of `old` (this contract's
+    `evolution_errors` by default); `regenerate` is the command named when the live surface moved."""
     if not entries:
         return ["the ledger is empty"]
     errors: list[str] = []
@@ -264,7 +281,7 @@ def verify_ledger(
         if next_v <= prev_v:
             errors.append(f"{next_v} does not follow {prev_v}")
         elif next_v.major == prev_v.major:
-            errors += [f"{prev_v} -> {next_v}: {e}" for e in evolution_errors(prev, nxt)]
+            errors += [f"{prev_v} -> {next_v}: {e}" for e in evolve(prev, nxt)]
         elif next_v != ContractVersion(prev_v.major + 1, 0):
             errors.append(f"{next_v} after {prev_v}: a new major is the next integer, at minor 0")
     if versions[-1] != current:
@@ -272,7 +289,7 @@ def verify_ledger(
     if {k: v for k, v in entries[-1].items() if k != "contract"} != {k: v for k, v in live.items() if k != "contract"}:
         errors.append(
             f"the live surface differs from the ledger's {versions[-1]} entry: enter the change as a new "
-            "contract version (`python -m pack_contracts surface`)"
+            f"contract version (`{regenerate}`)"
         )
     return errors
 

@@ -6,7 +6,7 @@ so it can refuse a pack, or two packs that collide, without importing either.
 
     id = "example"                  # == the entry-point name; a slug
     version = "1.0.0"               # == the distribution's version
-    contract = "1.0"                # the contract MAJOR.MINOR it is written against
+    contract = "1.1"                # the contract MAJOR.MINOR it is written against
     tier = "loads"                  # the conformance tier it claims
     title = "Example pack"          # optional
 
@@ -15,6 +15,9 @@ so it can refuse a pack, or two packs that collide, without importing either.
 
     [needs]                         # kind -> names: keys the host or another pack must provide
     clock = ["utc"]
+
+    [contracts]                     # optional, needs contract 1.1: further contracts it pins,
+    content = "1.0"                 # id -> MAJOR.MINOR, each one checked like `contract`
 
 BORROWED, and from where:
 
@@ -43,11 +46,21 @@ from enum import StrEnum
 from types import MappingProxyType
 from typing import Annotated, Any, ClassVar
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_serializer, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    PlainSerializer,
+    StringConstraints,
+    field_serializer,
+    field_validator,
+    model_validator,
+)
 
 from pack_contracts.contract import ContractVersion
 
-__all__ = ["SLUG_PATTERN", "Keys", "PackManifest", "Slug", "Tier"]
+__all__ = ["SLUG_PATTERN", "Contracts", "Keys", "PackManifest", "Slug", "Tier"]
 
 #: a lower-case identifier: a letter, then letters/digits, `-` or `_` between runs
 SLUG_PATTERN = r"^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$"
@@ -60,6 +73,23 @@ _KEYS_SCHEMA: dict[str, Any] = {
     "additionalProperties": False,
     "propertyNames": {"pattern": SLUG_PATTERN, "maxLength": 64},
 }
+#: `MAJOR.MINOR`, two plain integers (`ContractVersion.parse` reads it)
+_VERSION_PATTERN = r"^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$"
+_Version = Annotated[str, StringConstraints(pattern=_VERSION_PATTERN)]
+
+
+def _frozen_pins(value: Mapping[str, str]) -> Mapping[str, str]:
+    return MappingProxyType(dict(value))
+
+
+#: contract id -> the `MAJOR.MINOR` of that contract the pack is written against. Frozen and
+#: serialised by its type. `_frozen_pins` only freezes the map: it refuses nothing, so it is no
+#: rule. NOT a way around the ledger: `surface.rules_surface` reads decorated validators only and
+#: cannot see an `AfterValidator` in an annotation, so a type-level validator that REFUSES input is
+#: a new rule the ledger would miss -- write it as a decorated validator (a new major).
+Contracts = Annotated[
+    Mapping[Slug, _Version], AfterValidator(_frozen_pins), PlainSerializer(dict, return_type=dict[str, str])
+]
 
 
 class Tier(StrEnum):
@@ -95,7 +125,7 @@ class PackManifest(BaseModel):
     version: Annotated[str, StringConstraints(pattern=r"^[0-9]+(?:\.[0-9]+)*[0-9A-Za-z.+!-]*$", max_length=64)] = Field(
         description="The pack's version. The reader holds it equal to the installed distribution's."
     )
-    contract: Annotated[str, StringConstraints(pattern=r"^(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$")] = Field(
+    contract: _Version = Field(
         description="The contract MAJOR.MINOR the pack is written against. The host must speak the same "
         "MAJOR and at least this MINOR."
     )
@@ -111,6 +141,14 @@ class PackManifest(BaseModel):
         json_schema_extra=_KEYS_SCHEMA,
         description="Keys the host or another pack must provide, as kind -> names. A need nobody provides "
         "is a load failure.",
+    )
+    contracts: Contracts = Field(
+        default_factory=dict,
+        validate_default=True,
+        json_schema_extra=_KEYS_SCHEMA,
+        description="Contract 1.1. Further contracts the pack is written against, as contract id -> "
+        "MAJOR.MINOR (a domain contract a library defines on top of this one). The host must speak each "
+        "id, the same MAJOR and at least that MINOR; an id the host does not speak refuses the pack.",
     )
     title: Annotated[str, StringConstraints(min_length=1, max_length=90)] | None = Field(
         default=None, description="A display name. None = show the id."
@@ -158,6 +196,7 @@ class PackManifest(BaseModel):
                 self.tier,
                 self.provided(),
                 self.needed(),
+                tuple(sorted(self.contracts.items())),
                 self.title,
                 self.description,
             )
@@ -167,6 +206,11 @@ class PackManifest(BaseModel):
     def contract_version(self) -> ContractVersion:
         """`contract` parsed."""
         return ContractVersion.parse(self.contract)
+
+    @property
+    def contract_pins(self) -> Mapping[str, ContractVersion]:
+        """`contracts` parsed, by id."""
+        return MappingProxyType({cid: ContractVersion.parse(v) for cid, v in self.contracts.items()})
 
     def provided(self) -> frozenset[tuple[str, str]]:
         """Every `(kind, name)` the pack declares it registers."""
