@@ -1,98 +1,197 @@
 # groundwork
 
-Typed, dependency-light Python libraries, one package per concern. Each package under
-`packages/` has its own version, changelog and release tag, so a fix to one package moves only
-the consumers that pin it.
+[![CI](https://github.com/mjdevaccount/groundwork/actions/workflows/ci.yml/badge.svg?branch=base)](https://github.com/mjdevaccount/groundwork/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Python 3.12 | 3.13 | 3.14](https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14-blue.svg)](#compatibility)
 
-| package | what it holds | depends on |
-|---|---|---|
-| [`primitives-kit`](packages/primitives-kit) | shared contracts with no behaviour: the rate-budget protocol, its error tree, the vendor quota reading | pydantic |
-| [`pack-contracts`](packages/pack-contracts) | what a pack is written against: a pack manifest read without importing the pack, the pluggy hookspecs and markers, a ledger that holds the versioning rule | pydantic, pluggy |
-| [`platform-kit`](packages/platform-kit) | the service platform: typed config, one push path, a watchdog plane, a duplicate-guarded registry, a strict plugin loader, a FastAPI composition root, fingerprints, a Postgres rate budget, declared ingest lanes with a freshness verdict, shipped Windmill step templates, a push-quota policy reader with its CLI | stdlib core; per-extra: sqlalchemy + primitives-kit, pydantic-settings, fastapi + structlog, pluggy, dlt + structlog, pyyaml |
-| [`market-ports`](packages/market-ports) | typed market-data ports: frozen rows, a three-step fetcher, capability-mapped providers, fallback chains that name the answering tier, retries, rate budgets, a plugin registry, a recorded-payload contract kit, and public-vendor adapters | pydantic, httpx, stamina, pyrate-limiter, pluggy, primitives-kit; per-extra: hishel, websockets, yfinance, openpyxl |
-| [`content-data`](packages/content-data) | a content-source registry as data: `content.yaml` validated against plugin-registered kinds, prompt-pack pins with one fingerprint, a conformance kit, a Gmail source, embed-result helpers, a SQL repository base | pydantic, pyyaml, platform-kit[plugins], llm-ports; per-extra: sqlalchemy, dlt + the Google client, pydantic-evals + pydantic-ai |
-| [`honesty-stats`](packages/honesty-stats) | statistics that keep an evaluation honest: deflated and probabilistic Sharpe ratios, the probability of overfitting (CSCV), purged and embargoed cross-validation, split-conformal intervals, proper forecast scores, false-discovery control, effective counts under overlap and serial dependence, cluster-bootstrap AUC, SPA / StepM / the Model Confidence Set, labeller agreement | numpy, scipy; `[arch]`: arch |
-| [`learn-kit`](packages/learn-kit) | the fit side: one gate, one run ledger and one loop runner for learning loops, labelled-example readers, probability calibrators (Platt, isotonic, Venn-Abers), a verbal-confidence map and forecast combiners, walk-forward tuning | honesty-stats; per-extra: scikit-learn, venn-abers, river, optuna |
+Small, typed Python libraries for building data services: shared contracts, a service platform,
+ports for market data and content sources, and statistics for evaluating models honestly. Each
+package does one job, keeps its required dependencies short, and is versioned and released on its
+own, so a fix to one package moves only the projects that pin it.
 
-## Layers
+## Packages
 
-Imports point down only. `primitives-kit` is the floor: it imports no other package in this
-repository, so any library can depend on it without a cycle. `platform-kit` sits on it (its rate
-budget raises primitives-kit's budget errors) and imports no other package here. `pack-contracts`
-sits on the floor too and imports nothing that runs a pack: a pack depends on it alone, never on
-platform-kit's loader. `market-ports` sits on the floor alone (its budgets speak primitives-kit's
-contract) and imports no other package here. `content-data` sits on `platform-kit` alone (its
-plugin loader, registry and lane core). `honesty-stats` is a floor of its own: numpy and scipy,
-no package here at all, so a fitting library above it may import it. `learn-kit` is that
-fitting library: it sits on `honesty-stats` alone and fits what honesty-stats scores, and
-every fitting library it wraps is an extra. The rule is an import-linter
-contract (`pyproject.toml`), run in CI. No
-package names a consumer (`tests/test_no_consumer_knowledge.py` scans every one).
+| Package | Purpose | Version | Python | Builds on |
+|---|---|---|---|---|
+| [`primitives-kit`](packages/primitives-kit) | Shared contracts with no behaviour of their own: a rate-budget protocol, its error tree, a vendor quota reading. | 0.1.0 | 3.12+ | none |
+| [`pack-contracts`](packages/pack-contracts) | What a plugin pack is written against: a manifest read without importing the pack, pluggy hookspecs, a ledger that enforces the versioning rule. | 0.2.1 | 3.12+ | none |
+| [`platform-kit`](packages/platform-kit) | A service platform: typed config, one notification path, a watchdog plane, a strict plugin loader, a FastAPI composition root, a Postgres rate budget, ingest lanes with a freshness verdict. | 0.5.2 | 3.11+ | primitives-kit (`sql`), pack-contracts (`packs`) |
+| [`market-ports`](packages/market-ports) | Typed market-data ports: frozen rows, capability-mapped providers, fallback chains that report which tier answered, retries and rate budgets, public-vendor adapters. | 0.13.0 | 3.12+ | primitives-kit |
+| [`content-data`](packages/content-data) | A content-source registry declared as data and validated against plugin-registered kinds, with a versioned content contract, prompt-pack pins and a conformance kit. | 0.5.0 | 3.12+ | platform-kit, pack-contracts (through platform-kit's `packs`) |
+| [`honesty-stats`](packages/honesty-stats) | Statistics that keep an evaluation honest: deflated Sharpe ratios, the probability of overfitting, purged cross-validation, conformal intervals, proper forecast scores, false-discovery control, effective counts under dependence, SPA, StepM and the Model Confidence Set. | 0.2.0 | 3.12+ | none |
+| [`learn-kit`](packages/learn-kit) | The fit side of evaluation: a gate, a run ledger and a loop runner for learning loops, probability calibrators, forecast combiners. | 0.1.0 | 3.12+ | honesty-stats |
+
+**Version** is the version on `base`. A version is released when its tag is pushed; the released
+versions are on the [Releases](https://github.com/mjdevaccount/groundwork/releases) page. **Builds
+on** lists the packages from this repository that a package depends on, with the extra that brings
+each in where it is optional. Each package's README covers its modules, extras and third-party
+dependencies.
+
+## Installation
+
+The packages are not published to PyPI. Install one from its release tag and its subdirectory of
+this repository:
+
+```bash
+pip install "honesty-stats @ git+https://github.com/mjdevaccount/groundwork@honesty-stats-v0.2.0#subdirectory=packages/honesty-stats"
+```
+
+With uv, in `pyproject.toml`:
+
+```toml
+[project]
+dependencies = ["honesty-stats"]
+
+[tool.uv.sources]
+honesty-stats = { git = "https://github.com/mjdevaccount/groundwork", tag = "honesty-stats-v0.2.0", subdirectory = "packages/honesty-stats" }
+```
+
+Extras go after the name as usual: `platform-kit[service,sql] @ git+...`.
+
+## Quickstart
+
+```python
+from honesty_stats import basic, multitest
+
+# 18 hits in 30 trials looks like a 60% hit rate. The 95% Wilson interval still includes 50%.
+basic.wilson(18, 30)
+# (0.4232005249827382, 0.7540960567391661)
+
+# Five hypotheses tested at once: which survive false-discovery control at 5%?
+# The default is Benjamini-Yekutieli, valid under any dependence between the tests.
+multitest.bh_fdr([0.001, 0.008, 0.039, 0.041, 0.27], alpha=0.05)
+# [True, True, False, False, False]
+
+# A flat series has no Sharpe ratio. Unknown is None, never 0.
+basic.sharpe([0.01, 0.01, 0.01])
+# None
+```
+
+Each package README opens with an example of its own.
+
+## Design principles
+
+- **One package per concern.** Each package has its own `pyproject.toml`, `CHANGELOG.md` and
+  release tag. Depending on one package pulls in only the packages listed under **Builds on**.
+- **Imports point down.** The layering between packages is a set of import-linter contracts in the
+  root `pyproject.toml`, checked in CI. `primitives-kit` and `honesty-stats` import no other
+  package from this repository, so anything can depend on them without a cycle.
+- **Small cores, optional extras.** Heavier integrations (SQLAlchemy, FastAPI, dlt, scikit-learn,
+  Optuna and others) sit behind extras, and tests fail if importing a package's core loads an
+  extra's library.
+- **Typed.** Every package ships `py.typed`. CI runs `mypy --strict` and
+  `pyright --verifytypes` on every package's public surface.
+- **Extensible through ports.** Market-data providers, content-source kinds and packs are
+  discovered through entry points with pluggy. A plugin that fails to load raises; it is never
+  skipped silently.
+- **Unknown is `None`, never `0`.** Datetimes carry a timezone. Value types are frozen.
+- **No consumer knowledge.** No package names an application, host, schema or environment variable
+  of the code that uses it; configuration is passed in. `tests/test_no_consumer_knowledge.py` scans
+  every package for it.
+
+## Versioning
+
+Each package follows [Semantic Versioning](https://semver.org/) and keeps a changelog in the
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. Every package is pre-1.0, so a
+minor release may change the public API; read the package's `CHANGELOG.md` before moving a pin.
+
+A release is the tag `<package>-vX.Y.Z`, for example `platform-kit-v0.5.2`. Pushing it runs
+[`release.yml`](.github/workflows/release.yml): the full CI gate runs again, the tag is checked
+against the package's `version`, and that package's sdist and wheel are attached to a GitHub
+release. A package that depends on another from this repository names it by a direct reference to
+that package's release tag, so a published wheel never asks an index for a sibling.
 
 ## Using a package
 
-Pin the package's release tag and its subdirectory. The tag is `<package>-vX.Y.Z`:
-
-```toml
-[tool.uv.sources]
-primitives-kit = { git = "https://github.com/mjdevaccount/groundwork", tag = "primitives-kit-v0.1.0", subdirectory = "packages/primitives-kit" }
-```
+Pin the package's release tag and its subdirectory, as in [Installation](#installation).
 
 ### Consuming several packages
 
 uv builds a package from this repository as a member of its workspace, so it resolves that
-package's siblings from the SAME commit, whatever tag their direct references name. uv refuses
-any other source for a workspace member. Pinning platform-kit at `platform-kit-v0.2.1` and
-pack-contracts at `pack-contracts-v0.1.0` is therefore two URLs for one package, and uv fails with
-"conflicting URLs". Pin every package you name directly at ONE tag: the release tag of the
-package that names the others (here platform-kit, which names pack-contracts). That tag holds the
-sibling code its release was checked against. A tag of a package that names none of the others
-(say `pack-contracts-v0.1.0`) can hold an older platform-kit, and a later commit of a sibling can
-hold unreleased code. If you need a sibling newer than the one that package names, there is no
-consistent set until that package is released naming it:
+package's siblings from the same commit, whatever tag their direct references name, and refuses
+any other source for a workspace member. Pinning platform-kit at `platform-kit-v0.5.2` and
+pack-contracts at `pack-contracts-v0.2.1` therefore names two URLs for one package, and uv fails
+with "conflicting URLs".
+
+Pin every package you name directly at one tag: the release tag of the package that names the
+others. That tag holds the sibling code its release was checked against.
 
 ```toml
 [tool.uv.sources]
-platform-kit = { git = "https://github.com/mjdevaccount/groundwork", tag = "platform-kit-v0.2.1", subdirectory = "packages/platform-kit" }
-pack-contracts = { git = "https://github.com/mjdevaccount/groundwork", tag = "platform-kit-v0.2.1", subdirectory = "packages/pack-contracts" }
+platform-kit = { git = "https://github.com/mjdevaccount/groundwork", tag = "platform-kit-v0.5.2", subdirectory = "packages/platform-kit" }
+pack-contracts = { git = "https://github.com/mjdevaccount/groundwork", tag = "platform-kit-v0.5.2", subdirectory = "packages/pack-contracts" }
 ```
 
-A dependency of yours that names a sibling at its own tag, such as a pack built against
-`pack-contracts-v0.1.0`, is the same conflict. Resolve it once with
-`[tool.uv] override-dependencies` naming that URL.
+A tag of a package that names none of the others (say `pack-contracts-v0.2.1`) can hold an older
+platform-kit, and an untagged commit can hold unreleased code. If you need a sibling newer than the
+one a package names, there is no consistent set until that package is released naming it. A
+dependency of yours that names a sibling at its own tag, such as a pack built against
+`pack-contracts-v0.1.0`, is the same conflict: resolve it once with
+`[tool.uv] override-dependencies`.
 
-pip installs the tag each direct reference names, and uv installs the member's commit. They hold
+pip installs the tag each direct reference names, and uv installs the member's commit. Both give
 the same code because every release is checked: at each `<package>-vX.Y.Z` tag, every sibling the
 package names, and every sibling those tags name in turn, must have the same `src/` and
-`pyproject.toml` as at its named tag (`tests/test_internal_deps.py`). The check runs on every PR,
-with HEAD standing in for each package whose new version has no tag yet, so a release that would
-split fails before its tag exists; the release workflow runs it again before it builds.
+`pyproject.toml` as at its named tag (`tests/test_internal_deps.py`). The check runs on every pull
+request, with `HEAD` standing in for a package whose new version has no tag yet, and again in the
+release workflow before it builds.
 
-## Developing
+## Compatibility
+
+- **Python:** 3.12, 3.13 and 3.14, each tested in CI. platform-kit also supports 3.11, tested in
+  CI, except its `sql` and `packs` extras, which bring in packages that require 3.12.
+- **Dependencies:** every package is also tested at the lowest versions its `pyproject.toml`
+  allows (`uv pip install --resolution lowest-direct`), so a declared lower bound is one that works.
+- **Platforms:** pure Python, no compiled extensions. CI runs on Linux.
+
+## Development
+
+The repository is a [uv](https://docs.astral.sh/uv/) workspace: one lockfile and one toolchain
+for every package.
 
 ```bash
 uv sync --all-groups
-uv run pytest -q --cov
-uv run ruff check . && uv run ruff format --check . && uv run lint-imports
-uv run mypy && uv run pyright --verifytypes primitives_kit --ignoreexternal
-uv run pyright --verifytypes platform_kit --ignoreexternal
-uv run pyright --verifytypes pack_contracts --ignoreexternal
-uv run pyright --verifytypes market_ports --ignoreexternal
-uv run pyright --verifytypes honesty_stats --ignoreexternal
-uv run pyright --verifytypes learn_kit --ignoreexternal
+
+# tests (the Postgres-backed tests start a postgres:18 testcontainer, or skip without Docker)
+uv run pytest -q
+
+# lint
+uv run ruff check .
+uv run ruff format --check .
+uv run lint-imports
 uv run vulture
+uv run actionlint
+uv run zizmor .
+
+# types: mypy, then pyright for each package's public surface
+uv run mypy
+uv run pyright --verifytypes platform_kit --ignoreexternal
+
+# build every package and check its metadata
+uv build --all-packages --no-sources
+uv run twine check --strict dist/*
 ```
 
-The coverage floor (`fail_under`) holds every package but market-ports, which keeps its own floor
-until it reaches the workspace's (CI's `pytest` job reports the two apart), so a local
-`uv run pytest --cov` over the whole workspace reports below 100 by that package alone.
+`.github/workflows/ci.yml` runs all of the above, plus the lowest-bounds matrix, the 3.11 leg,
+secret scanning, a duplicate-code check and a documentation-reference check. Its `test` job is the
+one required check and passes only when every other job does.
 
-platform-kit's SQL stores and rate budget run against a real Postgres: set
-`PLATFORM_KIT_TEST_PG=postgresql://user:pw@host:port/db`, or leave it unset and a throwaway
-`postgres:18` testcontainer is started (Docker needed; without Docker those tests skip locally).
-CI's `pytest` job runs them against a Postgres service with `PLATFORM_KIT_TEST_PG_REQUIRED=1`, so
-they cannot skip there; the `test-lowest` leg has no database and does skip them.
+The tests for platform-kit's SQL stores and rate budget use a real Postgres. Set
+`PLATFORM_KIT_TEST_PG=postgresql://user:pw@host:port/db` to use your own database; with it unset,
+a throwaway `postgres:18` container is started. In CI those tests cannot skip
+(`PLATFORM_KIT_TEST_PG_REQUIRED=1`).
 
-Releasing a package: bump its `version`, move `Unreleased` in its `CHANGELOG.md`, merge, then push
-the tag `<package>-vX.Y.Z`. `release.yml` re-runs the gate, checks the tag against the package's
-version, and attaches that package's sdist and wheel to a GitHub release.
+`uv run pytest -q --cov` reports coverage. The floor in the root `pyproject.toml` (`fail_under`)
+is only ever raised. It holds every package except market-ports, content-data and learn-kit, which
+CI holds to floors of their own until they reach it, so a whole-workspace run locally reports below
+it.
+
+### Contributing
+
+Open a pull request against `base`. Pull requests are squash-merged once CI passes. To release a
+package: bump its `version` and its row in the table above, move the `Unreleased` section of its
+`CHANGELOG.md` under the new version, merge, then push the tag `<package>-vX.Y.Z`.
+
+## License
+
+[MIT](LICENSE).
