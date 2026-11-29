@@ -1,6 +1,6 @@
 [project]
 name = "market-ports"
-version = "0.9.0"
+version = "0.10.0"
 description = "Typed market-data ports: frozen pydantic rows, a three-step Fetcher, capability-mapped Providers, fallback chains that name the answering tier, stamina retries, pyrate-limiter budgets, a pluggy provider registry and a recorded-payload contract kit."
 readme = "README.md"
 license = "MIT"
@@ -48,7 +48,9 @@ ws = ["websockets>=17.0"]
 yfinance = ["yfinance[repair]>=1.8.0"]
 # The SSGA holdings adapter reads the vendor's xlsx.
 ssga = ["openpyxl>=3.1.5"]
-all = ["market-ports[cache,ws,yfinance,ssga]"]
+# `market_ports.time`: session days and their real bells (half days included) over exchange_calendars.
+calendars = ["exchange-calendars>=4.13.3"]
+all = ["market-ports[cache,ws,yfinance,ssga,calendars]"]
 
 # The public adapters, each a plugin of the `market_ports` group. A plugin imports its vendor
 # library only when it first fetches, so every entry point loads on a core-only install.
