@@ -27,7 +27,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from honesty_stats.agreement import YES, Pairs, cohen_kappa, gwet_ac1, kappa_ci
-from learn_kit._types import Source  # noqa: TC001 -- a dataclass annotation: get_type_hints resolves it
+from learn_kit._types import Source
 
 if TYPE_CHECKING:
     from learn_kit._types import Example

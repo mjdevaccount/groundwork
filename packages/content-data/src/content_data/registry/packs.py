@@ -52,7 +52,7 @@ from pydantic import BaseModel
 from content_data.registry.model import template_marker
 
 if TYPE_CHECKING:
-    from pydantic_ai.agent.spec import AgentSpec
+    from pydantic_ai.agent.spec import AgentSpec  # noqa: TC004 -- the [evals] extra; tests/test_dataclass_hints.py EXEMPT
     from pydantic_evals import Dataset
 
 AGENT_SPEC = "agent.yaml"

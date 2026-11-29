@@ -37,7 +37,7 @@ import json
 import math
 import re
 from dataclasses import dataclass
-from datetime import datetime  # noqa: TC003 -- a dataclass annotation: get_type_hints resolves it
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from honesty_stats.forecast.score import Score, brier_score, score

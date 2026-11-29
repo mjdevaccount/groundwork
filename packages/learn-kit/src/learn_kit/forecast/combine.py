@@ -25,7 +25,7 @@ Rationale: llm-ports ADR-0013.
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping  # noqa: TC003 -- a dataclass annotation: get_type_hints resolves it
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from honesty_stats.forecast import finite_real, valid_p
