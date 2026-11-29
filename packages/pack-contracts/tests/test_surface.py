@@ -283,8 +283,9 @@ def test_changing_the_real_hookspec_without_a_ledger_entry_fails() -> None:
     live = live_surface() | {"hooks": hook_surface(Grown)}
     errors = verify_ledger(load_ledger(), live)
     assert any("live surface differs" in e for e in errors), errors
-    grown_entry = live | {"contract": "1.1"}
-    assert verify_ledger([*load_ledger(), grown_entry], live, ContractVersion(1, 1)) == []
+    after = ContractVersion(CONTRACT_VERSION.major, CONTRACT_VERSION.minor + 1)
+    grown_entry = live | {"contract": str(after)}
+    assert verify_ledger([*load_ledger(), grown_entry], live, after) == []
 
 
 def test_append_only_holds_a_prefix_and_refuses_an_edit_or_a_removal() -> None:

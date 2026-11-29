@@ -16,6 +16,14 @@ THE RULE (enforced by `pack_contracts.surface.verify_ledger` over the committed 
 
 A pack declares the version it needs as `contract = "MAJOR.MINOR"`: the host must speak the same
 MAJOR and at least that MINOR (`satisfies`).
+
+FURTHER CONTRACTS (1.1). A library may define a domain contract ON TOP of this one: its own id, its
+own `MAJOR.MINOR`, its own ledger (`pack_contracts.surface` holds any ledger to the same rule). A
+pack pins each one it is written against in its manifest's `contracts` map (`{content = "1.2"}` =
+at least 1.2, below 2.0), and the host passes the contracts it speaks, by id, to the reader: a pin
+the host does not satisfy, or an id it does not speak at all, refuses the pack by name.
+
+History: 1.0 the hook, the protocol and the manifest; 1.1 the manifest's optional `contracts` map.
 """
 
 from __future__ import annotations
@@ -23,7 +31,7 @@ from __future__ import annotations
 import re
 from typing import NamedTuple
 
-__all__ = ["CONTRACT_MAJOR", "CONTRACT_MINOR", "CONTRACT_VERSION", "ContractVersion", "satisfies"]
+__all__ = ["CONTRACT_MAJOR", "CONTRACT_MINOR", "CONTRACT_VERSION", "ContractVersion", "parse_spoken", "satisfies"]
 
 _PATTERN = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 
@@ -47,7 +55,7 @@ class ContractVersion(NamedTuple):
 
 
 #: the contract this distribution defines
-CONTRACT_VERSION: ContractVersion = ContractVersion(1, 0)
+CONTRACT_VERSION: ContractVersion = ContractVersion(1, 1)
 CONTRACT_MAJOR: int = CONTRACT_VERSION.major
 CONTRACT_MINOR: int = CONTRACT_VERSION.minor
 
@@ -56,3 +64,17 @@ def satisfies(host: ContractVersion, wanted: ContractVersion) -> bool:
     """True when a host speaking `host` can load a pack that declared `wanted`: same major, and the
     host's minor is at least the pack's."""
     return host.major == wanted.major and host.minor >= wanted.minor
+
+
+def parse_spoken(text: str) -> tuple[str, ContractVersion]:
+    """`"content=1.2"` -> `("content", ContractVersion(1, 2))`: one further contract a host speaks,
+    as a CLI flag spells it. Raises ValueError (argparse turns it into a usage error)."""
+    from pack_contracts.manifest import SLUG_PATTERN  # noqa: PLC0415 -- manifest imports this module
+
+    cid, sep, version = text.partition("=")
+    cid = cid.strip()
+    if not sep or not cid:
+        raise ValueError(f"{text!r} is not ID=MAJOR.MINOR")
+    if len(cid) > 64 or re.fullmatch(SLUG_PATTERN, cid) is None:
+        raise ValueError(f"contract id {cid!r} is not a slug (a manifest could never pin it)")
+    return cid, ContractVersion.parse(version.strip())

@@ -37,7 +37,7 @@ example = "example_pack.plugin"     # the same name: the module that holds the h
 # example_pack/pack.toml
 id = "example"          # equals the entry-point name
 version = "1.0.0"       # equals the distribution's version
-contract = "1.0"        # the contract MAJOR.MINOR the pack is written against
+contract = "1.1"        # the contract MAJOR.MINOR the pack is written against (1.1: `contracts`)
 tier = "loads"          # declared < loads < conformant: what the pack claims
 
 [provides]              # every key it registers, as kind -> names, and nothing else
@@ -45,7 +45,20 @@ greeting = ["hello", "goodbye"]
 
 [needs]                 # keys the host or another pack must provide
 clock = ["utc"]
+
+[contracts]             # contract 1.1, optional: further contracts the pack is written against
+content = "1.0"         # id -> MAJOR.MINOR: at least 1.0, below 2.0
 ```
+
+A library may define a **further contract** on top of this one (a domain's kinds, say): its own id,
+its own `MAJOR.MINOR`, its own ledger held by the same `surface` functions. A pack pins each one it
+uses under `contracts` (the reader refuses a `contracts` map from a pack that targets `contract = "1.0"`:
+the map is 1.1), and the host passes the ones it
+speaks to the reader (`read_manifests(contracts={"content": ContractVersion(1, 0)})`). A pin the
+host does not satisfy, or an id it does not speak at all, refuses the pack at stage `contract`, by
+name. The default speaks none, so a host that forgets to name a contract fails closed.
+`python -m pack_contracts validate --speaks content=1.0 pack.toml` checks the pins in a pack's CI;
+without `--speaks` they are shape-checked only, and the ok line says so.
 
 ```python
 # example_pack/plugin.py
@@ -98,6 +111,11 @@ else is a new major: a renamed project name or entry-point group, a removed or r
 parameter, a new required parameter, a changed annotation or default, a changed `firstresult` /
 `historic`, a member added to or changed on a protocol, and any change to an existing manifest
 property (its type, pattern, bounds, enum or default) or to the required set.
+
+The rule is written once and holds any contract's ledger: `load_ledger(package, resource)` reads
+another package's committed ledger, and `verify_ledger(entries, live, current, evolve=,
+regenerate=)` takes that contract's own evolution check (its entries need not have hooks or a
+manifest) and the command that prints its live surface.
 
 `src/pack_contracts/surface-ledger.json` is append-only, one entry per contract version. An entry
 is the whole surface: the three names, each hook's parameters with their annotations and defaults,
