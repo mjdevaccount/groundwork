@@ -1,6 +1,6 @@
 [project]
 name = "pack-contracts"
-version = "0.2.0"
+version = "0.2.1"
 description = "The contracts a pack is written against: a pydantic pack manifest read without importing the pack, the pluggy hookspecs and markers, and a ledger that holds the versioning rule."
 readme = "README.md"
 license = "MIT"
