@@ -2,8 +2,8 @@
 
 The service platform a family of Python services shares: typed config, one push path, a watchdog
 plane, a duplicate-guarded registry, a strict plugin loader, a FastAPI composition root, canonical
-fingerprints, a Postgres rate budget, declared ingest lanes with a freshness verdict, and shipped
-Windmill step templates. One subpackage per plane.
+fingerprints, a Postgres rate budget, declared ingest lanes with a freshness verdict, a daemon run-loop kit (a gated loop, a heartbeat
+file, a bounded write retry), and shipped Windmill step templates. One subpackage per plane.
 
 Every consumer fact is an argument. The package names no table, environment variable, host,
 schedule or vocabulary of its own: the state table, the owner list, the push transport, the env
@@ -22,7 +22,7 @@ first-party `primitives-kit` and `pack-contracts`, which require 3.12. CI runs t
 |---|---|---|
 | `registry` | `Registry`, the "specs declared at import, keyed by id" table: a duplicate id raises (or an equal re-import returns the one held), `freeze()` after boot | none |
 | `stamp` | canonical JSON fingerprints, pinned bit-for-bit (a persisted stamp never changes algorithm) | none |
-| `sqlkit` | `qualified()` for a consumer-supplied `schema.table`, `savepoint()` per fan-out member, `json_text()` for a jsonb bind | none |
+| `sqlkit` | `qualified()` for a consumer-supplied `schema.table`, `savepoint()` per fan-out member, `json_text()` for a jsonb bind, `is_contention()` / `is_wire_desync()`, the two error classes a new attempt can clear | none |
 | `notify` | `Notifier.notify(Notice) -> Delivery`: dedup, budget, publish, record, never raises; `LocalLedger` holds the same rules in memory when the ledger is down | none |
 | `notify.ledger` | `SqlLedger` over the consumer's three tables, with `ddl()` and `outcome_series()` | `sql` |
 | `notify.policy` | `NtfyPolicy`, THE reader of a push-quota policy file: validation, `decide()` (cap, night defer, reserve), the send-ledger path, `sent_today()`, the sha256 pin a shared cases file holds, `shell_lines()` for a shell library | none |
@@ -41,6 +41,10 @@ first-party `primitives-kit` and `pack-contracts`, which require 3.12. CI runs t
 | `lanes.gate` | `SourceGate`: switched off, or input absent, from two injected reads; an unreadable switch fails open loudly and rolls the caller's session back | none |
 | `lanes.land` | `land_and_promote()`: a dlt resource landed raw and promoted by its load id in one transaction, schema contract explicit, zero rows raised, an opt-in heartbeat row | `dlt` |
 | `lanes.destination` | `nolock_postgres()`: dlt's postgres destination with staging TRUNCATE swapped for DELETE | `dlt` |
+| `daemon.heartbeat` | `HeartbeatFile`: the liveness file a healthcheck reads (throttled `beat()`, an async `start_task()` ticker, never raises, an injected per-write hook for a scraped gauge, failures counted); `age_s()` and `python -m platform_kit.daemon.heartbeat PATH MAX_AGE_S`, 0 fresh, 1 stale, 2 absent | none |
+| `daemon.requeue` | `requeue_failed()`: a failed write batch put back ahead of newer rows, bounded, the oldest dropped first and counted | none |
+| `daemon.loop` | `run_forever()`: a work loop behind an injected open/closed gate, capped exponential backoff, a failure ceiling that raises the last failure; `beat` is a required argument | `daemon` |
+| `daemon.contention` | `retry_contention()`: a bounded full-jitter retry of a write on the contention SQLSTATEs and the wire desync only, `on_retry` / `on_giveup` hooks, the original error re-raised | `daemon` |
 | `windmill` | shipped Windmill step templates (`post_admin_run`): `names()`, `render()`, `copy()`, `python -m platform_kit.windmill list\|copy NAME ROOT SCRIPT_PATH [--check]` | none |
 | `testing.imports` | `walk_modules`, `loaded_vendors`: import a package's modules in a fresh interpreter and name the extra-only vendors that loaded | — |
 | `testing.plugin_conformance` | `PluginConformance`, the mixin a plugin loader runs to prove it keeps the loader contract | `plugins` |
@@ -83,12 +87,12 @@ workspace repository:
 dependencies = ["platform-kit[service,sql]"]
 
 [tool.uv.sources]
-platform-kit = { git = "https://github.com/mjdevaccount/groundwork", tag = "platform-kit-v0.5.2", subdirectory = "packages/platform-kit" }
+platform-kit = { git = "https://github.com/mjdevaccount/groundwork", tag = "platform-kit-v0.6.0", subdirectory = "packages/platform-kit" }
 ```
 
 ```text
 # pip / PEP 508
-platform-kit[service,sql] @ git+https://github.com/mjdevaccount/groundwork@platform-kit-v0.5.2#subdirectory=packages/platform-kit
+platform-kit[service,sql] @ git+https://github.com/mjdevaccount/groundwork@platform-kit-v0.6.0#subdirectory=packages/platform-kit
 ```
 
 The `sql` extra brings `primitives-kit` with it, and `packs` brings `pack-contracts`: the wheel

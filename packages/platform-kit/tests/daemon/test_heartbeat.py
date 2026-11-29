@@ -1,0 +1,156 @@
+"""HeartbeatFile: the liveness file a healthcheck reads, its hook, its staleness check."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+import subprocess
+import sys
+from typing import TYPE_CHECKING
+
+import pytest
+
+from platform_kit.daemon import heartbeat
+from platform_kit.daemon.heartbeat import HeartbeatFile, age_s, main
+
+if TYPE_CHECKING:
+    import pathlib
+
+
+class _Clock:
+    def __init__(self) -> None:
+        self.t = 1000.0
+
+    def __call__(self) -> float:
+        return self.t
+
+
+def test_beat_writes_the_wall_time_and_throttles(tmp_path: pathlib.Path) -> None:
+    clock, p = _Clock(), tmp_path / "hb"
+    hb = HeartbeatFile(p, clock=clock, wall=lambda: 1_700_000_000.7)
+    assert hb.path == p
+    assert hb.beat() is True
+    assert p.read_text(encoding="ascii") == "1700000000"
+    p.unlink()
+    clock.t += 4.9
+    assert hb.beat() is False  # inside the 5 s window: no write
+    assert not p.exists()
+    clock.t += 0.1
+    assert hb.beat() is True and p.exists()
+    assert hb.beat(min_interval_s=0.0) is True  # a per-call interval overrides the instance's
+    assert hb.beats == 3 and hb.write_failures == 0
+
+
+def test_the_first_beat_always_writes_whatever_the_clock_reads(tmp_path: pathlib.Path) -> None:
+    """A monotonic clock near zero (a fresh boot) must not throttle the very first beat."""
+    hb = HeartbeatFile(tmp_path / "hb", clock=lambda: 0.0)
+    assert hb.beat() is True
+
+
+def test_the_hook_runs_on_every_unthrottled_beat_only(tmp_path: pathlib.Path) -> None:
+    calls: list[int] = []
+    clock = _Clock()
+    hb = HeartbeatFile(tmp_path / "hb", clock=clock, on_beat=lambda: calls.append(1))
+    hb.beat()
+    hb.beat()  # throttled: no hook either
+    clock.t += 10
+    hb.beat()
+    assert calls == [1, 1]
+
+
+def test_a_failing_write_never_raises_is_counted_and_logged_once(
+    tmp_path: pathlib.Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    blocker = tmp_path / "file"
+    blocker.write_text("", encoding="utf-8")
+    calls: list[int] = []
+    hb = HeartbeatFile(blocker / "nope" / "hb", min_interval_s=0.0, on_beat=lambda: calls.append(1))
+    with caplog.at_level(logging.WARNING, logger="platform_kit.daemon.heartbeat"):
+        assert hb.beat() is False
+        assert hb.beat() is False
+    assert hb.write_failures == 2 and hb.beats == 0
+    assert [r.getMessage().split()[0] for r in caplog.records] == ["heartbeat_write_failed"]
+    assert calls == [1, 1]  # the hook (the scraped twin) still runs when the file cannot be written
+
+
+def test_a_failing_hook_never_costs_the_beat(tmp_path: pathlib.Path, caplog: pytest.LogCaptureFixture) -> None:
+    def boom() -> None:
+        raise RuntimeError("gauge store down")
+
+    hb = HeartbeatFile(tmp_path / "hb", min_interval_s=0.0, on_beat=boom)
+    with caplog.at_level(logging.WARNING, logger="platform_kit.daemon.heartbeat"):
+        assert hb.beat() is True
+        assert hb.beat() is True
+    assert hb.hook_failures == 2
+    assert [r.getMessage().split()[0] for r in caplog.records] == ["heartbeat_hook_failed"]
+
+
+def test_a_negative_interval_is_refused(tmp_path: pathlib.Path) -> None:
+    with pytest.raises(ValueError, match="min_interval_s"):
+        HeartbeatFile(tmp_path / "hb", min_interval_s=-1)
+
+
+def test_the_task_ticks_and_is_held_until_it_ends(tmp_path: pathlib.Path) -> None:
+    p = tmp_path / "hb"
+    hb = HeartbeatFile(p)
+
+    async def run() -> None:
+        task = hb.start_task(interval_s=0.01)
+        assert task in hb._tasks  # held: the loop keeps only a weak reference
+        await asyncio.sleep(0.05)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert task not in hb._tasks
+
+    asyncio.run(run())
+    assert hb.beats >= 2 and p.exists()
+
+
+def test_the_task_refuses_a_loop_that_is_not_running(tmp_path: pathlib.Path) -> None:
+    """Scheduled on a loop that never runs, the ticker would be a heartbeat that never beats."""
+    hb = HeartbeatFile(tmp_path / "hb")
+    with pytest.raises(RuntimeError):
+        hb.start_task()
+
+
+# -- the staleness check ----------------------------------------------------------------------------
+def test_age_reads_the_mtime_and_none_when_absent(tmp_path: pathlib.Path) -> None:
+    p = tmp_path / "hb"
+    assert age_s(p) is None
+    p.write_text("0", encoding="ascii")
+    os.utime(p, (5000.0, 5000.0))
+    assert age_s(p, now=5030.0) == pytest.approx(30.0)
+    assert (age_s(p) or 0) > 30  # `now` defaults to the wall clock
+
+
+def test_main_exit_codes(tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]) -> None:
+    p = tmp_path / "hb"
+    assert main([str(p), "60"]) == 2  # absent: unknown, not fresh
+    HeartbeatFile(p).beat()
+    assert main([str(p), "60"]) == 0
+    os.utime(p, (1.0, 1.0))
+    assert main([str(p), "60"]) == 1
+    assert main([str(p)]) == 2
+    assert main([str(p), "soon"]) == 2
+    err = capsys.readouterr().err
+    assert "absent" in err and "stale" in err and "usage" in err and "must be a number" in err
+
+
+def test_main_reads_argv_when_none_is_passed(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
+    monkeypatch.setattr(sys, "argv", ["heartbeat", str(tmp_path / "absent"), "1"])
+    assert heartbeat.main() == 2
+
+
+def test_the_module_runs_as_a_healthcheck(tmp_path: pathlib.Path) -> None:
+    p = tmp_path / "hb"
+    HeartbeatFile(p).beat()
+    run = subprocess.run(
+        [sys.executable, "-m", "platform_kit.daemon.heartbeat", str(p), "60"],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+    assert run.returncode == 0, run.stderr

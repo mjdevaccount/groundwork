@@ -1,10 +1,16 @@
-"""Three SQL helpers every SQL-touching tenant shares. Stdlib only: importing this needs no extra.
+"""The SQL helpers every SQL-touching tenant shares. Stdlib only: importing this needs no extra.
 
     qualified(name, what)   a consumer-supplied `schema.table`, validated because it is INTERPOLATED
                             into SQL (a bind cannot name a table). The library names no
                             table; every tenant that writes one takes its name from the consumer.
     savepoint(session)      one SAVEPOINT per member of a fan-out over a SHARED session.
     json_text(value)        a python value as the text a `CAST(:x AS jsonb)` bind takes.
+    is_contention(exc)      the lock / serialization / deadlock SQLSTATEs a new attempt can clear.
+    is_wire_desync(exc)     libpq's protocol desync, which carries no SQLSTATE.
+
+The two classifiers read the exception by duck typing (`.sqlstate`, the text), so they need no
+driver and a test drives them with a stub; `platform_kit.daemon.contention.retry_contention` is the
+bounded retry built on them.
 
 `savepoint` lives here, not in `platform_kit.service.db`, so the watchdog runner, which is
 stdlib, can use the ONE copy; `platform_kit.service.db.savepoint` re-exports it unchanged.
@@ -86,3 +92,41 @@ def json_text(value: Any) -> str | None:
     if value is None:
         return None
     return json.dumps(_plain(value), default=str, allow_nan=False)
+
+
+#: SQLSTATEs meaning "another transaction held it; the same statement can succeed on a new attempt".
+#: 55P03 lock_not_available (a `lock_timeout` fired), 40001 serialization_failure, 40P01
+#: deadlock_detected (the server picked this transaction as the victim). NOTHING ELSE: a unique or
+#: foreign-key violation, a data exception or an aborted transaction (25P02) fails the same way on
+#: every attempt, and a set that creeps toward "errors we saw once" turns a data bug into a
+#: repeated write.
+CONTENTION_SQLSTATES: frozenset[str] = frozenset({"55P03", "40001", "40P01"})
+
+#: libpq's two protocol-desync messages, matched as TEXT because the error has no SQLSTATE: the
+#: connection lost its place in the stream before the server could say anything structured.
+WIRE_DESYNC_MARKERS: tuple[str, ...] = (
+    "lost synchronization with server",
+    "message contents do not agree with length",
+)
+
+
+def is_contention(exc: BaseException) -> bool:
+    """True only for `CONTENTION_SQLSTATES`, read off `exc.sqlstate` (psycopg's attribute).
+
+    An exception without a SQLSTATE did not come from the server and is never contention.
+    """
+    return getattr(exc, "sqlstate", None) in CONTENTION_SQLSTATES
+
+
+def is_wire_desync(exc: BaseException) -> bool:
+    """True for libpq's protocol desync and nothing near it.
+
+    Narrow by construction: NO SQLSTATE (a server-reported error always has one, so every data and
+    constraint failure is excluded) AND one of `WIRE_DESYNC_MARKERS`. A dropped connection, a
+    refused connect, an authentication failure and a timeout word themselves differently and stay
+    outside it: they have their own causes.
+    """
+    if getattr(exc, "sqlstate", None) is not None:
+        return False
+    text = str(exc)
+    return any(m in text for m in WIRE_DESYNC_MARKERS)
