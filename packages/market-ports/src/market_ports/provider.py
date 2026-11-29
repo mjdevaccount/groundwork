@@ -25,6 +25,7 @@ from market_ports.errors import CapabilityMissing, InvalidCredential, MissingCre
 from market_ports.fetcher import Fetcher
 from market_ports.hooks import Hooks
 from market_ports.http import (
+    MAX_BODY_BYTES,
     Budget,
     FetchContext,
     LimiterBudget,
@@ -61,6 +62,9 @@ class Provider:
             installs a `RedactQueryFilter` for their names on the `httpx` / `httpcore` loggers.
         throttle: recognises the vendor's quota refusal in a response (`RateLimited`).
         redirect_hosts: the hosts a 3xx may send a request on to (https only); empty = none.
+        max_body: the most bytes one response body may hold once decoded (`MAX_BODY_BYTES` by
+            default); None = no cap. It bounds `FetchContext.request`; a fetcher whose vendor
+            library makes its own requests is outside it.
 
     Every fetcher in `has` takes its capability's ONE query model
     (`market_ports.queries.QUERY_FOR`), so any providers serving a capability answer the same
@@ -83,10 +87,13 @@ class Provider:
     query_credentials: tuple[QueryCredential, ...] = ()
     throttle: ThrottleDetector | None = None
     redirect_hosts: frozenset[str] = frozenset()
+    max_body: int | None = MAX_BODY_BYTES
 
     def __post_init__(self) -> None:
         if not _NAME.match(self.name):
             raise ProviderMisconfigured(f"provider name {self.name!r} must match {_NAME.pattern}")
+        if self.max_body is not None and self.max_body < 1:
+            raise ProviderMisconfigured(f"{self.name}: max_body must be a positive byte count or None")
         for cap, fetcher in self.has.items():
             if not isinstance(cap, Capability):
                 raise ProviderMisconfigured(f"{self.name}: {cap!r} is not a Capability")
@@ -181,6 +188,7 @@ class Provider:
             observe=self.observe,
             throttle=self.throttle,
             redirect_hosts=self.redirect_hosts,
+            max_body=self.max_body,
         )
         return BoundProvider(self, ctx, owns_client=owned)
 

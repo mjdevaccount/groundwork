@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import datetime as dt
 import email.utils
+import gzip
 import re
 import sys
 import traceback
+from collections.abc import AsyncIterator
 from decimal import Decimal
 from typing import Any, ClassVar
 
@@ -250,6 +252,94 @@ class TestRequestShape:
         with pytest.raises(VendorError, match=exc.__name__) as info:
             await ctx.get_json(URL + "?api_key=s3cret")
         assert info.value.status is None and "s3cret" not in str(info.value)
+
+
+class _Body(httpx.AsyncByteStream):
+    """A response stream that records whether it was read and closed."""
+
+    def __init__(self, chunks: int, size: int = 10) -> None:
+        self.chunks, self.size = chunks, size
+        self.read = self.closed = False
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        self.read = True
+        for _ in range(self.chunks):
+            yield b"x" * self.size
+
+    async def aclose(self) -> None:
+        self.closed = True
+
+
+class TestBodyCap:
+    @staticmethod
+    def _serve(body: _Body, headers: dict[str, str] | None = None, status: int = 200) -> Any:
+        return lambda _request: httpx.Response(status, headers=headers, stream=body)
+
+    async def test_a_body_at_the_cap_is_read_and_its_connection_released(self) -> None:
+        body = _Body(3)
+        ctx, _ = _ctx({("GET", "/x"): self._serve(body)}, max_body=30)
+        assert (await ctx.request("GET", URL)).content == b"x" * 30
+        assert body.closed
+
+    async def test_a_body_over_the_cap_is_refused_never_retried_and_released(self) -> None:
+        failed: list[AttemptFailedEvent] = []
+        seen: list[int] = []
+        body = _Body(4)
+        ctx, rec = _ctx(
+            {("GET", "/x"): self._serve(body)},
+            max_body=30,
+            hooks=Hooks(on_attempt_failed=failed.append),
+            observe=lambda _ctx, response: seen.append(response.status_code),
+        )
+        with pytest.raises(VendorError, match=r"40\+ bytes from /x, over the 30 byte cap") as info:
+            await ctx.request("GET", URL)
+        assert info.value.status == 200 and len(rec.requests) == 1
+        assert [(f.attempt, f.error) for f in failed] == [(1, "BodyTooLarge")]
+        assert seen == [200] and body.closed  # the observer still sees it; the connection is freed
+
+    async def test_a_compressed_body_is_held_to_the_cap_on_what_it_inflates_to(self) -> None:
+        bomb = gzip.compress(b"\0" * 10_000)
+        assert len(bomb) < 100
+        route = httpx.Response(200, headers={"Content-Encoding": "gzip"}, content=bomb)
+        ctx, _ = _ctx({("GET", "/x"): route}, max_body=1_000)
+        with pytest.raises(VendorError, match="over the 1000 byte cap"):
+            await ctx.request("GET", URL)
+        ctx, _ = _ctx({("GET", "/x"): route}, max_body=10_000)
+        assert (await ctx.request("GET", URL)).content == b"\0" * 10_000
+
+    async def test_a_declared_length_over_the_cap_is_refused_before_the_body_is_read(self) -> None:
+        body = _Body(1)
+        ctx, _ = _ctx({("GET", "/x"): self._serve(body, {"Content-Length": "31"})}, max_body=30)
+        with pytest.raises(VendorError, match=r"31\+ bytes"):
+            await ctx.request("GET", URL)
+        assert not body.read and body.closed
+
+    @pytest.mark.parametrize(("method", "status"), [("HEAD", 200), ("GET", 304), ("GET", 204)])
+    async def test_a_response_without_a_body_is_not_judged_by_its_declared_length(
+        self, method: str, status: int
+    ) -> None:
+        ctx, _ = _ctx({(method, "/x"): self._serve(_Body(0), {"Content-Length": "999"}, status)}, max_body=30)
+        if status == 304:
+            with pytest.raises(VendorError, match="HTTP 304"):  # a status, never the cap
+                await ctx.request(method, URL)
+        else:
+            assert (await ctx.request(method, URL)).content == b""
+
+    async def test_a_redirect_body_counts_too(self) -> None:
+        routes = {
+            ("GET", "/x"): httpx.Response(302, headers={"Location": "https://v.invalid/y"}, content=b"x" * 31),
+            ("GET", "/y"): {"ok": 1},
+        }
+        ctx, rec = _ctx(routes, max_body=30, redirect_hosts=frozenset({"v.invalid"}))
+        with pytest.raises(VendorError, match="over the 30 byte cap"):
+            await ctx.get_json(URL)
+        assert [r.url.path for r in rec.requests] == ["/x"]
+
+    async def test_no_cap_reads_any_body(self) -> None:
+        body = _Body(10)
+        ctx, _ = _ctx({("GET", "/x"): self._serve(body)}, max_body=None)
+        assert len((await ctx.request("GET", URL)).content) == 100
+        assert body.closed
 
 
 class TestThrottle:

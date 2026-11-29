@@ -11,7 +11,9 @@
   (some vendors refuse with a 400), and turns it into `RateLimited`, retried after the wait the
   vendor named.
 - `FetchContext` is what a fetcher's `extract` receives: the client, credentials, budget, retry
-  policy, hooks and clock of one bound provider.
+  policy, hooks and clock of one bound provider. A response body is read under `max_body` bytes
+  (`MAX_BODY_BYTES` by default, counted as it decodes): a wrong or hostile response fails as a
+  `VendorError`, not as memory.
 - `cached_transport` (extra `cache`) is an RFC 9111 cache for slow reference endpoints. Never put
   it in front of quotes.
 """
@@ -42,6 +44,7 @@ if TYPE_CHECKING:
     from hishel import AsyncBaseStorage
 
 __all__ = [
+    "MAX_BODY_BYTES",
     "MAX_REDIRECTS",
     "NO_RETRY",
     "Budget",
@@ -219,6 +222,21 @@ class _Body:
 #: The most redirects one request follows.
 MAX_REDIRECTS = 5
 
+#: The default cap on one response body, in bytes after content decoding (what memory holds; a
+#: compressed body is counted as it inflates, so a decompression bomb stops at the cap). Far above
+#: any market-data payload; it exists so a wrong or hostile response is refused instead of
+#: exhausting memory.
+MAX_BODY_BYTES = 64 * 1024 * 1024
+
+#: Statuses whose response carries no body whatever its `Content-Length` says.
+_NO_BODY = frozenset({204, 304})
+
+
+class _BodyTooLarge(Exception):
+    def __init__(self, size: int) -> None:
+        super().__init__(size)
+        self.size = size
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class FetchContext:
@@ -236,6 +254,9 @@ class FetchContext:
         throttle: recognises the vendor's quota refusal in a response (`RateLimited`).
         redirect_hosts: the hosts a 3xx may send a request on to, over https only; empty = a
             redirect is a non-2xx status like any other.
+        max_body: the most bytes one response body may hold once decoded; None = no cap. A body
+            over it is a `VendorError`, never retried. It bounds `request` (and so `get_json` /
+            `post_json`); a fetcher whose vendor library makes its own requests is outside it.
     """
 
     provider: str
@@ -248,6 +269,7 @@ class FetchContext:
     observe: ResponseObserver | None = None
     throttle: ThrottleDetector | None = None
     redirect_hosts: frozenset[str] = frozenset()
+    max_body: int | None = MAX_BODY_BYTES
 
     def credential(self, name: str) -> str:
         """The plain value of credential `name`.
@@ -279,7 +301,8 @@ class FetchContext:
             data: a form body.
 
         A 3xx is followed only to `redirect_hosts`, over https, at most `MAX_REDIRECTS` hops,
-        each one budgeted; any other redirect is refused before a second request is sent.
+        each one budgeted; any other redirect is refused before a second request is sent. Each
+        body is read under `max_body`.
 
         A failed status is raised with the URL's path only, never its query string, so a
         credential a vendor takes as a query parameter cannot reach a log through the error.
@@ -288,7 +311,8 @@ class FetchContext:
             RateLimited: the vendor refused for quota (after the policy's retries).
             VendorError: a non-2xx status the policy does not retry (or still failing after the
                 last attempt), a transport failure after the last attempt, any other request
-                error, or a redirect off `redirect_hosts`, off https or past `MAX_REDIRECTS`.
+                error, a redirect off `redirect_hosts`, off https or past `MAX_REDIRECTS`, or a
+                body over `max_body`.
             BudgetExhausted: the budget granted no permit within its `max_wait`.
         """
         policy = self.retry
@@ -338,13 +362,13 @@ class FetchContext:
         await self.acquire_permit()
         try:
             request = self.client.build_request(method, url, params=body.params, headers=body.headers, data=body.data)
-            response = await self.client.send(request, follow_redirects=False)
+            response = await self._send(num, request)
             hops = 0
             while body.redirect_hosts and (nxt := response.next_request) is not None:
                 self._observe(response)
                 self._check_redirect(response, nxt, body.redirect_hosts, hops := hops + 1)
                 await self.acquire_permit()
-                response = await self.client.send(nxt, follow_redirects=False)
+                response = await self._send(num, nxt)
         except httpx.RequestError as exc:
             self.hooks.attempt_failed(AttemptFailedEvent(self.provider, num, None, type(exc).__name__))
             raise
@@ -372,6 +396,48 @@ class FetchContext:
                 f"HTTP {status} from {response.request.url.path}", request=response.request, response=response
             )
         return response
+
+    async def _send(self, num: int, request: httpx.Request) -> httpx.Response:
+        """Send `request` and read its body under `max_body` (refused, never retried, when over).
+
+        The body is counted as it decodes, so a compressed body is held to the cap on what it
+        inflates to. A declared `Content-Length` over the cap is refused before any of it is read
+        (not for a HEAD, a 204 or a 304: those carry no body). An over-cap response still reaches
+        the observer (its quota headers count), and its connection is released.
+        """
+        response = await self.client.send(request, stream=True, follow_redirects=False)
+        try:
+            if self.max_body is None:
+                await response.aread()
+            else:
+                body = await self._read_capped(request, response, self.max_body)
+                response._content = body  # pyright: ignore[reportPrivateUsage]  # as `aread` stores it
+        except _BodyTooLarge as exc:
+            self._observe(response)
+            self.hooks.attempt_failed(AttemptFailedEvent(self.provider, num, response.status_code, "BodyTooLarge"))
+            raise VendorError(
+                self.provider,
+                f"a body of {exc.size}+ bytes from {request.url.path}, over the {self.max_body} byte cap",
+                response.status_code,
+            ) from None
+        finally:
+            await response.aclose()
+        return response
+
+    @staticmethod
+    async def _read_capped(request: httpx.Request, response: httpx.Response, cap: int) -> bytes:
+        declared = response.headers.get("content-length", "")
+        has_body = request.method != "HEAD" and response.status_code not in _NO_BODY
+        if has_body and declared.isascii() and declared.isdigit() and int(declared) > cap:
+            raise _BodyTooLarge(int(declared))
+        chunks: list[bytes] = []
+        seen = 0
+        async for chunk in response.aiter_bytes():
+            seen += len(chunk)
+            if seen > cap:
+                raise _BodyTooLarge(seen)
+            chunks.append(chunk)
+        return b"".join(chunks)
 
     def _check_redirect(self, response: httpx.Response, nxt: httpx.Request, hosts: frozenset[str], hop: int) -> None:
         # Refused redirects raise `VendorError` directly: never retried (the vendor would only
