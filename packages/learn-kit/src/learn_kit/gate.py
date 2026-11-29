@@ -87,47 +87,17 @@ def at_least(name: str, value: Value, threshold: float | None, *, role: Role = "
 
 
 def at_most(name: str, value: Value, threshold: float | None, *, role: Role = "bar") -> Clause:
-    """Return a clause that passes when `value <= threshold`.
-
-    Args:
-        name: The clause's name.
-        value: The measured value; None, NaN or infinite leaves the clause unevaluated.
-        threshold: The bar; None, NaN or infinite leaves the clause unevaluated.
-        role: What failing it means (`bar`, `floor`, `veto`).
-
-    Returns:
-        The evaluated clause. Never raises.
-    """
+    """Return a clause that passes when `value <= threshold`; the arguments read as `at_least`'s."""
     return _compare(name, value, threshold, "<=", role)
 
 
 def above(name: str, value: Value, threshold: float | None, *, role: Role = "bar") -> Clause:
-    """Return a clause that passes when `value > threshold` (strictly: AT the bar fails).
-
-    Args:
-        name: The clause's name.
-        value: The measured value; None, NaN or infinite leaves the clause unevaluated.
-        threshold: The bar; None, NaN or infinite leaves the clause unevaluated.
-        role: What failing it means (`bar`, `floor`, `veto`).
-
-    Returns:
-        The evaluated clause. Never raises.
-    """
+    """Return a clause that passes when `value > threshold`: AT the bar fails. Arguments as `at_least`'s."""
     return _compare(name, value, threshold, ">", role)
 
 
 def below(name: str, value: Value, threshold: float | None, *, role: Role = "bar") -> Clause:
-    """Return a clause that passes when `value < threshold` (strictly: AT the bar fails).
-
-    Args:
-        name: The clause's name.
-        value: The measured value; None, NaN or infinite leaves the clause unevaluated.
-        threshold: The bar; None, NaN or infinite leaves the clause unevaluated.
-        role: What failing it means (`bar`, `floor`, `veto`).
-
-    Returns:
-        The evaluated clause. Never raises.
-    """
+    """Return a clause that passes only strictly under the bar, `value < threshold`. See `at_least`."""
     return _compare(name, value, threshold, "<", role)
 
 
