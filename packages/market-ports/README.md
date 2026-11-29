@@ -9,10 +9,10 @@ and HTTP caching come from small, well-known libraries rather than hand-rolled l
 >
 > ```toml
 > [tool.uv.sources]
-> market-ports = { git = "https://github.com/mjdevaccount/groundwork", tag = "market-ports-v0.12.1", subdirectory = "packages/market-ports" }
+> market-ports = { git = "https://github.com/mjdevaccount/groundwork", tag = "market-ports-v0.13.0", subdirectory = "packages/market-ports" }
 > ```
 >
-> or, for pip: `market-ports @ git+https://github.com/mjdevaccount/groundwork@market-ports-v0.12.1#subdirectory=packages/market-ports`.
+> or, for pip: `market-ports @ git+https://github.com/mjdevaccount/groundwork@market-ports-v0.13.0#subdirectory=packages/market-ports`.
 
 ## The pieces
 
@@ -24,7 +24,7 @@ and HTTP caching come from small, well-known libraries rather than hand-rolled l
 | `provider` | `Provider(name, credential_names, has={Capability: Fetcher})`; `provider.bind(...)` attaches credentials, client, budget, retry policy, hooks | (ccxt-style capability map) |
 | `chain` | `FallbackChain(capability, [bound, ...]).fetch(params)` -> `Result(rows, tier, tiers, provider, freshness, failures, missing)`; per symbol, a later tier is asked only for the symbols earlier ones missed; tiers of a bar capability must share one price basis unless `mixed_basis="per_source"`; an exhausted chain says `empty`, `blind` or `broken` | — |
 | `http` | `RetryPolicy` (a 429 honours `Retry-After`; a vendor's own quota refusal, recognised by a `ThrottleDetector`, waits the vendor's reset), the `Budget` protocol (`LimiterBudget` over an injected pyrate-limiter bucket: in-memory, SQLite, Redis or Postgres), `FetchContext`, redirects pinned per provider (https only), query-string credentials injected in the transport at `bind` and redacted from every httpx/httpcore logger (`RedactQueryFilter`, `HTTP_LOGGERS`), credentials with embedded whitespace, control or non-ASCII characters refused at `bind` (`InvalidCredential`), `cached_transport` (extra `cache`) | httpx, stamina, pyrate-limiter, hishel |
-| `registry` | `register_providers(register)` plugins over the `market_ports` entry-point group; a failed load raises; `MARKET_PORTS_PLUGINS=` pins the set | pluggy |
+| `registry` | `register_providers(register)` plugins over the `market_ports` entry-point group; a failed load raises; the caller pins the set (`load_registry(pin="a,b")`), no environment read | pluggy |
 | `hooks` | `Hooks(on_result, on_exhausted, on_contract_violation, on_dropped, on_limiter_wait, on_attempt_failed, on_quota)`: callbacks your app wires to its metrics. An adapter never drops a row or nulls a field silently: it is counted through `on_dropped` | — |
 | `testing` | the contract kit: recorded payload JSON -> expected rows, plus `replay_client` for `extract` | httpx `MockTransport` |
 | `options` | the OSI symbol codec: `encode`, `decode` (compact or OCC-padded), `parse` (None for a non-symbol), `OsiSymbol(root, expiry, right, strike)` with an exact `Decimal` strike; a strike that is not a whole number of thousandths is refused, never rounded. `options.black_scholes`: BSM `price`, `greeks` (+ vanna, charm), `arb_band`, `implied_vol` (None off the no-arbitrage band), `r`/`q` required | stdlib |

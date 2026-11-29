@@ -21,8 +21,11 @@ high and low are `NaN` beside a real close and volume. That one field is None on
 counted (`out_of_range:<field>`); the bar and the body's other bars stand. A `NaN` close is no
 close.
 
-A bar whose interval had not ended when Tradier answered is `partial`: today's session bar
-before 16:00 New York, an intraday bar still open.
+A bar whose interval had not ended when Tradier answered is `partial`: a session bar before
+that session's close, an intraday bar still open. The close is the bound calendar's real bell
+(`calendar=`, a `market_ports.time.SessionCalendar`: an early close included); with no calendar,
+or one that cannot say, it is 16:00 New York, the full day's bell, so a half-day bar can read
+partial late but never final early.
 """
 
 from __future__ import annotations
@@ -44,6 +47,7 @@ from market_ports.fetcher import Receipt
 from market_ports.http import FetchContext
 from market_ports.models import Adjustment, Bar, InstrumentState, InstrumentStatus, Row
 from market_ports.queries import DAILY, BarsQuery
+from market_ports.time import SessionCalendar
 
 __all__ = ["INTERVALS", "NEW_YORK", "TradierHistory", "TradierTimesales", "local_minute"]
 
@@ -51,6 +55,7 @@ __all__ = ["INTERVALS", "NEW_YORK", "TradierHistory", "TradierTimesales", "local
 INTERVALS: Mapping[int, str] = MappingProxyType({60: "1min", 300: "5min", 900: "15min"})
 #: The exchange clock Tradier's timesales bounds are read in.
 NEW_YORK = ZoneInfo("America/New_York")
+#: A full session's closing bell, the bound used when the calendar cannot say.
 _CLOSE = dt.time(16, 0)
 
 
@@ -102,10 +107,24 @@ class TradierHistory(_Bars):
     """`BARS_DAILY`: `GET /markets/history?interval=daily`, split-adjusted session bars.
 
     `ts_event` is midnight UTC of the session date; `trade_date` carries the session itself.
+
+    Args:
+        base_url: the REST root.
+        calendar: the exchange's session calendar, which a bar's close (`partial`) is read
+            from; None takes every close as 16:00 New York.
     """
 
     basis: Adjustment | None = Adjustment.SPLIT
     path: ClassVar[str] = "/markets/history"
+
+    def __init__(self, base_url: str = PRODUCTION_URL, *, calendar: SessionCalendar | None = None) -> None:
+        super().__init__(base_url)
+        self.calendar: SessionCalendar | None = calendar
+
+    def close_at(self, day: dt.date) -> dt.datetime:
+        """When `day`'s session closes, aware: the calendar's bell, else 16:00 New York."""
+        bells = self.calendar.bells(day) if self.calendar is not None else None
+        return bells.close if bells is not None else dt.datetime.combine(day, _CLOSE, NEW_YORK)
 
     @override
     def transform_query(self, params: Mapping[str, Any]) -> BarsQuery:
@@ -128,7 +147,7 @@ class TradierHistory(_Bars):
             if d.close is None or not d.close.is_finite():
                 receipt.drop("no_close")
                 continue
-            close_at = dt.datetime.combine(d.date, _CLOSE, NEW_YORK)
+            close_at = self.close_at(d.date)
             out.append(
                 Bar(
                     symbol=symbol,

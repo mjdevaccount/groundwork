@@ -8,7 +8,7 @@ import pytest
 
 from market_ports import PluginLoadError, Provider
 from market_ports import registry as reg
-from market_ports.registry import PIN_ENV, hookimpl, load_registry
+from market_ports.registry import hookimpl, load_registry
 from market_ports_tests.toy import adapter as toy
 
 TOY_EP = EntryPoint(name="toy", value="market_ports_tests.toy.adapter", group=reg.ENTRY_POINT_GROUP)
@@ -19,7 +19,6 @@ BROKEN_EP = EntryPoint(name="broken", value="market_ports_tests.toy.does_not_exi
 def installed(monkeypatch: pytest.MonkeyPatch) -> list[EntryPoint]:
     eps: list[EntryPoint] = [TOY_EP]
     monkeypatch.setattr(reg, "entry_points", lambda group: [e for e in eps if e.group == group])
-    monkeypatch.delenv(PIN_ENV, raising=False)
     return eps
 
 
@@ -47,17 +46,28 @@ def test_a_plugin_that_fails_to_import_raises(installed: list[EntryPoint]) -> No
         load_registry()
 
 
-def test_the_pin_loads_exactly_the_named_plugins(installed: list[EntryPoint], monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_pin_loads_exactly_the_named_plugins(installed: list[EntryPoint]) -> None:
     installed.append(BROKEN_EP)
-    monkeypatch.setenv(PIN_ENV, "toy")
-    assert load_registry().plugins == ("toy",)  # the broken one is never imported
-    monkeypatch.setenv(PIN_ENV, "")
-    assert load_registry().providers == {}
+    assert load_registry(pin="toy").plugins == ("toy",)  # the broken one is never imported
+    assert load_registry(pin="").providers == {}
+
+
+def test_the_environment_never_pins(installed: list[EntryPoint], monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MARKET_PORTS_PLUGINS", "")  # the 0.12 variable: read by nobody now
+    assert load_registry().plugins == ("toy",)
 
 
 def test_a_pinned_plugin_that_is_not_installed_raises(installed: list[EntryPoint]) -> None:
-    with pytest.raises(PluginLoadError, match="pins \\['ghost'\\]"):
+    with pytest.raises(PluginLoadError, match="names \\['ghost'\\]"):
         load_registry(pin="toy, ghost")
+
+
+def test_two_entry_points_with_one_name_raise(installed: list[EntryPoint]) -> None:
+    installed.append(EntryPoint(name="toy", value="other_vendor.plugin", group=reg.ENTRY_POINT_GROUP))
+    with pytest.raises(PluginLoadError, match="share the entry-point name 'toy'"):
+        load_registry()
+    installed[-1] = TOY_EP  # the same target seen twice (one distribution on two paths) is one plugin
+    assert load_registry().plugins == ("toy",)
 
 
 def test_in_process_plugins_and_duplicate_names(installed: list[EntryPoint]) -> None:
