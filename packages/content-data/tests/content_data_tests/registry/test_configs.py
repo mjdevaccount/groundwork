@@ -15,6 +15,7 @@ from content_data.registry import configs
 from content_data.registry.loader import ContentRegistryError
 from content_data.registry.model import SourceBase
 from content_data_tests.synthetic import domain
+from content_data_tests.synthetic.report import report
 
 
 @dataclass(frozen=True)
@@ -98,7 +99,18 @@ def test_a_contribution_missing_a_field_is_refused() -> None:
 def test_a_refusal_names_the_pack_that_sent_it() -> None:
     bad = _contrib(_house(builtins=None))
     with pytest.raises(ContentRegistryError, match=r"content_config 'house' \(pack 'acme'\): builtins"):
-        configs.select(bad, owner={(configs.KIND, "house"): "acme"})
+        configs.select(report(bad, "acme"))
+
+
+def test_a_report_is_held_by_the_contract_and_a_pack_not_pinning_content_is_refused() -> None:
+    """The pin check cannot be skipped by selecting: a REPORT runs `contract.check`, which reads
+    each pack's pins; a bare mapping is the host's own configs and has none to read."""
+    house = _contrib(_house())
+    assert configs.select(report(house, "acme")).name == "house"
+    assert set(configs.configs(report(house, "acme"))) == {"house"}
+    with pytest.raises(ContentRegistryError, match="pins no 'content' contract"):
+        configs.select(report(house, "acme", pin=None))
+    assert configs.select(house).name == "house"  # in-process, not a pack's
 
 
 def test_load_config_takes_a_path_override_and_prediscovered_plugins(tmp_path: Path) -> None:

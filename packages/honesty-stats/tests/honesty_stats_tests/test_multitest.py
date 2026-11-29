@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import random
 from typing import Literal
 
@@ -88,3 +89,39 @@ def test_kappa_ci_is_none_where_kappa_is_and_clipped_to_minus_one_one() -> None:
     assert agreement.kappa_ci(_table(5, 0, 0, 0)) is None
     low, high = agreement.kappa_ci(_table(3, 0, 0, 3)) or (0.0, 0.0)
     assert -1.0 <= low <= high <= 1.0 and high == 1.0
+
+
+class TestQvalues:
+    def test_matches_scipy_over_the_tested_hypotheses_and_keeps_none(self) -> None:
+        p: list[float | None] = [0.01, None, 0.04, 0.03, None, 0.2]
+        real = [0.01, 0.04, 0.03, 0.2]
+        for method, dependent in _METHODS:
+            want = false_discovery_control(real, method=method).tolist()
+            got = multitest.qvalues(p, dependent=dependent)
+            assert got[1] is None
+            assert got[4] is None
+            assert [q for q in got if q is not None] == want
+
+    def test_an_untested_family_is_all_none(self) -> None:
+        assert multitest.qvalues([]) == []
+        assert multitest.qvalues([None]) == [None]
+
+
+class TestExpectedMaxZ:
+    def test_one_trial_has_no_selection(self) -> None:
+        assert multitest.expected_max_z(1) == 0.0
+        assert multitest.expected_max_z(0) == 0.0
+
+    def test_a_fractional_count_is_not_floored(self) -> None:
+        # an effective count (trials.effective_trials) is fractional; flooring it under-corrects
+        assert multitest.expected_max_z(1.9) > 0.0
+        assert multitest.expected_max_z(2) < multitest.expected_max_z(2.5) < multitest.expected_max_z(3)
+        assert multitest.expected_max_z(1.0001) == 0.0  # the approximation's negative tail, floored
+        assert math.isnan(multitest.expected_max_z(float("nan")))
+        assert multitest.expected_max_z(float("inf")) == math.inf
+
+    def test_grows_with_trials_and_tracks_the_simulated_maximum(self) -> None:
+        assert multitest.expected_max_z(1000) > multitest.expected_max_z(10) > 0.0
+        rng = np.random.default_rng(3)
+        sim = float(rng.standard_normal((4000, 50)).max(axis=1).mean())
+        assert abs(multitest.expected_max_z(50) - sim) < 0.05

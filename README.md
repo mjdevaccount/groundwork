@@ -17,8 +17,8 @@ own, so a fix to one package moves only the projects that pin it.
 | [`pack-contracts`](packages/pack-contracts) | What a plugin pack is written against: a manifest read without importing the pack, pluggy hookspecs, a ledger that enforces the versioning rule. | 0.2.1 | 3.12+ | none |
 | [`platform-kit`](packages/platform-kit) | A service platform: typed config, one notification path, a watchdog plane, a strict plugin loader, a FastAPI composition root, a Postgres rate budget, ingest lanes with a freshness verdict. | 0.5.2 | 3.11+ | primitives-kit (`sql`), pack-contracts (`packs`) |
 | [`market-ports`](packages/market-ports) | Typed market-data ports: frozen rows, capability-mapped providers, fallback chains that report which tier answered, retries and rate budgets, public-vendor adapters. | 0.13.0 | 3.12+ | primitives-kit |
-| [`content-data`](packages/content-data) | A content-source registry declared as data and validated against plugin-registered kinds, with prompt-pack pins and a conformance kit. | 0.4.0 | 3.12+ | platform-kit |
-| [`honesty-stats`](packages/honesty-stats) | Statistics that keep an evaluation honest: deflated Sharpe ratios, the probability of overfitting, purged cross-validation, conformal intervals, proper forecast scores, false-discovery control. | 0.1.1 | 3.12+ | none |
+| [`content-data`](packages/content-data) | A content-source registry declared as data and validated against plugin-registered kinds, with a versioned content contract, prompt-pack pins and a conformance kit. | 0.5.0 | 3.12+ | platform-kit, pack-contracts (through platform-kit's `packs`) |
+| [`honesty-stats`](packages/honesty-stats) | Statistics that keep an evaluation honest: deflated Sharpe ratios, the probability of overfitting, purged cross-validation, conformal intervals, proper forecast scores, false-discovery control, effective counts under dependence, SPA, StepM and the Model Confidence Set. | 0.2.0 | 3.12+ | none |
 | [`learn-kit`](packages/learn-kit) | The fit side of evaluation: a gate, a run ledger and a loop runner for learning loops, probability calibrators, forecast combiners. | 0.1.0 | 3.12+ | honesty-stats |
 
 **Version** is the version on `base`. A version is released when its tag is pushed; the released
@@ -77,8 +77,8 @@ Each package README opens with an example of its own.
   root `pyproject.toml`, checked in CI. `primitives-kit` and `honesty-stats` import no other
   package from this repository, so anything can depend on them without a cycle.
 - **Small cores, optional extras.** Heavier integrations (SQLAlchemy, FastAPI, dlt, scikit-learn,
-  Optuna and others) sit behind extras. Tests import each core in a fresh interpreter and fail if
-  an extra's library loads; a package with no extras is held to its declared third-party imports.
+  Optuna and others) sit behind extras, and tests fail if importing a package's core loads an
+  extra's library.
 - **Typed.** Every package ships `py.typed`. CI runs `mypy --strict` and
   `pyright --verifytypes` on every package's public surface.
 - **Extensible through ports.** Market-data providers, content-source kinds and packs are

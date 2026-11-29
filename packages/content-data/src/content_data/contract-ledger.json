@@ -1,0 +1,115 @@
+{
+  "rule": "Append-only, one entry per content-contract version, oldest first. Inside a major an entry may only ADD (a kind whose `since` is that version, a defaulted field APPENDED to a value type); everything already there stays unchanged (content_data.contract). Never edit an entry: the suite checks every released copy is a prefix of this file. Enter a change as a new version.",
+  "entries": [
+    {
+      "contract": "1.0",
+      "id": "content",
+      "kinds": {
+        "content_config": {
+          "since": "1.0",
+          "shape": {
+            "class": "content_data.registry.configs.ContentConfig",
+            "protocol": {
+              "builtins": "property -> Sequence[tuple[str, object]]",
+              "content_yaml": "property -> Path",
+              "kind": "property -> str",
+              "name": "property -> str",
+              "source_model": "property -> type[SourceBase]"
+            }
+          }
+        },
+        "content_prompt_packs": {
+          "since": "1.0",
+          "shape": {
+            "class": "content_data.registry.plugins.PromptPacks",
+            "value": {
+              "frozen": true,
+              "eq": true,
+              "fields": [
+                {
+                  "name": "name",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "root",
+                  "annotation": "pathlib.Path",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "kind",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "'content_prompt_packs'"
+                }
+              ]
+            }
+          }
+        },
+        "content_source_kind": {
+          "since": "1.0",
+          "shape": {
+            "class": "content_data.registry.plugins.SourceKind",
+            "value": {
+              "frozen": true,
+              "eq": true,
+              "fields": [
+                {
+                  "name": "name",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "attributes",
+                  "annotation": "type[pydantic.main.BaseModel]",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "transport",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "normalize",
+                  "annotation": "collections.abc.Callable[..., typing.Any] | None",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "None"
+                },
+                {
+                  "name": "plugin",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "''"
+                },
+                {
+                  "name": "kind",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "'content_source_kind'"
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}

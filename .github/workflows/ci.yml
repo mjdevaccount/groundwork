@@ -124,6 +124,7 @@ jobs:
           PLATFORM_KIT_TEST_PG: postgresql://postgres:test@localhost:5432/postgres
           PLATFORM_KIT_TEST_PG_REQUIRED: "1"
           PACK_CONTRACTS_LEDGER_HISTORY_REQUIRED: "1"
+          CONTENT_CONTRACT_LEDGER_HISTORY_REQUIRED: "1" # content-data's contract ledger, same rule
           GROUNDWORK_TAG_HISTORY_REQUIRED: "1" # tests/test_internal_deps.py: pip/uv sibling parity per release tag
         run: uv run --no-sync pytest -q --cov --cov-report= --cov-fail-under=0
       # One run, four floors (raised only): every package but market-ports, content-data and learn-kit at the
@@ -184,14 +185,18 @@ jobs:
           # contract-firing test, sqlite for the SQL base.
           - package: content-data
             extras: "[all]"
-            with: ./packages/platform-kit
+            with: ./packages/platform-kit ./packages/pack-contracts
             test_deps: aiosqlite import-linter
           # The core alone, no extra: every core module imports and loads no extra's vendor.
           - package: content-data
-            with: ./packages/platform-kit
+            with: ./packages/platform-kit ./packages/pack-contracts
             tests: tests/content_data_tests/test_core_imports.py
-          # numpy and scipy at their floors (the oldest releases with Python 3.12 wheels).
+          # numpy and scipy at their floors (the oldest releases with Python 3.12 wheels); the
+          # `[arch]` suites skip.
           - package: honesty-stats
+          # The `[arch]` extra at its floor, with the snooping, MCS and bootstrap suites.
+          - package: honesty-stats
+            extras: "[arch]"
           # Every extra at its floor, honesty-stats from the checkout (pandas: the sklearn suite feeds
           # a pandas column; it is no bound this package declares).
           - package: learn-kit
