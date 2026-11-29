@@ -229,7 +229,7 @@ def _window(bars: Sequence[Bar], ts: list[dt.datetime], ev: Event, h: Horizon, p
 
 
 def _mark(
-    bars: Sequence[Bar], ts: list[dt.datetime], ev: Event, h: Horizon, span: tuple[int, int], p: SettlePolicy
+    bars: Sequence[Bar], ts: list[dt.datetime], ev: Event, h: Horizon, span: tuple[int, int], *, p: SettlePolicy
 ) -> float | None:
     i, j = span
     if isinstance(h, int):
@@ -271,7 +271,7 @@ def _touch(b: Bar, entry: float, side: int, bar_: Barriers) -> tuple[bool, bool]
 
 
 def _race(
-    bars: Sequence[Bar], i: int, j: int, entry: float, side: int, bar_: Barriers, p: SettlePolicy
+    bars: Sequence[Bar], i: int, j: int, entry: float, *, side: int, bar_: Barriers, p: SettlePolicy
 ) -> tuple[str, int | None, int | None]:
     for k in range(i, j):
         tgt, stp = _touch(bars[k], entry, side, bar_)
@@ -296,6 +296,7 @@ def _label(
     bars: Sequence[Bar],
     ts: list[dt.datetime],
     horizons: Sequence[Horizon],
+    *,
     barriers: BarrierFn | None,
     p: SettlePolicy,
     now: dt.datetime,
@@ -316,7 +317,7 @@ def _label(
         return out
     bar_ = barriers(ev, entry) if barriers else ev.barriers
     if bar_ is not None and j > i:
-        out.hit, out.ttb_bars, out.ttb_min = _race(bars, i, j, entry, ev.side, bar_, p)
+        out.hit, out.ttb_bars, out.ttb_min = _race(bars, i, j, entry, side=ev.side, bar_=bar_, p=p)
     if not matured and out.hit in (None, "timeout"):
         out.hit = out.ttb_bars = out.ttb_min = None  # early_touch: nothing decided yet
         return out
@@ -324,7 +325,7 @@ def _label(
         if not isinstance(h, int) and now < ev.t0 + h + p.settle_lag:
             out.rets[h] = out.marks[h] = None  # early_touch: this horizon is not over
             continue
-        m = _mark(bars, ts, ev, h, _window(bars, ts, ev, h, p), p)
+        m = _mark(bars, ts, ev, h, _window(bars, ts, ev, h, p), p=p)
         out.marks[h] = None if m is None else float(m)
         out.rets[h] = None if m is None else _pct(float(m), entry)
     if j > i:
@@ -390,5 +391,6 @@ def label(
     settle = settle or SettlePolicy()
     index = {sym: [b["ts"] for b in seq] for sym, seq in bars.items()}
     return [
-        _label(ev, bars.get(ev.symbol, ()), index.get(ev.symbol, []), horizons, barriers, settle, now) for ev in events
+        _label(ev, bars.get(ev.symbol, ()), index.get(ev.symbol, []), horizons, barriers=barriers, p=settle, now=now)
+        for ev in events
     ]
