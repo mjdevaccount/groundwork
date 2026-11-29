@@ -321,10 +321,8 @@ def test_render_is_one_line_per_pack_then_the_totals() -> None:
     assert not report.ok and str(PackLoadError(packs.Packs(()))) == "0 pack(s) failed to load: "
 
 
-def test_main_lists_and_exits_one_on_a_failure(
-    site: Callable[..., Site], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    s = site("apple", needs={"clock": ["utc"]})
+def _pin_main_to(s: Site, monkeypatch: pytest.MonkeyPatch) -> None:
+    """`main` surveys `s`'s entry points, not the installed ones."""
     real = packs.survey
 
     def pinned(**kw: Any) -> packs.Packs:
@@ -333,6 +331,13 @@ def test_main_lists_and_exits_one_on_a_failure(
         )
 
     monkeypatch.setattr(packs, "survey", pinned)
+
+
+def test_main_lists_and_exits_one_on_a_failure(
+    site: Callable[..., Site], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    s = site("apple", needs={"clock": ["utc"]})
+    _pin_main_to(s, monkeypatch)
     assert main(["list"]) == 1 and "apple  failed" in capsys.readouterr().out
     assert main(["list", "--host-provides", "clock/utc"]) == 0 and "apple  loaded" in capsys.readouterr().out
     assert main(["list", "--env-prefix", "HOST"], environ={"HOST_LOAD_PACKS": ""}) == 0
@@ -392,7 +397,9 @@ def test_a_further_contract_the_host_speaks_loads_and_one_it_does_not_fails_by_n
     site: Callable[..., Site], capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     s = site("apple", manifest_text=_pinned_manifest("apple", "1.2"))
-    assert _state(s.run(pin=None, contracts={"content": ContractVersion(1, 3)})) == {"apple": ("loaded", None)}
+    loaded = s.run(pin=None, contracts={"content": ContractVersion(1, 3)})
+    assert _state(loaded) == {"apple": ("loaded", None)}
+    assert {p: dict(v) for p, v in loaded.pins.items()} == {"apple": {"content": ContractVersion(1, 2)}}
     for speaks, needle in [
         ({}, "this host does not speak it (speaks: none)"),
         ({"content": ContractVersion(1, 1)}, "pins contract 'content' 1.2; this host speaks 1.1"),
@@ -403,14 +410,7 @@ def test_a_further_contract_the_host_speaks_loads_and_one_it_does_not_fails_by_n
         assert needle in (report.statuses[0].reason or "")
     with pytest.raises(PackLoadError, match="does not speak it"):
         s.run(load_packs, pin=None)
-    real = packs.survey
-
-    def pinned(**kw: Any) -> packs.Packs:
-        return real(
-            manifest_entry_points=lambda: s.eps(MANIFEST_GROUP), plugin_entry_points=lambda: s.eps(PLUGIN_GROUP), **kw
-        )
-
-    monkeypatch.setattr(packs, "survey", pinned)
+    _pin_main_to(s, monkeypatch)
     assert main(["list"]) == 1 and "does not speak it" in capsys.readouterr().out
     assert main(["list", "--speaks", "content=1.4"]) == 0 and "apple  loaded" in capsys.readouterr().out
     with pytest.raises(SystemExit) as ei:
@@ -432,4 +432,15 @@ def test_a_host_cannot_skip_the_pin_check(site: Callable[..., Site]) -> None:
 
 def test_a_pack_with_no_further_pins_loads_whatever_the_host_speaks(site: Callable[..., Site]) -> None:
     s = site("apple")
-    assert _state(s.run(pin=None, contracts={"content": ContractVersion(1, 0)})) == {"apple": ("loaded", None)}
+    report = s.run(pin=None, contracts={"content": ContractVersion(1, 0)})
+    assert _state(report) == {"apple": ("loaded", None)}
+    assert {p: dict(v) for p, v in report.pins.items()} == {"apple": {}}  # loaded, pinning nothing further
+
+
+def test_pins_name_only_loaded_packs(site: Callable[..., Site]) -> None:
+    """A failed or held pack's pins are not reported: nothing it registered reached `contributions`."""
+    site("berry", plugin_ep=False)
+    report = site("apple", manifest_text=_pinned_manifest("apple", "1.0")).run(
+        pin=None, contracts={"content": ContractVersion(1, 0)}
+    )
+    assert _state(report) == {"apple": ("held", None), "berry": ("failed", "pair")} and dict(report.pins) == {}

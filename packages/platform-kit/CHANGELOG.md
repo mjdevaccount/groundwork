@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.5.1]
+
+### Added
+
+- `Packs.pins`: each LOADED pack's further-contract pins (its manifest's `contracts`, parsed), by
+  pack then contract id. The host's `contracts=` checks only the pins a pack wrote; a contract's own
+  check reads `pins` to refuse a contribution of its kinds from a pack that pinned nothing
+  (content-data's `contract.check`). Defaults to empty, so a `Packs(...)` built by hand still works.
+
 ## [0.5.0]
 
 ### Added
@@ -15,6 +24,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   pin the host does not satisfy, or whose id it does not speak, by name, in the report, the boot
   log and `list`. The default speaks none, so a pin fails closed until the host names its contract.
 - `python -m platform_kit.packs list --speaks ID=MAJOR.MINOR` (an id named twice is a usage error).
+- `packs.SurveyOptions`: `survey`'s keyword arguments but `pin`, as a TypedDict; `load_packs(*, pin, **options)`
+  forwards them, so the two signatures are written once (callers are unchanged).
 - `contracts=None` raises `TypeError`: `pack_contracts` reads `None` as "skip the pin check" (a tool
   with no host), and the loader is always a host.
 

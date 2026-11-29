@@ -60,7 +60,7 @@ import sys
 from dataclasses import dataclass, field
 from importlib.metadata import entry_points as _installed
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, TypedDict, Unpack
 
 import pluggy
 
@@ -89,6 +89,7 @@ __all__ = [
     "PackStatus",
     "Packs",
     "State",
+    "SurveyOptions",
     "load_packs",
     "main",
     "pin_from_env",
@@ -126,6 +127,10 @@ class Packs:
     statuses: tuple[PackStatus, ...]
     contributions: Mapping[Key, Contribution] = field(default_factory=lambda: MappingProxyType({}))
     owner: Mapping[Key, str] = field(default_factory=lambda: MappingProxyType({}))
+    #: each LOADED pack's further-contract pins (its manifest's `contracts`, parsed), by pack then
+    #: contract id: what a contract's own check reads to refuse a contribution of its kinds from a
+    #: pack that does not pin it (the host's `contracts=` only checks the pins a pack DID write)
+    pins: Mapping[str, Mapping[str, ContractVersion]] = field(default_factory=lambda: MappingProxyType({}))
 
     def of(self, state: State) -> tuple[str, ...]:
         """The names of the packs in `state`, in order."""
@@ -361,33 +366,32 @@ def survey(
             run.set(name, "held", records[name], "not loaded: another pack failed, and the set loads whole")
     else:
         contributions, owner = _load(run, records, selected, plugin_eps)
+    pins = {s.pack: records[s.pack].manifest.contract_pins for s in run.status.values() if s.state == "loaded"}
     return Packs(
-        tuple(run.status[n] for n in sorted(run.status)), MappingProxyType(contributions), MappingProxyType(owner)
+        tuple(run.status[n] for n in sorted(run.status)),
+        MappingProxyType(contributions),
+        MappingProxyType(owner),
+        MappingProxyType(dict(sorted(pins.items()))),
     )
 
 
 _LEVEL: dict[str, int] = {"failed": logging.ERROR, "held": logging.WARNING}
 
 
-def load_packs(
-    *,
-    pin: str | None,
-    host_provides: Iterable[Key] = (),
-    manifest_entry_points: Callable[[], Iterable[Any]] | None = None,
-    plugin_entry_points: Callable[[], Iterable[Any]] | None = None,
-    host: ContractVersion = CONTRACT_VERSION,
-    contracts: Mapping[str, ContractVersion] = NO_CONTRACTS,
-) -> Packs:
-    """The boot call: `survey`, one `pack_status` log line per pack and a `packs_loaded` summary,
-    then `PackLoadError` when any pack failed."""
-    report = survey(
-        pin=pin,
-        host_provides=host_provides,
-        manifest_entry_points=manifest_entry_points,
-        plugin_entry_points=plugin_entry_points,
-        host=host,
-        contracts=contracts,
-    )
+class SurveyOptions(TypedDict, total=False):
+    """`survey`'s keyword arguments but `pin`, as `load_packs` forwards them (defaults: `survey`'s)."""
+
+    host_provides: Iterable[Key]
+    manifest_entry_points: Callable[[], Iterable[Any]] | None
+    plugin_entry_points: Callable[[], Iterable[Any]] | None
+    host: ContractVersion
+    contracts: Mapping[str, ContractVersion]
+
+
+def load_packs(*, pin: str | None, **options: Unpack[SurveyOptions]) -> Packs:
+    """The boot call: `survey` (same arguments), one `pack_status` log line per pack and a
+    `packs_loaded` summary, then `PackLoadError` when any pack failed."""
+    report = survey(pin=pin, **options)
     for s in report.statuses:
         log.log(
             _LEVEL.get(s.state, logging.INFO),
