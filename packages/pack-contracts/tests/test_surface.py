@@ -8,7 +8,7 @@ import os
 import shutil
 import subprocess
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Protocol
 
 import pytest
 from pydantic import Field, model_validator
@@ -125,6 +125,35 @@ def test_protocol_surface_reads_attributes_properties_and_methods() -> None:
     assert protocol_surface(P) == {"P": {"kind": "property -> str", "render": "def (self, width: int) -> str",
                                          "size": "int"}}  # fmt: skip
     assert protocol_surface(Contribution) == live_surface()["protocols"]
+
+
+def test_protocol_surface_reads_inherited_members_and_class_and_static_methods() -> None:
+    """A member a base declares is the contract too (`vars` alone missed it), and so is a
+    classmethod or staticmethod (not `callable` as a descriptor, so it was dropped)."""
+
+    class Base(Protocol):
+        @property
+        def kind(self) -> str: ...
+
+        def render(self, width: int) -> str: ...
+
+    class P(Base, Protocol):
+        def render(self, width: int, fill: str = "-") -> str: ...  # the nearest definition wins
+
+        @classmethod
+        def build(cls, name: str) -> P: ...
+
+        @staticmethod
+        def slug(text: str) -> str: ...
+
+    assert protocol_surface(P) == {
+        "P": {
+            "build": "classmethod def (cls, name: str) -> P",
+            "kind": "property -> str",
+            "render": "def (self, width: int, fill: str) -> str",
+            "slug": "staticmethod def (text: str) -> str",
+        }
+    }
 
 
 def test_rules_surface_sees_a_new_validator() -> None:
