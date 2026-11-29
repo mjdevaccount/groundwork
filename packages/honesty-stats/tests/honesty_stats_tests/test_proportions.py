@@ -8,6 +8,11 @@ from scipy import stats
 from honesty_stats import proportions as pr
 
 
+def statistics_sd(xs: list[float]) -> float:
+    m = sum(xs) / len(xs)
+    return math.sqrt(sum((x - m) ** 2 for x in xs) / len(xs))
+
+
 def test_z_two_sided_is_the_normal_quantile() -> None:
     for alpha in (0.5, 0.05, 0.001):
         assert pr.z_two_sided(alpha) == pytest.approx(stats.norm.ppf(1 - alpha / 2), rel=1e-12)
@@ -54,6 +59,15 @@ def test_sentinel_bar_is_deterministic_and_a_percentile() -> None:
     lo, hi = pr.sentinel_bar(lifts, pctile=0.0), pr.sentinel_bar(lifts, pctile=100.0)
     assert lo is not None and hi is not None and min(lifts) <= lo <= hi <= max(lifts)
     assert pr.sentinel_bar([0.2], boot=1) == 0.2
+
+
+@pytest.mark.parametrize("n", [2, 4, 8, 16, 64, 12, 3])
+def test_sentinel_bar_resamples_at_every_size(n: int) -> None:
+    lifts = [i / n for i in range(n)]
+    mean = sum(lifts) / n
+    se = statistics_sd(lifts) / math.sqrt(n)
+    bar = pr.sentinel_bar(lifts)
+    assert bar is not None and bar - mean > 1.2 * se  # about 1.645 se above the mean, never on it
 
 
 def test_sentinel_bar_refuses() -> None:

@@ -22,7 +22,8 @@ and Liu, "Backtesting", 2015): `rho_bar` 0 keeps all N, 1 collapses them to one.
 
 Invariants:
     - Importing this module loads numpy and the standard library.
-    - An unknown correlation never shrinks the count: it is charged as N independent trials.
+    - An unmeasured correlation never shrinks the count: a pair `mean_pairwise_rho` cannot
+      correlate counts as 0, and no measurable pair at all gives None, charged as N trials.
 """
 
 from __future__ import annotations
@@ -68,31 +69,41 @@ def mean_pairwise_rho(vectors: Mapping[str, Sequence[tuple[Hashable, float]]], *
     """Return the mean pairwise Pearson correlation of keyed outcome vectors, on each pair's overlap.
 
     Each vector is `(key, outcome)` pairs (a session and its hit, say); a pair of vectors is
-    correlated on the keys both observed. A pair with fewer than `min_overlap` shared keys, a
-    constant side, or a non-finite outcome on the overlap is skipped.
+    correlated on the keys both observed. A pair that cannot be correlated (fewer than
+    `min_overlap` shared keys, a constant side, or a non-finite outcome on the overlap) is counted
+    as 0, uncorrelated: the mean then never claims more redundancy than was measured, so an
+    unmeasured pair can only keep `effective_trials_from_rho`'s count up, never shrink it.
 
     Args:
         vectors: Trial name to its `(key, outcome)` pairs; a bool outcome reads as 0/1.
-        min_overlap: The fewest shared keys a pair needs.
+        min_overlap: The fewest shared keys a pair needs to be correlated, at least 2.
 
     Returns:
-        The mean over the pairs that could be correlated, or None when none could: pass that None to
-        `effective_trials_from_rho`, which then charges the full count.
+        The mean over every pair, or None when no pair could be correlated (or there are fewer than
+        two vectors): pass that None to `effective_trials_from_rho`, which then charges the full count.
+
+    Raises:
+        ValueError: `min_overlap < 2`.
     """
+    if min_overlap < 2:
+        raise ValueError(f"mean_pairwise_rho: min_overlap must be >= 2, got {min_overlap}")
     names = sorted(vectors)
     rhos: list[float] = []
+    measured = 0
     for i, a in enumerate(names):
         seen = dict(vectors[a])
         for b in names[i + 1 :]:
+            rho = 0.0
             overlap = [(float(seen[k]), float(v)) for k, v in vectors[b] if k in seen]
-            if len(overlap) < min_overlap or not all(math.isfinite(x) and math.isfinite(y) for x, y in overlap):
-                continue
-            xs, ys = zip(*overlap, strict=True)
-            try:
-                rhos.append(float(correlation(xs, ys)))
-            except StatisticsError:  # a constant side correlates with nothing
-                continue
-    return sum(rhos) / len(rhos) if rhos else None
+            if len(overlap) >= min_overlap and all(math.isfinite(x) and math.isfinite(y) for x, y in overlap):
+                xs, ys = zip(*overlap, strict=True)
+                try:
+                    rho = float(correlation(xs, ys))
+                    measured += 1
+                except StatisticsError:  # a constant side correlates with nothing
+                    rho = 0.0
+            rhos.append(rho)
+    return sum(rhos) / len(rhos) if measured else None
 
 
 def effective_trials_from_rho(n_trials: int, rho_bar: float | None) -> float:

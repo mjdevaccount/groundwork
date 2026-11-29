@@ -119,7 +119,7 @@ def sprt(
     if alpha + beta >= 1.0:
         raise ValueError(f"alpha + beta must be < 1, got {alpha} + {beta}")
     llr = sprt_llr(wins, losses, p1, p0)
-    n = wins + losses
+    n = _count("wins", wins) + _count("losses", losses)
     lower, upper = math.log(beta / (1.0 - alpha)), math.log((1.0 - beta) / alpha)
     decision: SprtDecision = "continue"
     if n >= _count("min_n", min_n):
@@ -134,12 +134,14 @@ def mde_rate(n: int, *, z: float = 1.645, p0: float = 0.5) -> float | None:
     """Return the minimum detectable rate at `n` trials: `p0 + z * sqrt(p0 (1 - p0) / n)`, at most 1.
 
     Print it beside any verdict on a small sample: a comparison that can only detect a rate this far
-    from `p0` is a coarse filter, not inference.
+    from `p0` is a coarse filter, not inference. With `z` the test's own critical value (the
+    default) this is the rate detected HALF the time (50% power); for power `1 - beta` pass
+    `z = z_alpha + z_beta` (1.645 + 0.842 for 80% power at a one-sided 5%).
 
     Args:
         n: Trials.
-        z: The one-sided normal quantile; the default is the 95% one to three places
-            (`statistics.NormalDist().inv_cdf(0.95)` is 1.64485).
+        z: The normal quantile, finite and positive; the default is the one-sided 95% critical value
+            to three places (`statistics.NormalDist().inv_cdf(0.95)` is 1.64485).
         p0: The null rate.
 
     Returns:
@@ -147,8 +149,10 @@ def mde_rate(n: int, *, z: float = 1.645, p0: float = 0.5) -> float | None:
 
     Raises:
         TypeError: A count that is not an integer.
-        ValueError: A negative count, or `p0` outside (0, 1).
+        ValueError: A negative count, `p0` outside (0, 1), or `z` not finite and positive.
     """
+    if not (math.isfinite(z) and z > 0.0):
+        raise ValueError(f"z must be finite and > 0, got {z}")
     trials, p0 = _count("n", n), _rate("p0", p0)
     if trials < 2:
         return None

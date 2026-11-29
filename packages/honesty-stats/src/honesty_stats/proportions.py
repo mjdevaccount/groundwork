@@ -124,7 +124,11 @@ def sentinel_bar(
     Each of `boot` resamples draws `len(lifts)` lifts with replacement and takes their mean; the
     bar is the resample means' order statistic at `round(pctile / 100 * (boot - 1))`. The resamples
     come from a 64-bit LCG seeded by the first 8 bytes of `sha256(seed)`, so the bar is reproducible
-    from its inputs alone.
+    from its inputs alone, on any platform and library version (numpy's `Generator` makes no such
+    promise across releases, NEP 19). Each index is taken from the generator's HIGH 32 bits,
+    `(state >> 32) * n >> 32`: the low k bits of a power-of-two LCG cycle with period 2^k, so
+    `state % n` would draw every lift exactly once per resample when `n` is a power of two (each
+    resample mean then equals the sample mean, and the bar collapses onto it).
 
     Args:
         lifts: The sentinel's measured lifts.
@@ -144,7 +148,7 @@ def sentinel_bar(
     draws = operator.index(boot)
     if draws < 1:
         raise ValueError(f"boot must be >= 1, got {draws}")
-    if not lifts or not all(map(math.isfinite, lifts)):
+    if len(lifts) == 0 or not all(map(math.isfinite, lifts)):
         return None
     state = int.from_bytes(hashlib.sha256(seed.encode()).digest()[:8], "big")
     n = len(lifts)
@@ -153,7 +157,7 @@ def sentinel_bar(
         acc = 0.0
         for _ in range(n):
             state = (state * _LCG_A + _LCG_C) % (1 << 64)
-            acc += lifts[state % n]
+            acc += lifts[((state >> 32) * n) >> 32]
         means.append(acc / n)
     means.sort()
     return means[round(pctile / 100.0 * (draws - 1))]

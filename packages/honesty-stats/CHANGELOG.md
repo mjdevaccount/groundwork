@@ -42,6 +42,21 @@ The earlier home's Benjamini-Yekutieli q-values ARE `multitest.qvalues` (equal o
 parity run fed), and its keyed Benjamini-Hochberg is `multitest.bh_fdr(..., dependent=False)`, so
 neither is added a second time.
 
+Departs from the earlier version on purpose (the parity run compared everything else):
+
+- `sentinel_bar` takes each resample index from the generator's HIGH 32 bits. The earlier version
+  used `state % n`, and the low k bits of a power-of-two LCG cycle with period 2^k: at a pool of
+  2, 4, 8, ... lifts every resample drew each lift exactly once, every resample mean was the sample
+  mean, and the bar sat ON the mean instead of above the sentinel's luck (too low at any even size).
+  Its bars therefore differ from the earlier version's at every size.
+- `mean_pairwise_rho` counts a pair it cannot correlate (too little overlap, a constant side, a
+  non-finite outcome) as 0 in the mean. The earlier version averaged the measured pairs only, so 20
+  trials with one identical pair and 189 unmeasured ones read as `rho_bar = 1` and ONE effective
+  trial. Equal to it whenever every pair is measured.
+- `min_trl_count` returns None where no length clears the bar (the earlier version returned its
+  floor, the most permissive answer, for a losing series), and `psr_persistence` returns
+  `(None, None)` for a series too short to read (was a run of 0).
+
 Fail-closed where the earlier version was not (no parity case reaches these; each has its own test):
 
 - A non-finite value is unknown, never a number: `cusum_below` returns None (a NaN observation
@@ -52,7 +67,15 @@ Fail-closed where the earlier version was not (no parity case reaches these; eac
   returned 1.0, the most flattering count there is), and refuses a fractional trial count with
   TypeError instead of flooring it. Every count in `sequential` and `proportions` refuses a float
   the same way.
-- `two_prop_lift` returns None for a success count outside `[0, size]`.
+- `two_prop_lift` returns None for a success count outside `[0, size]`, and raises for `alpha`
+  outside (0, 1) (the earlier version accepted up to 2; `alpha = 1` gave a zero-width interval).
+- `sentinel_bar` raises for `pctile` outside [0, 100] (the earlier version clamped the index) and
+  for `boot < 1` (an IndexError there).
+- `walk_forward_ic` raises for `embargo < 0` (the earlier version pulled the previous fold's last
+  sessions into the next fold: a leak) and for `n_folds < 2` (one fold can never post a summary).
+- `mean_pairwise_rho` reads an outcome with `float()` (the earlier `int()` truncated 0.7 to 0) and
+  raises for `min_overlap < 2`; `mde_rate` raises for a `z` that is not finite and positive, and
+  `psr_persistence` for a non-finite threshold (no PSR is ever below NaN, so the run read 0).
 - `separate`'s `strength` is None when the AUC is unknown (was 0.0, tied with no separation), and
   `rank_features` sorts those features last.
 

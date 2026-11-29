@@ -4,6 +4,7 @@ import math
 import random
 from typing import Any
 
+import numpy as np
 import pytest
 from scipy import stats
 
@@ -72,6 +73,14 @@ def test_mde_rate() -> None:
     assert sq.mde_rate(100) == pytest.approx(0.5 + 1.645 * 0.05)
     assert sq.mde_rate(2, z=10.0) == 1.0
     assert sq.mde_rate(100, z=1.0, p0=0.2) == pytest.approx(0.2 + math.sqrt(0.16 / 100))
+    for z in (0.0, -1.645, math.nan, math.inf):
+        with pytest.raises(ValueError, match="z must be"):
+            sq.mde_rate(100, z=z)
+
+
+def test_counts_come_back_as_plain_ints() -> None:
+    got = sq.sprt(np.int64(30), np.int64(10), p1=0.6)  # type: ignore[arg-type]
+    assert type(got.n) is int and got.n == 40
 
 
 def test_look_reached_takes_the_largest_boundary_in_any_order() -> None:

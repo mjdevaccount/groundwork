@@ -60,7 +60,7 @@ def test_walk_forward_keyless_pairs_and_a_zero_spread() -> None:
     assert mixed.sign_consistency is not None and 0.0 <= mixed.sign_consistency <= 1.0
 
 
-@pytest.mark.parametrize("kwargs", [{"n_folds": 0}, {"embargo": -1}])
+@pytest.mark.parametrize("kwargs", [{"n_folds": 1}, {"embargo": -1}])
 def test_walk_forward_refuses_bad_parameters(kwargs: dict[str, int]) -> None:
     with pytest.raises(ValueError, match="walk_forward_ic"):
         rank.walk_forward_ic([], [], **kwargs)
@@ -79,8 +79,18 @@ def test_mean_pairwise_rho_skips_what_it_cannot_correlate() -> None:
     short = {"a": [("s1", 1.0), ("s2", 0.0)], "b": [("s1", 1.0), ("s2", 1.0)]}
     flat = {"a": [("s1", 1.0), ("s2", 1.0), ("s3", 1.0)], "b": [("s1", 1.0), ("s2", 0.0), ("s3", 1.0)]}
     bad = {"a": [("s1", math.nan), ("s2", 1.0), ("s3", 0.0)], "b": [("s1", 1.0), ("s2", 0.0), ("s3", 1.0)]}
-    for vectors in (short, flat, bad, {}):
+    for vectors in (short, flat, bad, {}, {"only": [("s1", 1.0)]}):
         assert trials.mean_pairwise_rho(vectors) is None
+    with pytest.raises(ValueError, match="min_overlap"):
+        trials.mean_pairwise_rho(short, min_overlap=1)
+
+
+def test_an_unmeasured_pair_never_shrinks_the_count() -> None:
+    same = [(f"s{i}", float(i % 2)) for i in range(6)]
+    vectors = {"a": same, "b": same, **{f"x{i}": [(f"t{i}", 1.0)] for i in range(18)}}
+    rho = trials.mean_pairwise_rho(vectors)  # 1 measured pair of 190, identical: rho 1 alone
+    assert rho == pytest.approx(1.0 / 190)
+    assert trials.effective_trials_from_rho(20, rho) == pytest.approx(20 ** (1 - 1.0 / 190))
 
 
 def test_effective_trials_from_rho() -> None:
@@ -103,19 +113,22 @@ def test_psr_persistence_counts_the_trailing_run() -> None:
     assert current == want[-1]
     assert run == trailing and run >= 1
     assert sharpe.psr_persistence([1.0, 1.0, 1.0, 1.0]) == (None, 0)  # a flat prefix has no PSR
-    assert sharpe.psr_persistence([0.1, 0.2]) == (None, 0)
-    assert sharpe.psr_persistence([0.1, 0.2, math.inf]) == (None, 0)
+    assert sharpe.psr_persistence([0.1, 0.2]) == (None, None)
+    assert sharpe.psr_persistence([0.1, 0.2, math.inf]) == (None, None)
     with pytest.raises(ValueError, match="min_n"):
         sharpe.psr_persistence(rs, min_n=1)
+    with pytest.raises(ValueError, match="threshold"):
+        sharpe.psr_persistence(rs, math.nan)
 
 
 def test_min_trl_count() -> None:
     trl = sharpe.min_trl_psr(0.2)
     assert trl is not None and sharpe.min_trl_count(0.2, floor=30) == max(30, math.ceil(trl))
     assert sharpe.min_trl_count(0.05, floor=30) == math.ceil(sharpe.min_trl_psr(0.05) or 0)
-    assert sharpe.min_trl_count(-0.1, floor=30) == 30
-    assert sharpe.min_trl_count(math.nan, floor=30) == 30
-    assert sharpe.min_trl_count(2.0, floor=30, g3=2.5) == 30  # the standard error is undefined
+    assert sharpe.min_trl_count(-0.1, floor=30) is None  # no length ever clears the bar
+    assert sharpe.min_trl_count(math.nan, floor=30) is None
+    assert sharpe.min_trl_count(0.2, floor=30, alpha=0.0) is None
+    assert sharpe.min_trl_count(2.0, floor=30, g3=2.5) is None  # the standard error is undefined
 
 
 def test_drawdown_of_the_cumulative_path() -> None:

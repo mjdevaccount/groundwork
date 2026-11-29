@@ -65,7 +65,7 @@ def _finite(xs: Sequence[float]) -> bool:
 
 
 def _mean(xs: Sequence[float]) -> float | None:
-    return sum(xs) / len(xs) if xs and _finite(xs) else None
+    return sum(xs) / len(xs) if len(xs) and _finite(xs) else None
 
 
 def cohens_d(pos: Sequence[float], neg: Sequence[float]) -> float | None:
@@ -103,7 +103,7 @@ def separate(feature: str, pos: Sequence[float], neg: Sequence[float]) -> Separa
         The separation. Never raises.
     """
     a: float | None = None
-    if pos and neg and _finite(pos) and _finite(neg):
+    if len(pos) and len(neg) and _finite(pos) and _finite(neg):
         scores = np.asarray([*pos, *neg], dtype=np.float64)
         labels = np.asarray([1] * len(pos) + [0] * len(neg), dtype=np.int_)
         a = auc(scores, labels)

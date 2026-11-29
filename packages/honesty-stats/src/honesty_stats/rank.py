@@ -284,7 +284,7 @@ def walk_forward_ic(
         pairs: `(score, outcome)` per observation.
         session_keys: The session (trading day, batch) of each pair, aligned with `pairs`; a pair
             whose key is None belongs to no fold. Keys must be mutually orderable.
-        n_folds: Folds, at least 1.
+        n_folds: Folds, at least 2 (the summary needs two folds that post a correlation).
         embargo: Sessions dropped at the start of each fold after the first, at least 0.
         min_fold_points: A fold with fewer pairs posts no correlation.
         min_distinct: A fold whose scores take fewer distinct values (to 9 places) posts none: a
@@ -295,10 +295,11 @@ def walk_forward_ic(
         there are fewer than `2 * n_folds` sessions, or fewer than two folds posted a correlation.
 
     Raises:
-        ValueError: `n_folds < 1` or `embargo < 0`.
+        ValueError: `n_folds < 2` or `embargo < 0` (a negative embargo would pull the previous
+            fold's sessions into the next: a leak).
     """
-    if n_folds < 1 or embargo < 0:
-        raise ValueError(f"walk_forward_ic: n_folds must be >= 1 and embargo >= 0, got {n_folds}, {embargo}")
+    if n_folds < 2 or embargo < 0:
+        raise ValueError(f"walk_forward_ic: n_folds must be >= 2 and embargo >= 0, got {n_folds}, {embargo}")
     if len(pairs) != len(session_keys):
         return WalkForwardIC(True, "pairs/keys length mismatch", None, n_folds)
     sessions = sorted({k for k in session_keys if k is not None})  # type: ignore[type-var]

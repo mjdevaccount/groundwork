@@ -204,7 +204,7 @@ def drawdown(xs: Sequence[float]) -> Drawdown | None:
     Returns:
         The drawdowns, or None for an empty series or a non-finite value.
     """
-    if not xs or not all(map(math.isfinite, xs)):
+    if len(xs) == 0 or not all(map(math.isfinite, xs)):
         return None
     cum = peak = max_dd = 0.0
     under = 0
