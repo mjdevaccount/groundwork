@@ -6,6 +6,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.17.0]
+
+### Added
+
+- The CONTENT contract 1.11 (a minor: only adds; strangler step S7, retrieval corpora as data). New
+  kind `content_rag_corpus`: `rag.corpus.RagCorpus(name, sources, label, space=None)`, the store
+  `source` tags a pack's corpus owns, a display label and the embedding space it is served from.
+  Before it, which tags were whose lived in a constant in the deep pack's search module.
+- `content_data.rag.corpus`: `RAG_CORPUS`, `corpus_errors` (a name that is not a slug, no or
+  malformed or repeated source tags, no label, a blank space), `corpus_errors_across` (one source
+  tag claimed by two corpora), `sources_of(corpora, *names)` (the tags a scoped search reads; an
+  unknown name raises, never an empty scope) and `owner_of_source`. `check` refuses one whose
+  name is not its key's name, and a shared tag across packs, so a search scoped to one corpus can
+  never answer from another's documents.
+- Not carried yet, on purpose: the document walk that feeds the store and the per-source chunk
+  header (it re-embeds). Each enters as a defaulted field appended in the minor that first uses it.
+
+### Changed
+
+- `CONTENT_CONTRACT` / `SPEAKS` are 1.11. A pack pinning `content = "1.0"` to `"1.10"` still loads.
+
 ## [0.16.0]
 
 ### Changed

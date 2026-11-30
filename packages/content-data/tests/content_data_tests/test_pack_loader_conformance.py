@@ -20,6 +20,7 @@ import pytest
 
 from content_data import claims, entities, loops, market, probes, publishers, resolvers
 from content_data.contract import CONTENT_CONTRACT, CONTRACT_ID, KINDS, SPEAKS, check
+from content_data.rag import corpus
 from content_data.registry import configs, plugins
 from content_data_tests.synthetic import domain
 from pack_contracts import hookimpl
@@ -97,6 +98,7 @@ def _samples(prompt_root: Path) -> dict[str, Callable[[], object]]:
             probe=_quiet,
             kind=probes.PROBE,
         ),
+        corpus.RAG_CORPUS: lambda: corpus.RagCorpus("notes", ("notes", "notes_daily"), label="House notes"),
     }
 
 
