@@ -123,7 +123,7 @@ def test_the_token_can_come_from_stdin(
 
 def test_a_bad_argument_value_is_exit_2(world: World, capsys: pytest.CaptureFixture[str]) -> None:
     rc, out, err = run(capsys, "silent", *ENGINE, "--grace-min", "-5")
-    assert (rc, out) == (2, "") and "negative" in err
+    assert (rc, out) == (2, "") and "--grace-min" in err
 
 
 def test_a_bad_base_url_is_exit_2(capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
@@ -167,3 +167,38 @@ def test_drift_without_the_extra_is_blind(
     monkeypatch.setitem(sys.modules, "platform_kit.windmill.tree", None)
     rc, out, err = run(capsys, "drift", *ENGINE, "--tree", str(tmp_path))
     assert (rc, out) == (2, "") and "needs the [windmill] extra" in err
+
+
+@pytest.mark.parametrize("grace", ["inf", "nan", "1e20", "100000"])
+def test_a_grace_that_is_not_a_bounded_number_is_exit_2(
+    world: World, capsys: pytest.CaptureFixture[str], grace: str
+) -> None:
+    world.schedules = [LiveSchedule(spec("f/x/a"), soon())]
+    rc, out, err = run(capsys, "silent", *ENGINE, "--grace-min", grace)
+    assert (rc, out) == (2, "") and "--grace-min" in err
+
+
+def test_silent_on_an_empty_workspace_is_blind_unless_allowed(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    rc, out, err = run(capsys, "silent", *ENGINE, "--prom", "demo_wm")
+    assert (rc, out) == (2, "") and "BLIND empty" in err
+    rc, out, _ = run(capsys, "silent", *ENGINE, "--allow-empty")
+    assert (rc, out) == (0, "clean: 0 enabled schedules queued\n")
+
+
+def test_a_crash_is_blind_never_findings(
+    world: World, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def boom(*_a: object, **_k: object) -> list[LiveSchedule]:
+        raise RuntimeError("a bug")
+
+    monkeypatch.setattr(WindmillEngine, "schedules", boom)
+    rc, out, err = run(capsys, "silent", *ENGINE, "--prom", "demo_wm")
+    assert (rc, out) == (2, "") and "BLIND crashed" in err and "RuntimeError: a bug" in err
+
+
+def test_drift_on_an_unreadable_schedule_file_is_blind(
+    world: World, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    (tmp_path / "f" / "x" / "a.schedule.yaml").mkdir(parents=True)  # a directory with the suffix
+    rc, out, err = run(capsys, "drift", *ENGINE, "--tree", str(tmp_path))
+    assert (rc, out) == (2, "") and "cannot be read" in err

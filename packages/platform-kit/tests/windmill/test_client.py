@@ -5,17 +5,19 @@ from __future__ import annotations
 
 import http.server
 import json
+import socket
+import socketserver
 import threading
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 import pytest
 
 from platform_kit.jobs import Engine, EngineBlind, LiveSchedule, Run, ScheduleSpec
 from platform_kit.testing.jobs import EngineConformance, World, sample_world
-from platform_kit.windmill.client import WindmillEngine, urllib_transport
+from platform_kit.windmill.client import WHOLE, WindmillEngine, urllib_transport
 
-from .fake_server import TOKEN, WS, FakeWindmill
+from .fake_server import PARENT, TOKEN, WS, FakeWindmill, queue_row
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
@@ -54,6 +56,7 @@ def blind_reason(call: object) -> tuple[str, int | None]:
         ("http://", WS, {}),
         ("http://x", "", {}),
         ("http://x", WS, {"per_page": 0}),
+        ("http://x", WS, {"per_page": WHOLE + 1}),  # the server would clamp it, silently
         ("http://x", WS, {"max_pages": 0}),
         ("http://x", WS, {"retries": -1}),
         ("http://x", WS, {"timeout_s": 0}),
@@ -138,8 +141,59 @@ def test_a_version_that_is_not_utf8_is_bad_response() -> None:
 def test_a_listing_that_never_ends_is_truncated() -> None:
     engine = make(answer(200, [{"id": "x"}]), per_page=1, max_pages=3)
     with pytest.raises(EngineBlind, match="did not end within 3 pages") as info:
+        engine.runs(since=T0)
+    assert info.value.reason == "truncated"
+
+
+def test_a_whole_listing_that_fills_one_answer_is_truncated() -> None:
+    engine = make(answer(200, [{}] * WHOLE))
+    with pytest.raises(EngineBlind, match=f"filled one {WHOLE}-row answer") as info:
         engine.schedules()
     assert info.value.reason == "truncated"
+
+
+def test_the_queue_and_the_schedules_are_each_one_request_for_the_whole_listing() -> None:
+    server = FakeWindmill(sample_world())
+    make(server, per_page=2).schedules()
+    queue, listing = server.calls
+    assert "/jobs/queue/list?" in queue and "has_null_parent=true" in queue
+    assert "/schedules/list?" in listing
+    assert all(f"page=1&per_page={WHOLE}" in url for url in server.calls)
+
+
+def test_a_queue_that_moves_while_it_is_read_hides_no_schedule() -> None:
+    # The queue is ordered by created_at DESC and moves while it is read: a worker takes a due
+    # firing and queues the next one at the top. Offset paging would skip f/s/2 entirely.
+    now = T0
+    sched = [{**GOOD_SCHEDULE, "path": f"f/s/{i}", "script_path": f"f/s/{i}"} for i in range(3)]
+    queue = [
+        queue_row("f/s/0", now + timedelta(hours=1), created_at=now - timedelta(minutes=1)),
+        queue_row("f/s/1", now + timedelta(hours=1), created_at=now - timedelta(minutes=2)),
+        queue_row("f/s/2", now, created_at=now - timedelta(days=1)),
+    ]
+    reads = {"queue": 0}
+
+    def moving(url: str, headers: Mapping[str, str], timeout_s: float) -> tuple[int, bytes]:
+        q = dict(part.split("=", 1) for part in url.split("?", 1)[1].split("&"))
+        page, per = int(q["page"]), int(q["per_page"])
+        if "/jobs/queue/list" in url:
+            reads["queue"] += 1
+            if reads["queue"] == 2:
+                queue[:] = [r for r in queue if r["schedule_path"] != "f/s/2"]
+                queue.append(queue_row("f/s/2", now + timedelta(days=1), created_at=now))
+            rows = sorted(queue, key=lambda r: str(r["created_at"]), reverse=True)
+        else:
+            rows = sched
+        return 200, json.dumps(rows[(page - 1) * per : page * per]).encode()
+
+    live = make(moving, per_page=2).schedules()
+    assert all(s.next_at is not None for s in live), live
+
+
+def test_a_schedule_listed_twice_is_one_or_blind() -> None:
+    assert len(make(listing([GOOD_SCHEDULE, GOOD_SCHEDULE])).schedules()) == 1
+    engine = make(listing([GOOD_SCHEDULE, {**GOOD_SCHEDULE, "enabled": False}]))
+    assert blind_reason(engine.schedules)[0] == "bad_response"
 
 
 GOOD_SCHEDULE: dict[str, object] = {
@@ -188,8 +242,10 @@ def test_the_earliest_top_level_scheduled_firing_wins() -> None:
     later, sooner = (T0 + timedelta(hours=2)).isoformat(), (T0 + timedelta(hours=1)).isoformat()
     queue: list[dict[str, object]] = [
         {"schedule_path": "f/x/a", "scheduled_for": later},
-        {"schedule_path": "f/x/a", "scheduled_for": sooner},
-        {"schedule_path": "f/x/a", "scheduled_for": T0.isoformat(), "parent_job": "p-1"},  # a step
+        {"schedule_path": "f/x/a", "scheduled_for": sooner, "is_flow_step": False, "started_at": None},
+        {"schedule_path": "f/x/a", "scheduled_for": T0.isoformat(), "is_flow_step": True},  # a step
+        # a running flow put back in the queue between steps, holding its original scheduled_for
+        {"schedule_path": "f/x/a", "scheduled_for": T0.isoformat(), "started_at": T0.isoformat()},
         {"schedule_path": "", "scheduled_for": T0.isoformat()},  # no schedule
         {"schedule_path": "f/x/a", "scheduled_for": None},  # no time
         {"schedule_path": "f/x/a", "scheduled_for": (T0 + timedelta(hours=3)).isoformat()},
@@ -198,6 +254,18 @@ def test_the_earliest_top_level_scheduled_firing_wins() -> None:
     assert got == LiveSchedule(
         ScheduleSpec("f/x/a", "f/x/a", True, "0 0 * * * *", "UTC", True), T0 + timedelta(hours=1)
     )
+
+
+def test_a_flow_step_in_the_real_queue_shape_is_not_the_next_firing() -> None:
+    # Server 1.890 answers no parent_job on a queue row, and a flow's steps carry the flow's
+    # schedule_path: top level must be asked of the server, or the step reads as the firing.
+    step = {**queue_row("f/x/a", T0), "is_flow_step": True, PARENT: "p-1"}
+    sneaky = {**queue_row("f/x/a", T0 - timedelta(hours=1)), PARENT: "p-2"}  # a child not marked a step
+    world = World(
+        schedules=[LiveSchedule(ScheduleSpec("f/x/a", "f/x/a", True, "c", "UTC", True), T0 + timedelta(hours=1))]
+    )
+    (got,) = make(FakeWindmill(world, extra_queue=[step, sneaky])).schedules()
+    assert got.next_at == T0 + timedelta(hours=1)
 
 
 def test_a_queue_row_with_a_non_string_schedule_path_is_bad_response() -> None:
@@ -294,6 +362,23 @@ def test_a_closed_port_is_unreachable() -> None:
     assert blind_reason(engine.version) == ("unreachable", None)
 
 
+def test_a_run_repeated_across_a_page_boundary_is_one_run() -> None:
+    # A run joining the window between two page reads pushes every row down one place.
+    rows = [{**RUN, "id": f"r{i}", "started_at": (T0 + timedelta(minutes=10 - i)).isoformat()} for i in range(1, 5)]
+    reads = {"n": 0}
+
+    def growing(url: str, headers: Mapping[str, str], timeout_s: float) -> tuple[int, bytes]:
+        q = dict(part.split("=", 1) for part in url.split("?", 1)[1].split("&"))
+        page, per = int(q["page"]), int(q["per_page"])
+        reads["n"] += 1
+        if reads["n"] == 2:
+            rows.insert(0, {**RUN, "id": "r0", "started_at": (T0 + timedelta(minutes=10)).isoformat()})
+        return 200, json.dumps(rows[(page - 1) * per : page * per]).encode()
+
+    ids = [r.id for r in make(growing, per_page=2).runs(since=T0)]
+    assert len(ids) == len(set(ids)), ids
+
+
 def test_runs_are_ordered_by_start_whatever_order_the_server_sends() -> None:
     rows = [
         {**RUN, "id": "early", "started_at": "2026-01-05T12:01:00Z"},
@@ -301,3 +386,84 @@ def test_runs_are_ordered_by_start_whatever_order_the_server_sends() -> None:
         {**RUN, "id": "late", "started_at": "2026-01-05T12:03:00Z"},
     ]
     assert [r.id for r in make(completed(rows)).runs(since=T0)] == ["late", "never", "early"]
+
+
+# -- answers that are not HTTP, and redirects, against real sockets ------------------------------------
+class _Raw(socketserver.BaseRequestHandler):
+    reply = b""
+
+    def handle(self) -> None:
+        self.request.recv(65536)
+        self.request.sendall(self.reply)
+        self.request.shutdown(socket.SHUT_WR)
+
+
+@pytest.fixture
+def raw_server() -> Iterator[tuple[str, type[_Raw]]]:
+    handler = type("_RawReply", (_Raw,), {})
+    srv = socketserver.ThreadingTCPServer(("127.0.0.1", 0), handler)
+    thread = threading.Thread(target=srv.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{srv.server_address[1]}", handler
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        b"garbage\r\n\r\n",  # BadStatusLine
+        b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nshort",  # IncompleteRead on the body
+        b"HTTP/1.1 500 Oops\r\nContent-Length: 100\r\n\r\nshort",  # IncompleteRead inside HTTPError
+    ],
+)
+def test_an_answer_that_is_not_http_is_bad_response(raw_server: tuple[str, type[_Raw]], reply: bytes) -> None:
+    url, handler = raw_server
+    handler.reply = reply
+    engine = WindmillEngine(url, WS, token_source=lambda: TOKEN, timeout_s=5, retries=0)
+    assert blind_reason(engine.version)[0] == "bad_response"
+
+
+class _Sink(http.server.BaseHTTPRequestHandler):
+    seen: ClassVar[list[str | None]]
+
+    def do_GET(self) -> None:
+        self.seen.append(self.headers.get("Authorization"))
+        body = b"v-elsewhere"
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, format: str, *args: object) -> None:
+        pass
+
+
+def test_a_redirect_is_never_followed_and_the_token_never_leaves(local_server: str) -> None:
+    sink: type[_Sink] = type("_SinkSeen", (_Sink,), {"seen": []})
+    other = http.server.ThreadingHTTPServer(("127.0.0.1", 0), sink)
+    threading.Thread(target=other.serve_forever, daemon=True).start()
+    target = f"http://127.0.0.1:{other.server_address[1]}/api/version"
+
+    class _Redirect(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(302)
+            self.send_header("Location", target)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, format: str, *args: object) -> None:
+            pass
+
+    src = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Redirect)
+    threading.Thread(target=src.serve_forever, daemon=True).start()
+    try:
+        engine = WindmillEngine(f"http://127.0.0.1:{src.server_address[1]}", WS, token_source=lambda: TOKEN)
+        assert blind_reason(engine.version) == ("http", 302)
+        assert sink.seen == []
+    finally:
+        for srv in (src, other):
+            srv.shutdown()
+            srv.server_close()

@@ -9,19 +9,28 @@ four GETs; the value is in the classification, not the transport.
 
     engine = WindmillEngine("http://127.0.0.1:8000", "demo", token_source=lambda: read_token())
     engine.schedules()   # schedules/list + the queued scheduled firings, merged by schedule path
-    engine.runs(since=t) # jobs/completed/list, started after t, newest first, paged
+    engine.runs(since=t) # jobs/completed/list, started after t, newest first, paged, one row per id
     engine.result(id)    # jobs_u/completed/get_result/{id}
     engine.version()     # /api/version
 
 The token comes from `token_source` on EVERY request (a rotated token is picked up without a
 restart) and never appears in an error. Every failure is `EngineBlind`: unreachable, `auth`
 (401/403, or an empty token), `not_found` (404), `http` (any other non-2xx, after `retries` on
-429/502/503/504), `bad_response` (not the documented shape), `truncated` (a listing that did not
-end within `max_pages`). Query names are Windmill's OpenAPI (server 1.890).
+429/502/503/504; a redirect is never followed, so a 3xx lands here and the token never reaches
+another host), `bad_response` (not the documented shape, or not HTTP at all), `truncated` (a
+listing that did not end within `max_pages`, or a whole-listing read that filled `WHOLE` rows).
+Query names and row shapes are Windmill's (server 1.890, conformance-read against its source).
+
+The schedule listing and the queue are each read in ONE request (`WHOLE` rows): both are ordered
+by a column that moves while they are read (`edited_at`, `created_at`), so offset paging over them
+can skip a row that moved across a page boundary. Completed runs are paged (a window can hold
+more than one request answers) and de-duplicated by id: a run joining the window while it is read
+pushes rows down a page, so a boundary repeats a row rather than hiding one.
 """
 
 from __future__ import annotations
 
+import http.client
 import json
 import time
 import urllib.error
@@ -33,20 +42,36 @@ from urllib.parse import quote, urlencode, urlsplit
 
 from ..jobs import EngineBlind, LiveSchedule, Run, RunState, ScheduleSpec
 
-__all__ = ["RETRY_STATUSES", "Transport", "WindmillEngine", "urllib_transport"]
+__all__ = ["RETRY_STATUSES", "WHOLE", "Transport", "WindmillEngine", "urllib_transport"]
 
 #: statuses a new attempt can clear: rate limited, or a proxy in front of a restarting server
 RETRY_STATUSES = frozenset({429, 502, 503, 504})
 
-#: (url, headers, timeout_s) -> (status, body). Raises OSError when there is no answer at all.
+#: the most rows one Windmill listing answers (`MAX_PER_PAGE`, server 1.890 utils.rs)
+WHOLE = 10_000
+
+#: (url, headers, timeout_s) -> (status, body). Raises OSError when there is no answer at all,
+#: `http.client.HTTPException` when the answer is not HTTP.
 Transport = Callable[[str, Mapping[str, str], float], tuple[int, bytes]]
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A 3xx is answered, never followed: urllib would resend `Authorization` to wherever it
+    points (another host, or https -> http), and a login page's 200 would read as an answer."""
+
+    def redirect_request(self, *_args: object, **_kw: object) -> None:
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
 def urllib_transport(url: str, headers: Mapping[str, str], timeout_s: float) -> tuple[int, bytes]:
-    """The default transport: one GET through `urllib`, a non-2xx answer returned, not raised."""
+    """The default transport: one GET through `urllib`; a non-2xx answer (a 3xx included) is
+    returned, not raised, and no redirect is followed."""
     req = urllib.request.Request(url, headers=dict(headers), method="GET")
     try:
-        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+        with _OPENER.open(req, timeout=timeout_s) as resp:
             return int(resp.status), bytes(resp.read())
     except urllib.error.HTTPError as e:
         with e:
@@ -126,8 +151,8 @@ class WindmillEngine:
             raise ValueError(f"base_url {base_url!r} must be an http(s) URL with a host")
         if not workspace:
             raise ValueError("workspace must be named")
-        if per_page < 1 or max_pages < 1 or retries < 0 or timeout_s <= 0:
-            raise ValueError("per_page and max_pages must be >= 1, retries >= 0, timeout_s > 0")
+        if not 1 <= per_page <= WHOLE or max_pages < 1 or retries < 0 or timeout_s <= 0:
+            raise ValueError(f"per_page must be 1..{WHOLE}, max_pages >= 1, retries >= 0, timeout_s > 0")
         self._api = base_url.rstrip("/") + "/api"
         self._ws = f"{self._api}/w/{quote(workspace, safe='')}"
         self._token_source = token_source
@@ -150,6 +175,8 @@ class WindmillEngine:
                 status, body = self._transport(url, headers, self._timeout_s)
             except OSError as e:  # URLError, a refused connection and a timeout are all OSError
                 raise EngineBlind("unreachable", type(e).__name__) from e
+            except http.client.HTTPException as e:  # a bad status line, a body cut short
+                raise EngineBlind("bad_response", type(e).__name__) from e
             if 200 <= status < 300:
                 return body
             if status in RETRY_STATUSES and attempt < self._retries:
@@ -167,6 +194,13 @@ class WindmillEngine:
         except ValueError as e:
             raise EngineBlind("bad_response", "the answer is not JSON") from e
 
+    def _whole(self, path: str, params: Mapping[str, str]) -> list[Mapping[str, object]]:
+        query = urlencode({**params, "page": "1", "per_page": str(WHOLE)})
+        rows = _rows(self._json(f"{self._ws}/{path}?{query}"), path)
+        if len(rows) >= WHOLE:
+            raise EngineBlind("truncated", f"{path} filled one {WHOLE}-row answer")
+        return rows
+
     def _paged(self, path: str, params: Mapping[str, str]) -> list[Mapping[str, object]]:
         out: list[Mapping[str, object]] = []
         for page in range(1, self._max_pages + 1):
@@ -181,20 +215,27 @@ class WindmillEngine:
     def schedules(self) -> list[LiveSchedule]:
         """Every schedule in the workspace, with the earliest queued top-level firing of each.
 
+        A queue row carries no `parent_job` (server 1.890), and a flow's steps carry the flow's
+        `schedule_path`, so top level is asked of the server (`has_null_parent`) and a row marked
+        `is_flow_step` is still skipped. A row with `started_at` set is a running flow put back in
+        the queue between steps, still holding its original `scheduled_for`: not a next firing.
+
         The listing's `args` is absent (measured: 0 of 160 on server 1.890); absent or null reads
         as unknown (`None`), which `drift()` does not compare.
         """
         firings: dict[str, datetime] = {}
-        queued = self._paged("jobs/queue/list", {"running": "false", "trigger_kind": "schedule"})
+        queued = self._whole(
+            "jobs/queue/list", {"running": "false", "trigger_kind": "schedule", "has_null_parent": "true"}
+        )
         for job in queued:
             path = _opt_str(job, "schedule_path")
             at = _when(job.get("scheduled_for"), "scheduled_for")
-            if path is None or at is None or job.get("parent_job") is not None:
+            if path is None or at is None or job.get("is_flow_step") is True or job.get("started_at") is not None:
                 continue
             if path not in firings or at < firings[path]:
                 firings[path] = at
-        out = []
-        for row in self._paged("schedules/list", {}):
+        out: dict[str, LiveSchedule] = {}
+        for row in self._whole("schedules/list", {}):
             args = row.get("args")
             if args is not None and not isinstance(args, dict):
                 raise EngineBlind("bad_response", "args is not an object")
@@ -207,9 +248,10 @@ class WindmillEngine:
                 enabled=_bool(row, "enabled"),
                 args=cast("dict[str, object] | None", args),
             )
-            paused = _when(row.get("paused_until"), "paused_until")
-            out.append(LiveSchedule(spec, firings.get(spec.path), paused))
-        return out
+            live = LiveSchedule(spec, firings.get(spec.path), _when(row.get("paused_until"), "paused_until"))
+            if out.setdefault(spec.path, live) != live:
+                raise EngineBlind("bad_response", f"schedule {spec.path} is listed twice, differently")
+        return list(out.values())
 
     def runs(self, *, since: datetime, schedule: str | None = None, top_level: bool = True) -> list[Run]:
         """Finished runs that started after `since`, newest START first.
@@ -224,14 +266,16 @@ class WindmillEngine:
             params["schedule_path"] = schedule
         if top_level:
             params["has_null_parent"] = "true"
-        out = []
+        out: dict[str, Run] = {}
         for row in self._paged("jobs/completed/list", params):
             created = _when(row.get("created_at"), "created_at")
             if created is None:
                 raise EngineBlind("bad_response", "created_at is missing")
-            out.append(
+            run_id = _str(row, "id")
+            out.setdefault(
+                run_id,
                 Run(
-                    id=_str(row, "id"),
+                    id=run_id,
                     runnable=_opt_str(row, "script_path"),
                     state=_state(row),
                     created_at=created,
@@ -239,9 +283,9 @@ class WindmillEngine:
                     parent=_opt_str(row, "parent_job"),
                     started_at=_when(row.get("started_at"), "started_at"),
                     ended_at=_when(row.get("completed_at"), "completed_at"),
-                )
+                ),
             )
-        return sorted(out, key=lambda r: r.started_at or r.created_at, reverse=True)
+        return sorted(out.values(), key=lambda r: r.started_at or r.created_at, reverse=True)
 
     def result(self, run_id: str) -> object:
         """A finished run's stored result (`jobs_u/completed/get_result/{id}`)."""

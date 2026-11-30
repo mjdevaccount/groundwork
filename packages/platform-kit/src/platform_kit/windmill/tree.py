@@ -43,7 +43,9 @@ def _field(doc: dict[str, object], key: str, kind: type, where: Path) -> object:
 def _spec(file: Path, path: str) -> ScheduleSpec:
     try:
         doc = yaml.safe_load(file.read_text(encoding="utf-8"))
-    except yaml.YAMLError as e:
+    except OSError as e:  # unreadable, or a directory that happens to carry the suffix
+        raise TreeError(f"{file}: cannot be read ({type(e).__name__})") from e
+    except (yaml.YAMLError, UnicodeDecodeError) as e:
         raise TreeError(f"{file}: not YAML ({e})") from e
     if not isinstance(doc, dict):
         raise TreeError(f"{file}: not a mapping")

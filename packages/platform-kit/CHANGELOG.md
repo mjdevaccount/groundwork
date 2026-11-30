@@ -25,14 +25,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   `urllib` so a bare source checkout can call it; Windmill's `wmill` client was not wrapped because
   it needs httpx, is untyped, raises a bare `Exception` for every failure and falls back to
   environment variables when handed an empty token. The token is read from an injected source on
-  every request and never appears in an error.
+  every request and never appears in an error. Conformance-read against the server's source at
+  1.890 (row shapes, ordering, paging); of the four reads, `wmill` 1.891.0 wraps only
+  `get_result` (the same path), so the listings follow the server, not the client. The schedule listing
+  and the queue are each read in one whole-listing request (both are ordered by a column that moves
+  while they are read, so offset paging could skip a row), top level on the queue is asked of the
+  server (`has_null_parent`; a queue row carries no `parent_job`) and `is_flow_step` and re-queued
+  running flows (`started_at` set) are skipped; completed runs are paged and de-duplicated by id. A
+  redirect is never followed (a 3xx is `http`; the token never reaches another host), and an
+  answer that is not HTTP (`http.client.HTTPException`) is `bad_response`, never a traceback.
 - `platform_kit.windmill.tree` (`[windmill]`): `read_tree()`, the declared schedules of a
   `wmill sync` tree. An absent or empty tree raises `TreeError`.
 - `platform_kit.testing.jobs`: `FakeEngine`, `World`, `sample_world()`, `raises()` and the
   `EngineConformance` mixin, run here against both the fake and `WindmillEngine`.
 - `python -m platform_kit.windmill version|schedules|silent|drift`, with `--base-url`,
   `--workspace` and `--token-env NAME` or `--token-stdin`: 0 clean, 1 findings, 2 blind, and
-  nothing on stdout when blind. `silent --prom PREFIX` prints the textfile.
+  nothing on stdout when blind. `silent --prom PREFIX` prints the textfile. A workspace that lists
+  no schedule is blind under `silent` unless `--allow-empty`; `--grace-min` is bounded (0 to a
+  week); an unreadable tree file is blind; a crash is blind (2), never findings (1).
 - The `windmill` extra: `pyyaml>=6.0.1`.
 
 ## [0.6.0]

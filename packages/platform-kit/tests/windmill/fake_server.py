@@ -1,8 +1,12 @@
 """A `Transport` that answers the four Windmill routes the adapter reads, from a `World`.
 
 It plays the SERVER's part (paging, `started_after`, `schedule_path`, `has_null_parent`,
-`running` / `trigger_kind` on the queue) with the shapes of Windmill's OpenAPI, so the adapter's
-mapping and paging run against answers of the documented form.
+`running` / `trigger_kind` on the queue) with the row shapes server 1.890 answers, read from its
+source: a queue row is `ListableQueuedJob` (jobs.rs) -- it carries `is_flow_step` and NO
+`parent_job`, and a flow's steps carry the flow's `schedule_path` -- ordered by `created_at` DESC
+(query.rs `list_queue_jobs_query`). Paging is the server's: the queue answers `MAX_PER_PAGE` rows
+when no size is asked (`paginate_without_limits`), the other listings `DEFAULT_PER_PAGE`, and an
+asked-for size is clamped to `MAX_PER_PAGE` (`paginate`).
 """
 
 from __future__ import annotations
@@ -20,6 +24,10 @@ if TYPE_CHECKING:
 
 TOKEN = "t0ken"
 WS = "demo"
+MAX_PER_PAGE = 10_000
+DEFAULT_PER_PAGE = 1_000
+#: a key of an `extra_queue` row the server keeps and never answers: the row's parent job
+PARENT = "_parent"
 
 
 def schedule_row(s: LiveSchedule) -> dict[str, object]:
@@ -55,8 +63,34 @@ def run_row(r: Run) -> dict[str, object]:
     }
 
 
+def queue_row(path: str, at: datetime, *, created_at: datetime | None = None) -> dict[str, object]:
+    """A top-level scheduled firing as `jobs/queue/list` answers it (`ListableQueuedJob`)."""
+    return {
+        "id": f"q-{path}-{at.isoformat()}",
+        "running": False,
+        "canceled": False,
+        "created_by": "schedule",
+        "created_at": (created_at or at).isoformat(),
+        "started_at": None,
+        "scheduled_for": at.isoformat(),
+        "script_hash": None,
+        "script_path": path,
+        "args": None,
+        "job_kind": "flow",
+        "schedule_path": path,
+        "is_flow_step": False,
+        "language": None,
+        "email": "someone@example.invalid",
+        "suspend": None,
+        "tag": "flow",
+        "priority": None,
+        "workspace_id": WS,
+    }
+
+
 class FakeWindmill:
-    """Call it as a transport. `calls` records every URL; `extra_queue` adds raw queue rows."""
+    """Call it as a transport. `calls` records every URL; `extra_queue` adds queue rows (a `PARENT`
+    key marks a flow step: filtered by `has_null_parent`, never answered)."""
 
     def __init__(self, world: World, extra_queue: list[dict[str, object]] | None = None) -> None:
         self.world = world
@@ -75,17 +109,17 @@ class FakeWindmill:
         if parts.path == "/api/version":
             return 200, f"{self.world.version}\n".encode()
         if route == "schedules/list":
-            return self._page([schedule_row(s) for s in self.world.schedules], q)
+            return self._page([schedule_row(s) for s in self.world.schedules], q, DEFAULT_PER_PAGE)
         if route == "jobs/queue/list":
             assert q["running"] == "false" and q["trigger_kind"] == "schedule"
-            rows: list[dict[str, object]] = [
-                {"id": f"q-{s.path}", "schedule_path": s.path, "scheduled_for": s.next_at.isoformat(), "running": False}
-                for s in self.world.schedules
-                if s.next_at is not None
-            ]
-            return self._page(rows + self.extra_queue, q)
+            rows = [queue_row(s.path, s.next_at) for s in self.world.schedules if s.next_at is not None]
+            rows += self.extra_queue
+            if q.get("has_null_parent") == "true":
+                rows = [r for r in rows if r.get(PARENT) is None]
+            rows.sort(key=lambda r: str(r.get("created_at", "")), reverse=True)
+            return self._page([{k: v for k, v in r.items() if k != PARENT} for r in rows], q, MAX_PER_PAGE)
         if route == "jobs/completed/list":
-            return self._page(self._completed(q), q)
+            return self._page(self._completed(q), q, DEFAULT_PER_PAGE)
         if route.startswith("jobs_u/completed/get_result/"):
             run_id = unquote(route.rsplit("/", 1)[-1])
             if run_id not in self.world.results:
@@ -107,6 +141,7 @@ class FakeWindmill:
         return [run_row(r) for r in keep]
 
     @staticmethod
-    def _page(rows: list[dict[str, object]], q: Mapping[str, str]) -> tuple[int, bytes]:
-        page, per = int(q["page"]), int(q["per_page"])
+    def _page(rows: list[dict[str, object]], q: Mapping[str, str], default: int) -> tuple[int, bytes]:
+        page = max(int(q.get("page", "1")), 1)
+        per = min(max(int(q.get("per_page", str(default))), 1), MAX_PER_PAGE)
         return 200, json.dumps(rows[(page - 1) * per : page * per]).encode()

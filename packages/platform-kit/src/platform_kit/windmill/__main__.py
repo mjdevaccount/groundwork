@@ -4,7 +4,7 @@
     copy NAME ROOT SCRIPT_PATH [--check]     write a template into a tree (exit 1 = drift under --check)
     version   ENGINE                         the server's version
     schedules ENGINE                         every live schedule, one JSON object per line
-    silent    ENGINE [--grace-min 30] [--prom PREFIX]
+    silent    ENGINE [--grace-min 30] [--prom PREFIX] [--allow-empty]
                                              enabled schedules with no queued firing, or an overdue one
     drift     ENGINE --tree DIR [--include PREFIX]...
                                              the tree's schedules vs the live ones   ([windmill] extra)
@@ -13,23 +13,29 @@ ENGINE is `--base-url URL --workspace NAME` and the token, from `--token-env NAM
 the caller chose) or `--token-stdin` (one line). The token never goes on argv.
 
 Exit: 0 clean · 1 findings · 2 blind (the engine could not be read, the token is missing, the tree
-is absent or empty, or the extra is not installed). Blind prints nothing on stdout, so a textfile
+is absent, empty or unreadable, `silent` found no schedule at all without `--allow-empty`, the
+extra is not installed, or the CLI itself crashed). Blind prints nothing on stdout, so a textfile
 written from `silent --prom` is never replaced by a verdict nobody read; the checked-timestamp
-series going stale is what an outside rule sees.
+series going stale is what an outside rule sees. Exit 1 is only ever a verdict: a crash is 2.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import sys
+import traceback
 from datetime import UTC, datetime, timedelta
 
 from ..jobs import EngineBlind, LiveSchedule
 from ..jobs.judge import drift, prom_lines, silent
 from . import copy, names
 from .client import WindmillEngine
+
+#: the longest overdue grace `silent` accepts: a week, in minutes
+MAX_GRACE_MIN = 7 * 24 * 60
 
 
 def _engine_args(p: argparse.ArgumentParser) -> None:
@@ -55,6 +61,7 @@ def _parser() -> argparse.ArgumentParser:
     _engine_args(s)
     s.add_argument("--grace-min", type=float, default=30.0, help="minutes a queued firing may be overdue")
     s.add_argument("--prom", metavar="PREFIX", help="print a Prometheus textfile with this metric prefix")
+    s.add_argument("--allow-empty", action="store_true", help="a workspace with no schedule is clean (default: blind)")
     d = sub.add_parser("drift", help="the tree's schedules vs the live ones")
     _engine_args(d)
     d.add_argument("--tree", required=True, help="the sync tree root (the directory holding u/, f/)")
@@ -120,6 +127,8 @@ def _drift(a: argparse.Namespace, live: list[LiveSchedule]) -> int:
 
 
 def _engine(a: argparse.Namespace) -> int:
+    if a.cmd == "silent" and not (math.isfinite(a.grace_min) and 0 <= a.grace_min <= MAX_GRACE_MIN):
+        raise ValueError(f"--grace-min must be a number of minutes from 0 to {MAX_GRACE_MIN}")
     token = _token(a)
     engine = WindmillEngine(a.base_url, a.workspace, token_source=lambda: token)
     if a.cmd == "version":
@@ -131,6 +140,9 @@ def _engine(a: argparse.Namespace) -> int:
         return 0
     if a.cmd == "drift":
         return _drift(a, live)
+    if not live and not a.allow_empty:  # an empty workspace is an absence, like an empty tree
+        print("platform_kit.windmill: BLIND empty: the workspace lists no schedule", file=sys.stderr)
+        return 2
     now = datetime.now(UTC)
     quiet = silent(live, now, grace=timedelta(minutes=a.grace_min))
     if a.prom:
@@ -153,6 +165,10 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     except ValueError as e:
         print(f"platform_kit.windmill: {e}", file=sys.stderr)
+        return 2
+    except Exception:  # a crash did not finish looking: blind (2), never findings (1)
+        print("platform_kit.windmill: BLIND crashed", file=sys.stderr)
+        traceback.print_exc()
         return 2
 
 
