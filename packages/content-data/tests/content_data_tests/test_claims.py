@@ -137,6 +137,39 @@ async def test_every_refusal_fires_by_name_and_marks_the_unit_degraded(
     assert len(sink.marks) == 1 and "meter_calls" in sink.marks[0]
 
 
+# --- declared abstentions (1.6) -------------------------------------------------------------------
+
+
+async def test_declared_abstentions_split_out_and_the_flat_dict_keeps_its_keys(sink: _Sink) -> None:
+    counts = {"abstain_neutral": 4, "flow_abstain_no_tape": 2, "items_read": 9}
+    batch = ClaimBatch(rows=9, drafts=(_draft(),), counts=counts)
+    old = await write_claims(_producer(), batch, write=_Store().write)
+    new = await write_claims(_producer(abstains=("abstain_neutral", "flow_abstain_no_tape", "abstain_scale")),
+                             batch, write=_Store().write)  # fmt: skip
+    assert old.abstained == {} and old.counts == counts  # a producer that declares none: as before
+    assert new.abstained == {"abstain_neutral": 4, "flow_abstain_no_tape": 2}  # a declared name never counted is absent
+    assert new.counts == {"items_read": 9}
+    assert new.as_dict() == old.as_dict()  # every reader of the flat summary sees the same keys
+    assert sink.marks == []
+
+
+async def test_an_undeclared_abstention_name_marks_the_run_degraded_and_writes_the_drafts(sink: _Sink) -> None:
+    store = _Store()
+    batch = ClaimBatch(rows=2, drafts=(_draft(),), counts={"abstain_neutral": 1, "abstain_renamed": 3, "read": 2})
+    run = await write_claims(_producer(abstains=("abstain_neutral",)), batch, write=store.write)
+    assert (run.written, run.abstained, run.counts) == (1, {"abstain_neutral": 1}, {"abstain_renamed": 3, "read": 2})
+    assert len(sink.marks) == 1 and "abstain_renamed" in sink.marks[0] and "meter_calls" in sink.marks[0]
+
+
+@pytest.mark.parametrize(
+    ("name", "ok"),
+    [("abstain_neutral", True), ("flow_abstain_no_tape", True), ("abstain", False), ("abstain_", False),
+     ("Abstain_x", False), ("no_tape", False), ("abstained_x", False), ("abstain-x", False)],
+)  # fmt: skip
+def test_valid_abstain_is_snake_case_with_abstain_a_part(name: str, *, ok: bool) -> None:
+    assert claims.valid_abstain(name) is ok
+
+
 def test_parity_multiset_is_the_claim_identity_not_its_prose() -> None:
     a = [_draft(), _draft(statement="other words", key="k2")]
     assert claims.parity_multiset(a) == claims.parity_multiset([_draft(statement="x")] * 2)
@@ -163,6 +196,9 @@ def test_a_pack_pinning_1_0_cannot_contribute_a_claim_producer() -> None:
         ({"voice_prefix": "House"}, "voice_prefix 'House'"),
         ({"kinds": ()}, "declares no claim kinds"),
         ({"claims": "not-callable"}, "claims is not callable"),
+        ({"abstains": ("no_tape",)}, r"abstains \['no_tape'\] are not abstention names"),
+        ({"abstains": (7,)}, r"abstains \[7\] are not abstention names"),
+        ({"abstains": ("abstain_x", "abstain_x")}, "declares an abstention name twice"),
     ],
 )
 def test_check_refuses_a_malformed_producer_by_name(over: dict[str, Any], needle: str) -> None:

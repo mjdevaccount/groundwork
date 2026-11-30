@@ -6,6 +6,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.11.0]
+
+### Added
+
+- The CONTENT contract 1.6 (a minor: only adds; strangler step S5c-1, the grounding counter), no
+  new kind. `ClaimProducer.abstains`: the abstention names a producer's counts may carry, a
+  DEFAULTED field appended (empty = declares none, counts pass through as before).
+- `write_claims` splits the declared counts out of `ClaimRun.counts` into `ClaimRun.abstained`
+  (a defaulted field; `as_dict` stays flat, so its keys are unchanged). A count key that says
+  `abstain` but is not declared marks the run degraded, naming it: a renamed check would otherwise
+  move its refusals to a name nobody charts. Drafts are unaffected.
+- `valid_abstain(name)`: snake_case slugs, `abstain` one of them (`abstain_neutral`,
+  `flow_abstain_no_tape`). `check` refuses a producer declaring a name that is not one, or one
+  name twice.
+
+### Changed
+
+- `CONTENT_CONTRACT` / `SPEAKS` are 1.6. A pack pinning `content = "1.0"` to `"1.5"` still loads.
+
 ## [0.10.0]
 
 ### Added

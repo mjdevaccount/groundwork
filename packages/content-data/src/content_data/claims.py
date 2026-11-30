@@ -23,6 +23,13 @@ THE RULES, ONCE (they were copied per producer before):
   producer did not declare, or an author outside its prefix is REFUSED, counted by reason and
   never written; the run is marked degraded (`content_data.observe`), because a refusal here is a
   producer bug its own abstention counts did not catch. The model reads; code decides.
+- **Abstentions are declared** (content 1.6, the grounding counter). A producer's checks decline
+  most of what it reads, each by NAME (`abstain_ungrounded_quote`: the quote is not in the item;
+  `abstain_neutral`: nothing gradeable was said). `ClaimProducer.abstains` lists the names it may
+  count, as `kinds` lists its kinds; the writer splits those counts out as `ClaimRun.abstained`, so
+  a roll-up can chart each refusal by name over time without telling an abstention from a tally by
+  its spelling. A count key that SAYS abstain but is not declared marks the run degraded: a renamed
+  check would otherwise move its refusals to a name nobody charts. Drafts are unaffected.
 
 `parity_key` is the identity the strangler's parity proof compares (an old writer's claims vs a
 producer's, as a multiset): who, about what, what shape, when, how long, what value.
@@ -35,7 +42,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from collections.abc import Awaitable, Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -54,6 +61,7 @@ __all__ = [
     "parity_key",
     "parity_multiset",
     "refusal",
+    "valid_abstain",
     "valid_prefix",
     "voice_id",
     "voice_slug",
@@ -66,6 +74,8 @@ NIGHTLY_WINDOW = timedelta(days=14)
 _NOT_SLUG = re.compile(r"[^a-z0-9]+")
 _VOICE = re.compile(r"^[a-z0-9-]+(\.[a-z0-9-]+)+$")
 _PREFIX = re.compile(r"^[a-z0-9-]+(\.[a-z0-9-]+)*$")
+#: an abstention name: snake_case slugs, the word `abstain` one of them (`abstain_neutral`, `flow_abstain_no_tape`)
+_ABSTAIN = re.compile(r"^([a-z0-9]+_)*abstain(_[a-z0-9]+)+$")
 
 
 def valid_prefix(prefix: str) -> bool:
@@ -152,13 +162,16 @@ class ClaimBatch:
 class ClaimProducer:
     """A pack's claim reader: `claims(window, *, ports)` returns a ClaimBatch for `[window)`.
     `ports` is the host's (a session, the clock); the producer never writes, never commits.
-    `kinds` are the claim kinds it drafts; `voice_prefix` the one prefix its voices live under."""
+    `kinds` are the claim kinds it drafts; `voice_prefix` the one prefix its voices live under.
+    `abstains` (1.6) are the abstention names its counts may carry (`valid_abstain`); empty = the
+    producer declares none, and its counts pass through as before."""
 
     name: str
     voice_prefix: str
     kinds: tuple[str, ...]
     claims: Callable[..., Awaitable[ClaimBatch]]
     kind: str = CLAIM_PRODUCER
+    abstains: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -173,16 +186,33 @@ class ClaimRun:
     refused: Mapping[str, int]
     counts: Mapping[str, int]
     voices: tuple[str, ...]
+    #: the declared abstentions' counts (1.6), split out of `counts`; `as_dict` stays flat
+    abstained: Mapping[str, int] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, Any]:
         """Flat: the four totals, the producer's counts, `refused_<reason>`, the sorted voices."""
         return {"rows": self.rows, "claims": self.claims, "written": self.written, "dup": self.dup,
-                **self.counts, **{f"refused_{k}": v for k, v in self.refused.items()},
+                **self.counts, **self.abstained, **{f"refused_{k}": v for k, v in self.refused.items()},
                 "voices": list(self.voices)}  # fmt: skip
 
 
 #: the host's store: write one draft at most once per (author, subject, kind, key); True = written
 Write = Callable[[ClaimDraft], Awaitable[bool]]
+
+
+def valid_abstain(name: str) -> bool:
+    """True when `name` is an abstention name: snake_case slugs with `abstain` one of them."""
+    return bool(_ABSTAIN.match(name))
+
+
+def _split(producer: ClaimProducer, counts: Mapping[str, int]) -> tuple[dict[str, int], dict[str, int], list[str]]:
+    """(tallies, declared abstentions, undeclared names that say abstain). Undeclared is empty when
+    the producer declares none: it has not adopted 1.6, and its counts pass through as before."""
+    declared = set(producer.abstains)
+    tallies = {k: v for k, v in counts.items() if k not in declared}
+    abstained = {k: counts[k] for k in sorted(declared & set(counts))}
+    stray = sorted(k for k in tallies if declared and "abstain" in k)
+    return tallies, abstained, stray
 
 
 def refusal(producer: ClaimProducer, d: ClaimDraft) -> str | None:
@@ -217,11 +247,14 @@ async def write_claims(producer: ClaimProducer, batch: ClaimBatch, *, write: Wri
     for d in kept:
         if await write(d):
             written += 1
+    tallies, abstained, stray = _split(producer, batch.counts)
     run = ClaimRun(producer=producer.name, rows=batch.rows, claims=len(kept), written=written,
-                   dup=len(kept) - written, refused=dict(sorted(refused.items())), counts=dict(batch.counts),
-                   voices=tuple(sorted({d.author for d in kept})))  # fmt: skip
+                   dup=len(kept) - written, refused=dict(sorted(refused.items())), counts=tallies,
+                   voices=tuple(sorted({d.author for d in kept})), abstained=abstained)  # fmt: skip
     if refused:
         observe.degraded(f"{producer.name}: {sum(refused.values())} claim drafts refused {dict(refused)}")
+    if stray:
+        observe.degraded(f"{producer.name}: undeclared abstention names {stray} (declare them in `abstains`)")
     observe.note(**{f"claims_{producer.name}": run.as_dict()})
     return run
 
