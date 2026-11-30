@@ -57,10 +57,13 @@ def test_voices_carry_the_owning_publishers_branding() -> None:
 
 def test_loop_state_reads_the_hosts_loop_row() -> None:
     row = {"id": "l1", "title": "A loop", "domain": "d", "status": "closed", "state": "flowing",
-           "counts": {"predict": 3, "resolve": None}, "window_h": 24.0, "cadence_h": None, "notes": "",
+           "counts": {"predict": 3, "resolve": None}, "runs": {"predict": {"state": "ok"}, "resolve": None},
+           "window_h": 24.0, "cadence_h": None, "notes": "",
            "slots": {"predict": {"where": "x", "table": "t", "ts_col": "ts"}, "score": None}}  # fmt: skip
     loops = api.Loops.model_validate({"n": 1, "verdict": "ok", "stalled": [], "idle": [], "half": [], "loops": [row]})
     assert loops.loops[0].slots["score"] is None and loops.loops[0].counts["resolve"] is None
+    # `runs` is per stage (a host's last scheduled run, or None): the shape the live registry reports
+    assert loops.loops[0].runs == {"predict": {"state": "ok"}, "resolve": None}
 
 
 def test_a_pack_path_that_extends_the_api_is_held() -> None:

@@ -480,13 +480,15 @@
           "runs": {
             "anyOf": [
               {
-                "type": "integer"
+                "additionalProperties": true,
+                "type": "object"
               },
               {
                 "type": "null"
               }
             ],
             "default": null,
+            "description": "per stage: its last scheduled run, or None",
             "title": "Runs"
           },
           "slots": {

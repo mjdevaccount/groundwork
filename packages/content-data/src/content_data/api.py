@@ -151,7 +151,7 @@ class LoopState(_Read):
     state: str
     detail: str | None = None
     counts: dict[str, int | None] = Field(default_factory=dict)
-    runs: int | None = None
+    runs: dict[str, Any] | None = Field(default=None, description="per stage: its last scheduled run, or None")
     window_h: float | None = None
     cadence_h: float | None = None
     notes: str = ""
