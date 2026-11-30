@@ -12,7 +12,8 @@ indistinguishable from one that works until the day it pages wrong, or does not 
                    IDLE is "not evaluated" (a gated spec off-session), never "ok".
     Probe          one evaluation: (status, detail, metrics, subjects).
     WatchdogSpec   the declaration: id, description, owner, severity (p2|p3 ONLY -- a scheduled
-                   check can never page p1, the alert-budget law), market_gated, the probe.
+                   check can never page p1, the alert-budget law), market_gated, the probe. It is
+                   also a pack contribution (`kind`, and `name` = id), so a pack can hand one over.
     WatchVocab     THE CONSUMER'S names, passed in once: the owners a page can be traced to, the
                    row kinds a `watches=` ref may name, the push severity each tier defaults to.
                    Empty owners refuse every spec (a page nobody owns is a page nobody acts on).
@@ -36,6 +37,8 @@ from platform_kit.registry import Registry
 
 #: The alert-budget law: a scheduled check may page p2 or p3, never p1.
 ALLOWED_SEVERITIES: tuple[str, ...] = ("p2", "p3")
+#: A spec's default `kind`: a host's own watchdog. A pack contributing one sets its manifest's kind.
+WATCHDOG_KIND = "watchdog"
 
 
 class Status(StrEnum):
@@ -94,6 +97,14 @@ class WatchdogSpec:
     tags: tuple[str, ...] = ("rotating_light",)  # ntfy tags on the page
     observe_only: bool = False  # registered for VISIBILITY, never pages
     watches: tuple[str, ...] = ()  # "<kind>:<name>" refs it sees fail (kinds: WatchVocab.watch_kinds)
+    #: what a pack registers it AS (`pack_contracts.hooks.Contribution`: `kind` + `name`, name = id). A
+    #: host's own spec keeps the default; a pack's detector names the kind its manifest declares.
+    kind: str = WATCHDOG_KIND
+
+    @property
+    def name(self) -> str:
+        """The id: the contribution's name, so a spec IS a `pack_contracts` Contribution."""
+        return self.id
 
     def __post_init__(self) -> None:
         if not isinstance(self.id, str) or not self.id.strip():
@@ -110,6 +121,8 @@ class WatchdogSpec:
                 f"watchdog {self.id!r}: watches={self.watches!r} -- each ref is '<kind>:<name>'"
                 " (a tuple, not a bare string)"
             )
+        if not isinstance(self.kind, str) or not self.kind:
+            raise ValueError(f"watchdog {self.id!r}: kind {self.kind!r} -- a non-empty slug")
         if not self.title:
             object.__setattr__(self, "title", self.id.replace("-", " ").upper())
 
