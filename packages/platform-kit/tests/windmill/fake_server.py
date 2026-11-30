@@ -31,20 +31,29 @@ PARENT = "_parent"
 
 
 def schedule_row(s: LiveSchedule) -> dict[str, object]:
-    row: dict[str, object] = {
+    """A `schedules/list` row (`ScheduleLight`): no `args`, no `paused_until`."""
+    return {
         "path": s.spec.path,
         "script_path": s.spec.runnable,
         "is_flow": s.spec.is_flow,
         "schedule": s.spec.cron,
         "timezone": s.spec.timezone,
         "enabled": s.spec.enabled,
-        "email": "someone@example.invalid",
+        "edited_by": "someone",
+        "edited_at": "2026-01-01T00:00:00Z",
+        "workspace_id": WS,
+        "summary": None,
+        "extra_perms": {},
     }
-    if s.spec.args is not None:
-        row["args"] = dict(s.spec.args)
-    if s.paused_until is not None:
-        row["paused_until"] = s.paused_until.isoformat()
-    return row
+
+
+def schedule_full(s: LiveSchedule) -> dict[str, object]:
+    """A `schedules/get/{path}` row (`Schedule`): it does carry `args` and `paused_until`."""
+    return {
+        **schedule_row(s),
+        "args": None if s.spec.args is None else dict(s.spec.args),
+        "paused_until": s.paused_until.isoformat() if s.paused_until else None,
+    }
 
 
 def run_row(r: Run) -> dict[str, object]:
@@ -96,6 +105,7 @@ class FakeWindmill:
         self.world = world
         self.extra_queue = extra_queue or []
         self.calls: list[str] = []
+        self.gets: list[str] = []
 
     def __call__(self, url: str, headers: Mapping[str, str], timeout_s: float) -> tuple[int, bytes]:  # noqa: PLR0911 - one return per route
         self.calls.append(url)
@@ -110,6 +120,13 @@ class FakeWindmill:
             return 200, f"{self.world.version}\n".encode()
         if route == "schedules/list":
             return self._page([schedule_row(s) for s in self.world.schedules], q, DEFAULT_PER_PAGE)
+        if route.startswith("schedules/get/"):
+            path = unquote(route.removeprefix("schedules/get/"))
+            self.gets.append(path)
+            for s in self.world.schedules:
+                if s.path == path:
+                    return 200, json.dumps(schedule_full(s)).encode()
+            return 404, b"not found"
         if route == "jobs/queue/list":
             assert q["running"] == "false" and q["trigger_kind"] == "schedule"
             rows = [queue_row(s.path, s.next_at) for s in self.world.schedules if s.next_at is not None]

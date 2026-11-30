@@ -156,10 +156,8 @@ def _engine(a: argparse.Namespace) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     a = _parser().parse_args(argv)
-    if a.cmd in ("list", "copy"):
-        return _templates(a)
     try:
-        return _engine(a)
+        return _templates(a) if a.cmd in ("list", "copy") else _engine(a)
     except EngineBlind as e:
         print(f"platform_kit.windmill: BLIND {e}", file=sys.stderr)
         return 2

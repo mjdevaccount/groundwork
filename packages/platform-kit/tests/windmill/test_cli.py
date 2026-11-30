@@ -68,7 +68,7 @@ def test_schedules_is_one_json_object_per_line(world: World, capsys: pytest.Capt
         "cron": "0 0 * * * *",
         "timezone": "UTC",
         "enabled": True,
-        "args": {"n": 1},
+        "args": None,  # the listing never carries args: unknown
         "next_at": at.isoformat(),
         "paused_until": None,
     }
@@ -202,3 +202,10 @@ def test_drift_on_an_unreadable_schedule_file_is_blind(
     (tmp_path / "f" / "x" / "a.schedule.yaml").mkdir(parents=True)  # a directory with the suffix
     rc, out, err = run(capsys, "drift", *ENGINE, "--tree", str(tmp_path))
     assert (rc, out) == (2, "") and "cannot be read" in err
+
+
+def test_a_copy_that_crashes_is_blind_never_drift(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    root = tmp_path / "a-file"
+    root.write_text("not a directory", encoding="utf-8")
+    rc, out, err = run(capsys, "copy", "post_admin_run", str(root), "u/a/b")
+    assert (rc, out) == (2, "") and "BLIND crashed" in err

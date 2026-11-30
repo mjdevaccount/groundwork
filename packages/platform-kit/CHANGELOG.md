@@ -27,11 +27,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   environment variables when handed an empty token. The token is read from an injected source on
   every request and never appears in an error. Conformance-read against the server's source at
   1.890 (row shapes, ordering, paging); of the four reads, `wmill` 1.891.0 wraps only
-  `get_result` (the same path), so the listings follow the server, not the client. The schedule listing
-  and the queue are each read in one whole-listing request (both are ordered by a column that moves
-  while they are read, so offset paging could skip a row), top level on the queue is asked of the
-  server (`has_null_parent`; a queue row carries no `parent_job`) and `is_flow_step` and re-queued
-  running flows (`started_at` set) are skipped; completed runs are paged and de-duplicated by id. A
+  `get_result` (the same path), so the listings follow the server, not the client. Every listing
+  is read in one request of 10000 rows, never paged (each is ordered by a column that moves while
+  it is read, with no tiebreak, so offset paging could skip a row), and is `truncated` when full.
+  Top level on the queue is asked of the server (`has_null_parent`; a queue row carries no
+  `parent_job`), and `is_flow_step` rows and re-queued running flows (`started_at` set) are
+  skipped. The schedule listing carries neither `args` (unknown, `None`) nor `paused_until`, so a
+  pause is read from `schedules/get/{path}` for each enabled schedule with no queued firing or one
+  already due -- the only schedules a pause can exempt from `silent()`. Runs are one per id. A
   redirect is never followed (a 3xx is `http`; the token never reaches another host), and an
   answer that is not HTTP (`http.client.HTTPException`) is `bad_response`, never a traceback.
 - `platform_kit.windmill.tree` (`[windmill]`): `read_tree()`, the declared schedules of a

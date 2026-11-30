@@ -76,7 +76,9 @@ class ScheduleSpec:
 @dataclass(frozen=True)
 class LiveSchedule:
     """A spec as the engine holds it now. `next_at` is the earliest queued firing (None: nothing is
-    queued); `paused_until` is a pause the engine itself reports (None: not paused)."""
+    queued); `paused_until` is a pause the engine itself reports (None: not paused, or not read where
+    it cannot change a verdict -- an adapter may read it only for an enabled schedule whose firing is
+    missing or already due)."""
 
     spec: ScheduleSpec
     next_at: datetime | None = None

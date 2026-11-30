@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, ClassVar
 import pytest
 
 from platform_kit.jobs import Engine, EngineBlind, LiveSchedule, Run, ScheduleSpec
+from platform_kit.jobs.judge import silent
 from platform_kit.testing.jobs import EngineConformance, World, sample_world
 from platform_kit.windmill.client import WHOLE, WindmillEngine, urllib_transport
 
@@ -26,15 +27,20 @@ T0 = datetime(2026, 1, 5, 12, 0, tzinfo=UTC)
 
 
 def make(transport: object, **kw: object) -> WindmillEngine:
-    opts: dict[str, object] = {"token_source": lambda: TOKEN, "transport": transport, "sleep": lambda _s: None}
+    opts: dict[str, object] = {
+        "token_source": lambda: TOKEN,
+        "transport": transport,
+        "sleep": lambda _s: None,
+        "clock": lambda: T0,
+    }
     return WindmillEngine("http://wm.example.invalid:8000/", WS, **{**opts, **kw})  # type: ignore[arg-type]
 
 
 class TestWindmillEngine(EngineConformance):
-    """The shared suite, paged two rows at a time so every listing crosses a page boundary."""
+    """The shared suite, against a fake that answers in server 1.890's row shapes."""
 
     def engine(self, world: World) -> Engine:
-        return make(FakeWindmill(world), per_page=2)
+        return make(FakeWindmill(world))
 
 
 def answer(status: int, body: object) -> object:
@@ -55,9 +61,6 @@ def blind_reason(call: object) -> tuple[str, int | None]:
         ("ftp://x", WS, {}),
         ("http://", WS, {}),
         ("http://x", "", {}),
-        ("http://x", WS, {"per_page": 0}),
-        ("http://x", WS, {"per_page": WHOLE + 1}),  # the server would clamp it, silently
-        ("http://x", WS, {"max_pages": 0}),
         ("http://x", WS, {"retries": -1}),
         ("http://x", WS, {"timeout_s": 0}),
     ],
@@ -138,27 +141,25 @@ def test_a_version_that_is_not_utf8_is_bad_response() -> None:
     assert blind_reason(make(answer(200, b"\xff\xfe")).version)[0] == "bad_response"
 
 
-def test_a_listing_that_never_ends_is_truncated() -> None:
-    engine = make(answer(200, [{"id": "x"}]), per_page=1, max_pages=3)
-    with pytest.raises(EngineBlind, match="did not end within 3 pages") as info:
-        engine.runs(since=T0)
-    assert info.value.reason == "truncated"
-
-
-def test_a_whole_listing_that_fills_one_answer_is_truncated() -> None:
+@pytest.mark.parametrize("read", ["schedules", "runs"])
+def test_a_listing_that_fills_one_answer_is_truncated(read: str) -> None:
     engine = make(answer(200, [{}] * WHOLE))
+    call = engine.schedules if read == "schedules" else (lambda: engine.runs(since=T0))
     with pytest.raises(EngineBlind, match=f"filled one {WHOLE}-row answer") as info:
-        engine.schedules()
+        call()
     assert info.value.reason == "truncated"
 
 
-def test_the_queue_and_the_schedules_are_each_one_request_for_the_whole_listing() -> None:
+def test_every_listing_is_one_request_for_the_whole_listing() -> None:
     server = FakeWindmill(sample_world())
-    make(server, per_page=2).schedules()
-    queue, listing = server.calls
+    engine = make(server)
+    engine.schedules()
+    engine.runs(since=T0)
+    queue, listing, get, runs = server.calls
     assert "/jobs/queue/list?" in queue and "has_null_parent=true" in queue
-    assert "/schedules/list?" in listing
-    assert all(f"page=1&per_page={WHOLE}" in url for url in server.calls)
+    assert "/schedules/list?" in listing and "/schedules/get/f/demo/c" in get
+    assert "/jobs/completed/list?" in runs
+    assert all(f"page=1&per_page={WHOLE}" in url for url in (queue, listing, runs))
 
 
 def test_a_queue_that_moves_while_it_is_read_hides_no_schedule() -> None:
@@ -186,7 +187,7 @@ def test_a_queue_that_moves_while_it_is_read_hides_no_schedule() -> None:
             rows = sched
         return 200, json.dumps(rows[(page - 1) * per : page * per]).encode()
 
-    live = make(moving, per_page=2).schedules()
+    live = make(moving, clock=lambda: now - timedelta(hours=1)).schedules()
     assert all(s.next_at is not None for s in live), live
 
 
@@ -206,10 +207,20 @@ GOOD_SCHEDULE: dict[str, object] = {
 }
 
 
-def listing(schedules: list[dict[str, object]], queue: list[dict[str, object]] | None = None) -> object:
+def listing(
+    schedules: list[dict[str, object]],
+    queue: list[dict[str, object]] | None = None,
+    full: dict[str, object] | None = None,
+) -> object:
+    """Answers the listing, the queue, and `schedules/get/{path}` with `full` (default: the
+    listing row of that path, the way `Schedule` extends `ScheduleLight`)."""
+
     def transport(url: str, headers: Mapping[str, str], timeout_s: float) -> tuple[int, bytes]:
-        rows = (queue or []) if "/jobs/queue/list" in url else schedules
-        return 200, json.dumps(rows if "page=1&" in url else []).encode()
+        if "/schedules/get/" in url:
+            path = url.split("/schedules/get/", 1)[1]
+            row = full if full is not None else next(r for r in schedules if r["path"] == path)
+            return 200, json.dumps(row).encode()
+        return 200, json.dumps((queue or []) if "/jobs/queue/list" in url else schedules).encode()
 
     return transport
 
@@ -221,13 +232,26 @@ def listing(schedules: list[dict[str, object]], queue: list[dict[str, object]] |
         ({"script_path": 7}, "script_path is missing"),
         ({"is_flow": "yes"}, "is_flow is missing"),
         ({"args": [1]}, "args is not an object"),
-        ({"paused_until": 5}, "paused_until is not a timestamp"),
-        ({"paused_until": "soon"}, "is not ISO-8601"),
-        ({"paused_until": "2026-01-05T12:00:00"}, "has no timezone"),
     ],
 )
 def test_a_malformed_schedule_is_bad_response(patch: dict[str, object], detail: str) -> None:
     engine = make(listing([{**GOOD_SCHEDULE, **patch}]))
+    with pytest.raises(EngineBlind, match=detail) as info:
+        engine.schedules()
+    assert info.value.reason == "bad_response"
+
+
+@pytest.mark.parametrize(
+    ("full", "detail"),
+    [
+        ([GOOD_SCHEDULE], "is not an object"),
+        ({**GOOD_SCHEDULE, "paused_until": 5}, "paused_until is not a timestamp"),
+        ({**GOOD_SCHEDULE, "paused_until": "soon"}, "is not ISO-8601"),
+        ({**GOOD_SCHEDULE, "paused_until": "2026-01-05T12:00:00"}, "has no timezone"),
+    ],
+)
+def test_a_malformed_schedule_read_is_bad_response(full: object, detail: str) -> None:
+    engine = make(listing([GOOD_SCHEDULE], full=full))  # type: ignore[arg-type]
     with pytest.raises(EngineBlind, match=detail) as info:
         engine.schedules()
     assert info.value.reason == "bad_response"
@@ -362,21 +386,19 @@ def test_a_closed_port_is_unreachable() -> None:
     assert blind_reason(engine.version) == ("unreachable", None)
 
 
-def test_a_run_repeated_across_a_page_boundary_is_one_run() -> None:
-    # A run joining the window between two page reads pushes every row down one place.
+def test_runs_are_one_request_and_one_run_per_id() -> None:
+    # Offset paging over created_at DESC (no tiebreak) can repeat a row and hide another when a run
+    # joins the window, or two runs tie, across a page boundary: so the window is one request.
     rows = [{**RUN, "id": f"r{i}", "started_at": (T0 + timedelta(minutes=10 - i)).isoformat()} for i in range(1, 5)]
-    reads = {"n": 0}
+    calls: list[str] = []
 
-    def growing(url: str, headers: Mapping[str, str], timeout_s: float) -> tuple[int, bytes]:
-        q = dict(part.split("=", 1) for part in url.split("?", 1)[1].split("&"))
-        page, per = int(q["page"]), int(q["per_page"])
-        reads["n"] += 1
-        if reads["n"] == 2:
-            rows.insert(0, {**RUN, "id": "r0", "started_at": (T0 + timedelta(minutes=10)).isoformat()})
-        return 200, json.dumps(rows[(page - 1) * per : page * per]).encode()
+    def once(url: str, headers: Mapping[str, str], timeout_s: float) -> tuple[int, bytes]:
+        calls.append(url)
+        return 200, json.dumps([*rows, rows[0]]).encode()
 
-    ids = [r.id for r in make(growing, per_page=2).runs(since=T0)]
-    assert len(ids) == len(set(ids)), ids
+    ids = [r.id for r in make(once).runs(since=T0)]
+    assert ids == ["r1", "r2", "r3", "r4"]
+    assert len(calls) == 1 and f"page=1&per_page={WHOLE}" in calls[0]
 
 
 def test_runs_are_ordered_by_start_whatever_order_the_server_sends() -> None:
@@ -467,3 +489,49 @@ def test_a_redirect_is_never_followed_and_the_token_never_leaves(local_server: s
         for srv in (src, other):
             srv.shutdown()
             srv.server_close()
+
+
+# -- the pause: not in the listing, read where it can change a verdict ----------------------------------
+def paused_world(*, next_at: datetime | None, enabled: bool = True) -> World:
+    spec = ScheduleSpec("f/x/a", "f/x/a", True, "0 0 * * * *", "UTC", enabled)
+    return World(schedules=[LiveSchedule(spec, next_at, T0 + timedelta(days=2))])
+
+
+def test_a_paused_schedule_with_nothing_queued_is_not_silent() -> None:
+    # Server 1.890's schedules/list (ScheduleLight) carries no paused_until: read from the listing
+    # alone, a paused schedule is indistinguishable from one that stopped firing.
+    server = FakeWindmill(paused_world(next_at=None))
+    live = make(server).schedules()
+    assert live[0].paused_until == T0 + timedelta(days=2)
+    assert silent(live, T0) == []
+    assert server.gets == ["f/x/a"]
+
+
+@pytest.mark.parametrize(
+    ("next_at", "enabled", "read"),
+    [
+        (T0 + timedelta(minutes=1), True, False),  # a firing still ahead: the pause changes nothing
+        (T0, True, True),  # a firing already due: overdue unless paused
+        (None, False, False),  # disabled: never judged
+    ],
+)
+def test_the_pause_is_read_only_where_it_can_change_a_verdict(
+    next_at: datetime | None, enabled: bool, read: bool
+) -> None:
+    server = FakeWindmill(paused_world(next_at=next_at, enabled=enabled))
+    (got,) = make(server).schedules()
+    assert server.gets == (["f/x/a"] if read else [])
+    assert got.paused_until == (T0 + timedelta(days=2) if read else None)
+
+
+def test_a_schedule_gone_between_the_listing_and_its_read_is_not_found() -> None:
+    engine = make(listing([GOOD_SCHEDULE], full={}))
+    engine_404 = make(
+        lambda url, headers, timeout_s: (
+            (404, b"gone")
+            if "/schedules/get/" in url
+            else (200, json.dumps([GOOD_SCHEDULE] if "/schedules/list" in url else []).encode())
+        )
+    )
+    assert blind_reason(engine_404.schedules) == ("not_found", 404)
+    assert engine.schedules()[0].paused_until is None

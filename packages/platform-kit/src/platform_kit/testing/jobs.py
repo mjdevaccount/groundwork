@@ -15,7 +15,7 @@ Stdlib only; pytest is not imported (the checks are plain asserts and `raises_bl
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import TypeVar
 
@@ -99,12 +99,14 @@ def _run(n: int, *, schedule: str | None = "f/demo/a", parent: str | None = None
 
 
 def sample_world() -> World:
-    """A small world every conformance check reads: two schedules (one queued, one not), five runs
-    (one a child step, one never started), one stored result."""
+    """A small world every conformance check reads: three schedules (one queued, one disabled, one
+    enabled but paused with nothing queued), five runs (one a child step, one never started), one
+    stored result."""
     return World(
         schedules=[
             LiveSchedule(_spec("f/demo/a", args={"n": 1}), next_at=_T0 + timedelta(hours=1)),
             LiveSchedule(_spec("f/demo/b", enabled=False)),
+            LiveSchedule(_spec("f/demo/c"), paused_until=_T0 + timedelta(days=3650)),
         ],
         runs=[
             _run(1),
@@ -137,9 +139,15 @@ class EngineConformance:
         assert isinstance(self.engine(World()), Engine)
 
     def test_schedules_round_trip(self) -> None:
+        """Every field as the world holds it, except `args`, which an engine may not report
+        (`None`, unknown) but never reports wrong. The pause of an enabled schedule with nothing
+        queued is reported: it is what tells a paused schedule from a silent one."""
         world = sample_world()
         got = sorted(self.engine(world).schedules(), key=lambda s: s.path)
-        assert got == world.schedules
+        assert [s.path for s in got] == [s.path for s in world.schedules]
+        for g, w in zip(got, world.schedules, strict=True):
+            assert g.spec.args is None or g.spec.args == w.spec.args, g.path
+            assert replace(g, spec=replace(g.spec, args=w.spec.args)) == w, g.path
 
     def test_no_schedules_is_an_empty_list(self) -> None:
         assert self.engine(World()).schedules() == []
