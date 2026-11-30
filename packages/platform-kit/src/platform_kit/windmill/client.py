@@ -4,14 +4,18 @@ Stdlib only (`urllib`), so it runs from a bare source checkout under `python -S 
 shell library calls a platform-kit CLI. Windmill's own Python client (`wmill`) was the candidate to
 wrap; it is not used because it needs httpx (absent from a bare interpreter), its methods are
 untyped, a failed request raises a bare `Exception` (an auth refusal and an outage look the same),
-and a falsy token silently falls back to process environment variables. The four reads here are
-four GETs; the value is in the classification, not the transport.
+and a falsy token silently falls back to process environment variables. Every read here is a GET;
+the value is in the classification, not the transport.
 
     engine = WindmillEngine("http://127.0.0.1:8000", "demo", token_source=lambda: read_token())
-    engine.schedules()   # schedules/list + the queued scheduled firings, merged by schedule path
-    engine.runs(since=t) # jobs/completed/list, started after t, newest first, one row per id
-    engine.result(id)    # jobs_u/completed/get_result/{id}
-    engine.version()     # /api/version
+    engine.schedules()        # schedules/list + the queued scheduled firings, merged by schedule path
+    engine.schedule(path)     # schedules/get/{path}: one schedule, its args read
+    engine.runnables()        # flows/list + scripts/list: every deployed flow and script
+    engine.runnable(path, is_flow=True)  # flows/get/{path} or scripts/get/p/{path}: inputs read
+    engine.runs(since=t)      # jobs/completed/list, started after t, newest first, one row per id
+    engine.result(id)         # jobs_u/completed/get_result/{id}
+    engine.version()          # /api/version
+    engine.variable(path)     # variables/get_value/{path}: Windmill's own, not part of the port
 
 The token comes from `token_source` on EVERY request (a rotated token is picked up without a
 restart) and never appears in an error. Every failure is `EngineBlind`: unreachable, `auth`
@@ -34,7 +38,8 @@ Give the reader a workspace-wide token. A token scoped by schedule path gets a l
 schedules outside its scope (server 1.890 filters it), so they are never judged and `silent()`
 reads clean over a partial set (`drift` still reports them MISSING). A token scoped by tag or job
 path sees the whole listing but only its own queue rows, so out-of-scope schedules read as having
-no firing.
+no firing. A token whose role cannot write code gets a `scripts/list` of plain scripts only (server
+1.890 narrows the kinds), so `runnables()` under it omits trigger, approval and failure scripts.
 """
 
 from __future__ import annotations
@@ -45,19 +50,25 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import cast
 from urllib.parse import quote, urlencode, urlsplit
 
-from ..jobs import EngineBlind, LiveSchedule, Run, RunState, ScheduleSpec
+from ..jobs import EngineBlind, LiveSchedule, Run, Runnable, RunState, ScheduleSpec, exact_path
 
-__all__ = ["RETRY_STATUSES", "WHOLE", "Transport", "WindmillEngine", "urllib_transport"]
+__all__ = ["NOT_EXECUTIONS", "RETRY_STATUSES", "WHOLE", "Transport", "WindmillEngine", "urllib_transport"]
 
 #: statuses a new attempt can clear: rate limited, or a proxy in front of a restarting server
 RETRY_STATUSES = frozenset({429, 502, 503, 504})
 
 #: the most rows one Windmill listing answers (`MAX_PER_PAGE`, server 1.890 utils.rs)
 WHOLE = 10_000
+
+#: the job kinds Windmill files under a runnable's path without running it: a lockfile resolution
+#: (fired on deploy), an editor preview, a deploy hook (`JobKind`, server 1.890 windmill-types).
+#: `runs()` asks the server to leave them out, so a new execution kind is still counted.
+NOT_EXECUTIONS = ("preview", "flowpreview", "dependencies", "flowdependencies", "appdependencies", "deploymentcallback")
 
 #: (url, headers, timeout_s) -> (status, body). Raises OSError when there is no answer at all,
 #: `http.client.HTTPException` when the answer is not HTTP.
@@ -128,6 +139,38 @@ def _rows(payload: object, what: str) -> list[Mapping[str, object]]:
     if not isinstance(payload, list) or not all(isinstance(r, dict) for r in payload):
         raise EngineBlind("bad_response", f"{what} is not a list of objects")
     return cast("list[Mapping[str, object]]", payload)
+
+
+def _object(payload: object, what: str) -> Mapping[str, object]:
+    if not isinstance(payload, dict):
+        raise EngineBlind("bad_response", f"{what} is not an object")
+    return cast("Mapping[str, object]", payload)
+
+
+def _spec(row: Mapping[str, object]) -> ScheduleSpec:
+    args = row.get("args")
+    if args is not None and not isinstance(args, dict):
+        raise EngineBlind("bad_response", "args is not an object")
+    return ScheduleSpec(
+        path=_str(row, "path"),
+        runnable=_str(row, "script_path"),
+        is_flow=_bool(row, "is_flow"),
+        cron=_str(row, "schedule"),
+        timezone=_str(row, "timezone"),
+        enabled=_bool(row, "enabled"),
+        args=cast("dict[str, object] | None", args),
+    )
+
+
+def _inputs(row: Mapping[str, object]) -> dict[str, Mapping[str, object]] | None:
+    """The input schema's `properties` (None: the engine stored no schema; `{}`: it declares none)."""
+    schema = row.get("schema")
+    if schema is None:
+        return None
+    props = _object(schema, "schema").get("properties", {})
+    if not isinstance(props, dict) or not all(isinstance(v, dict) for v in props.values()):
+        raise EngineBlind("bad_response", "schema.properties is not an object of objects")
+    return cast("dict[str, Mapping[str, object]]", props)
 
 
 def _state(row: Mapping[str, object]) -> RunState:
@@ -208,11 +251,13 @@ class WindmillEngine:
             raise EngineBlind("truncated", f"{path} filled one {WHOLE}-row answer")
         return rows
 
+    def _schedule_row(self, path: str) -> Mapping[str, object]:
+        if not path:
+            raise ValueError("path must be named")
+        return _object(self._json(f"{self._ws}/schedules/get/{quote(path, safe='/')}"), f"schedule {path}")
+
     def _paused_until(self, path: str) -> datetime | None:
-        row = self._json(f"{self._ws}/schedules/get/{quote(path, safe='/')}")
-        if not isinstance(row, dict):
-            raise EngineBlind("bad_response", f"schedule {path} is not an object")
-        return _when(cast("Mapping[str, object]", row).get("paused_until"), "paused_until")
+        return _when(self._schedule_row(path).get("paused_until"), "paused_until")
 
     # -- the port --------------------------------------------------------------------------------
     def schedules(self) -> list[LiveSchedule]:
@@ -240,18 +285,7 @@ class WindmillEngine:
                 firings[path] = at
         out: dict[str, LiveSchedule] = {}
         for row in self._whole("schedules/list", {}):
-            args = row.get("args")
-            if args is not None and not isinstance(args, dict):
-                raise EngineBlind("bad_response", "args is not an object")
-            spec = ScheduleSpec(
-                path=_str(row, "path"),
-                runnable=_str(row, "script_path"),
-                is_flow=_bool(row, "is_flow"),
-                cron=_str(row, "schedule"),
-                timezone=_str(row, "timezone"),
-                enabled=_bool(row, "enabled"),
-                args=cast("dict[str, object] | None", args),
-            )
+            spec = _spec(row)
             live = LiveSchedule(spec, firings.get(spec.path))
             if out.setdefault(spec.path, live) != live:
                 raise EngineBlind("bad_response", f"schedule {spec.path} is listed twice, differently")
@@ -261,18 +295,65 @@ class WindmillEngine:
                 out[path] = LiveSchedule(live.spec, live.next_at, self._paused_until(path))
         return list(out.values())
 
-    def runs(self, *, since: datetime, schedule: str | None = None, top_level: bool = True) -> list[Run]:
-        """Finished runs that started after `since`, newest START first, one per id.
+    def schedule(self, path: str) -> ScheduleSpec:
+        """One schedule as declared, its `args` read (`schedules/get/{path}`). The full row always
+        carries `args` (server 1.890 `Schedule`); a null there is no args, so `{}`."""
+        spec = _spec(self._schedule_row(path))
+        return spec if spec.args is not None else replace(spec, args={})
+
+    def runnables(self) -> list[Runnable]:
+        """Every deployed flow and script, by path. The server's listings leave out an archived
+        runnable, one with only a draft, and a script with no callable main (server 1.890
+        `list_flows`, `list_scripts`); neither carries a schema, so `inputs` is `None` (not read)."""
+        out: dict[tuple[str, bool], Runnable] = {}
+        for is_flow, route, stamp in ((True, "flows/list", "edited_at"), (False, "scripts/list", "created_at")):
+            for row in self._whole(route, {}):
+                r = Runnable(_str(row, "path"), is_flow, _when(row.get(stamp), stamp))
+                if out.setdefault((r.path, is_flow), r) != r:
+                    raise EngineBlind("bad_response", f"{route} lists {r.path} twice, differently")
+        return sorted(out.values(), key=lambda r: (r.path, not r.is_flow))
+
+    def runnable(self, path: str, *, is_flow: bool) -> Runnable:
+        """One deployed flow (`flows/get/{path}`) or script (`scripts/get/p/{path}`), its `inputs`
+        read. An archived one, or a library script (no main; `scripts/list` leaves it out, server 1.890
+        `auto_kind = 'lib'`), is `not_found`: it is not what a schedule can fire."""
+        if not path:
+            raise ValueError("path must be named")
+        route, stamp = ("flows/get", "edited_at") if is_flow else ("scripts/get/p", "created_at")
+        row = _object(self._json(f"{self._ws}/{route}/{quote(path, safe='/')}"), f"{route} {path}")
+        if row.get("archived") is True or row.get("auto_kind") == "lib":
+            raise EngineBlind("not_found", f"{path} is archived or is a library with no main")
+        return Runnable(_str(row, "path"), is_flow, _when(row.get(stamp), stamp), _inputs(row))
+
+    def runs(
+        self,
+        *,
+        since: datetime,
+        schedule: str | None = None,
+        runnable: str | None = None,
+        top_level: bool = True,
+    ) -> list[Run]:
+        """Finished executions that started after `since`, newest START first, one per id.
 
         The server's `order_desc` is not by start time (measured: 646 runs on server 1.890 came back
-        out of start order), so the order is set here. A window holding `WHOLE` runs or more is
-        `truncated`: ask for a later `since`.
+        out of start order), so the order is set here. The kinds in `NOT_EXECUTIONS` are left out
+        by the server (`job_kinds`, negated). A window holding `WHOLE` runs or more is `truncated`:
+        ask for a later `since`. `schedule` and `runnable` are ONE exact path each: the server reads
+        `script_path_exact` as a `,`-split list with `!` negating (server 1.890 jobs types.rs).
         """
         if since.utcoffset() is None:
             raise ValueError("since must carry a timezone")
-        params = {"started_after": since.isoformat(), "order_desc": "true"}
+        exact_path("schedule", schedule)
+        exact_path("runnable", runnable)
+        params = {
+            "started_after": since.isoformat(),
+            "order_desc": "true",
+            "job_kinds": ",".join(f"!{k}" for k in NOT_EXECUTIONS),
+        }
         if schedule is not None:
             params["schedule_path"] = schedule
+        if runnable is not None:
+            params["script_path_exact"] = runnable
         if top_level:
             params["has_null_parent"] = "true"
         out: dict[str, Run] = {}
@@ -308,3 +389,15 @@ class WindmillEngine:
             return self._get(f"{self._api}/version").decode("utf-8").strip()
         except UnicodeDecodeError as e:
             raise EngineBlind("bad_response", "the version is not UTF-8") from e
+
+    # -- Windmill's own, not the port ------------------------------------------------------------
+    def variable(self, path: str) -> str:
+        """A workspace variable's value (`variables/get_value/{path}`, a JSON string); the server
+        decrypts a secret one for a token allowed to read it. An error names the path, never the
+        value."""
+        if not path:
+            raise ValueError("path must be named")
+        value = self._json(f"{self._ws}/variables/get_value/{quote(path, safe='/')}")
+        if not isinstance(value, str):
+            raise EngineBlind("bad_response", f"variable {path} is not a string")
+        return value

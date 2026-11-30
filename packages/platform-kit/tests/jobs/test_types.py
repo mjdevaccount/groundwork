@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from platform_kit.jobs import EngineBlind, LiveSchedule, Run, ScheduleSpec
+from platform_kit.jobs import EngineBlind, LiveSchedule, Run, Runnable, ScheduleSpec
 
 T = datetime(2026, 1, 5, 12, 0, tzinfo=UTC)
 NAIVE = datetime(2026, 1, 5, 12, 0)  # noqa: DTZ001 - the refused case
@@ -67,3 +67,20 @@ def test_engine_blind_carries_reason_status_and_detail() -> None:
     assert (e.reason, e.status, e.detail, str(e)) == ("unreachable", None, "down", "unreachable: down")
     with pytest.raises(ValueError, match="blind reason 'nope'"):
         EngineBlind("nope")  # type: ignore[arg-type]
+
+
+def test_a_runnable_needs_a_path_and_an_aware_edit_time() -> None:
+    with pytest.raises(ValueError, match="path"):
+        Runnable("", True)
+    with pytest.raises(ValueError, match="edited_at"):
+        Runnable("f/x/a", True, NAIVE)
+
+
+def test_a_runnables_inputs_are_a_read_only_copy() -> None:
+    src = {"n": {"type": "integer"}}
+    r = Runnable("f/x/a", True, T, src)
+    src["n"]["type"] = "string"
+    assert r.inputs == {"n": {"type": "integer"}}
+    with pytest.raises(TypeError):
+        r.inputs["m"] = {}  # type: ignore[index]
+    assert Runnable("f/x/a", False).inputs is None
