@@ -13,16 +13,13 @@ import pytest
 
 from platform_kit.jobs import LiveSchedule, ScheduleSpec
 from platform_kit.testing.jobs import World
-from platform_kit.windmill import __main__ as cli
 from platform_kit.windmill.client import WindmillEngine
 
-from .fake_server import TOKEN, WS, FakeWindmill
+from .cli_harness import ENGINE, run, serve
+from .fake_server import TOKEN, WS
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
     from pathlib import Path
-
-ENGINE = ["--base-url", "http://wm.example.invalid", "--workspace", WS, "--token-env", "DEMO_WM_TOKEN"]
 
 
 def spec(path: str, *, enabled: bool = True) -> ScheduleSpec:
@@ -31,20 +28,7 @@ def spec(path: str, *, enabled: bool = True) -> ScheduleSpec:
 
 @pytest.fixture
 def world(monkeypatch: pytest.MonkeyPatch) -> World:
-    w = World(version="v1.2.3")
-
-    def factory(base_url: str, workspace: str, *, token_source: Callable[[], str]) -> WindmillEngine:
-        return WindmillEngine(base_url, workspace, token_source=token_source, transport=FakeWindmill(w))
-
-    monkeypatch.setattr(cli, "WindmillEngine", factory)
-    monkeypatch.setenv("DEMO_WM_TOKEN", TOKEN)
-    return w
-
-
-def run(capsys: pytest.CaptureFixture[str], *argv: str) -> tuple[int, str, str]:
-    rc = cli.main(list(argv))
-    out, err = capsys.readouterr()
-    return rc, out, err
+    return serve(monkeypatch, World(version="v1.2.3"))
 
 
 def soon() -> datetime:

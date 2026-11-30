@@ -5,39 +5,19 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING
 
 import pytest
 
 from platform_kit.testing.jobs import World, sample_world
-from platform_kit.windmill import __main__ as cli
-from platform_kit.windmill.client import WindmillEngine
 
-from .fake_server import TOKEN, WS, FakeWindmill
+from .cli_harness import ENGINE, run, serve
 
-if TYPE_CHECKING:
-    from collections.abc import Callable
-
-ENGINE = ["--base-url", "http://wm.example.invalid", "--workspace", WS, "--token-env", "DEMO_WM_TOKEN"]
 T0 = datetime(2026, 1, 5, 12, 0, tzinfo=UTC)
 
 
 @pytest.fixture
 def world(monkeypatch: pytest.MonkeyPatch) -> World:
-    w = sample_world()
-
-    def factory(base_url: str, workspace: str, *, token_source: Callable[[], str]) -> WindmillEngine:
-        return WindmillEngine(base_url, workspace, token_source=token_source, transport=FakeWindmill(w))
-
-    monkeypatch.setattr(cli, "WindmillEngine", factory)
-    monkeypatch.setenv("DEMO_WM_TOKEN", TOKEN)
-    return w
-
-
-def run(capsys: pytest.CaptureFixture[str], *argv: str) -> tuple[int, str, str]:
-    rc = cli.main(list(argv))
-    out, err = capsys.readouterr()
-    return rc, out, err
+    return serve(monkeypatch, sample_world())
 
 
 def lines(out: str) -> list[dict[str, object]]:
