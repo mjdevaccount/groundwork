@@ -27,7 +27,7 @@ table, no schedule and no process: the host composes it at its composition root.
 | `registry.packs` | a prompt pack as one artifact with one identity, `pack_sha` (sha256 over the pack's file bytes in a fixed order); an `agent.yaml` snapshot and output schema drift-checked at load | `evals` (grader dataset, AgentSpec) |
 | `registry.configs` | a pack-contributed `content_config` (platform-kit's pack loader) as the loader's arguments | — |
 | `contract` | the CONTENT contract: its id, `CONTENT_CONTRACT`, `SPEAKS` (what a host passes the pack loader), `KINDS`, `check()`, and its own append-only ledger (`python -m content_data.contract surface\|verify`) | — |
-| `claims` | the claim WRITER (contract 1.1): `ClaimProducer` (kind `content_claim_producer`), `ClaimBatch` / `ClaimDraft` / `Evidence`, `write_claims(producer, batch, write=)` (idempotent, refusals counted by reason and the unit marked degraded), `voice_id`, `Window.nightly`, `parity_multiset` | — |
+| `claims` | the claim WRITER (contract 1.1): `ClaimProducer` (kind `content_claim_producer`), `ClaimBatch` / `ClaimDraft` / `Evidence`, `write_claims(producer, batch, write=)` (idempotent, refusals counted by reason and the unit marked degraded; 1.6: declared `abstains` split out as `ClaimRun.abstained`, an undeclared one degrades the run), `valid_abstain`, `voice_id`, `Window.nightly`, `parity_multiset` | — |
 | `resolvers` | the claim RESOLVER (contract 1.2): `ClaimResolver` (kind `content_claim_resolver`, one per (route, kind), `ANY_KIND`, `give_up`), `DueClaim` / `Resolved`, `ResolverIndex` (overlaps refused), `resolve_with(index, claim, ports=, known_by=)`: a known route with no rule is `na`, an unknown route or a raise stays queued and degrades the unit | — |
 | `entities` | the entity RESOLVER (contract 1.3): `EntityResolver` (kind `content_entity_resolver`, one per axis, its refusal `reasons` declared), `Entity` / `Refused`, `EntityIndex` (overlaps refused), `resolve_entity(index, axis, mention, context=, as_of=)` (a raise, an undeclared reason or a bad answer is a counted refusal and degrades the unit), `tally`, `parity` (a blind pair is never equal) | — |
 | `golden` | the golden hand-off (contract 1.4): `Golden(output, prepare=None, extra=None, role=None)` per prompt pack, carried on `PromptPacks.golden`; `golden_index(contributions)` joins them into one pack id -> Golden map (a pack id claimed twice raises `GoldenOverlap`), `golden_errors` | — |
@@ -71,7 +71,8 @@ further kind enters in the MINOR whose adoption step first uses it: 1.1 adds
 `content_claim_resolver` (a `resolvers.ClaimResolver`, handed a `DueClaim`, returning a `Resolved`); 1.3 adds
 `content_entity_resolver` (an `entities.EntityResolver`, returning an `Entity` or a `Refused`); 1.4 adds `PromptPacks.golden`
 (the golden harness's hand-off per prompt pack, a defaulted field, so no new kind); 1.5 adds `content_market_actions`
-(a `market.MarketActions`: a pack's work-market producers). A pack that contributes a
+(a `market.MarketActions`: a pack's work-market producers); 1.6 adds `ClaimProducer.abstains`
+(the declared abstention names, a defaulted field, so no new kind). A pack that contributes a
 `content_*` kind must pin `content` in its manifest (`check` refuses it otherwise, and refuses a pin
 older than the kind). A minor only adds (a kind whose `since` is that minor, a defaulted field
 APPENDED to a value type); anything else -- a class swapped, a field moved, re-typed or

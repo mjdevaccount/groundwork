@@ -53,6 +53,14 @@ Added in 1.5 (strangler step S5b, work-market producers):
                            to its dispatcher with `market.market_builtins`. `check` refuses a
                            module with no callable hook, and one module contributed twice
 
+Added in 1.6 (strangler step S5c-1, the grounding counter), no new kind:
+
+    content_claim_producer gains `abstains` (the abstention names its counts may carry), a
+                           DEFAULTED field appended. `claims.write_claims` splits the declared
+                           counts out as `ClaimRun.abstained` and marks a run degraded when a count
+                           key says abstain but is not declared. `check` refuses a name that is
+                           not an abstention name (`claims.valid_abstain`) and a name declared twice
+
 VALUE TYPES A KIND HANDS OVER are contract too. A `ClaimProducer` returns a `ClaimBatch` of
 `ClaimDraft`s holding `Evidence`: a field moved in any of them breaks every producer exactly as
 one moved in the kind would, so the ledger records them under `values` (the same shape rule).
@@ -122,7 +130,7 @@ __all__ = [
 
 #: the contract's id: the key a pack's manifest pins it under, and the host's `contracts=` key
 CONTRACT_ID = "content"
-CONTENT_CONTRACT: ContractVersion = ContractVersion(1, 5)
+CONTENT_CONTRACT: ContractVersion = ContractVersion(1, 6)
 #: what a host passes the pack loader to speak this contract (`load_packs(contracts=SPEAKS)`)
 SPEAKS: Mapping[str, ContractVersion] = MappingProxyType({CONTRACT_ID: CONTENT_CONTRACT})
 #: every kind of this contract starts with it; a `content_*` kind not in KINDS is refused
@@ -257,6 +265,11 @@ def _check_producer(key: Key, p: claims.ClaimProducer, pack: str) -> None:
         raise _refusal(key, pack, "declares no claim kinds")
     if not callable(p.claims):
         raise _refusal(key, pack, "claims is not callable")
+    bad = sorted({a for a in p.abstains if not (isinstance(a, str) and claims.valid_abstain(a))}, key=repr)
+    if bad:
+        raise _refusal(key, pack, f"abstains {bad} are not abstention names (snake_case, `abstain` a part)")
+    if len(set(p.abstains)) != len(p.abstains):
+        raise _refusal(key, pack, "declares an abstention name twice")
 
 
 def _check_resolver(key: Key, r: resolvers.ClaimResolver, pack: str) -> None:
