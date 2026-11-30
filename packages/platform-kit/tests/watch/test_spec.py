@@ -94,3 +94,15 @@ def test_specs_is_a_copy() -> None:
     reg.register(spec("t-1", None))
     reg.specs().clear()
     assert len(reg) == 1
+
+
+def test_a_spec_is_a_pack_contribution_its_name_the_id() -> None:
+    """A pack hands a detector to its host as a `pack_contracts` Contribution (`kind` + `name`): the
+    loader refuses anything else, so a spec must BE one. A host's own keeps the default kind."""
+    pack_contracts = pytest.importorskip("pack_contracts.hooks")
+    own = spec("queue-stalled", None)
+    assert (own.kind, own.name) == ("watchdog", "queue-stalled")
+    assert isinstance(own, pack_contracts.Contribution)
+    assert pack_contracts.contribution_key(spec("t-6", None, kind="content_probe")) == ("content_probe", "t-6")
+    with pytest.raises(ValueError, match="kind ''"):
+        spec("t-7", None, kind="")

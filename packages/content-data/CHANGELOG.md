@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- The CONTENT contract 1.10 (a minor, no new kind): `content_probe`'s `WatchdogSpec` gains `kind`
+  and a `name` property (platform-kit 0.8.0), so a contributed probe crosses the pack loader. 1.9's
+  spec had neither and `platform_kit.packs` refused every one; the 1.9 tests built the pack report
+  by hand and never crossed the loader. `probe_errors` refuses a spec whose `kind` is not
+  `content_probe`. Released as 0.16.0 once platform-kit 0.8.0 is tagged and pinned.
+- `test_pack_loader_conformance`: one synthetic pack contributes a sample of EVERY kind in `KINDS`
+  through `platform_kit.packs.survey` (installed-shape manifest + pluggy plugin), then `check`. A
+  kind added without a sample, or one the loader refuses, fails here before any host meets it.
+
 ## [0.15.0]
 
 ### Added
