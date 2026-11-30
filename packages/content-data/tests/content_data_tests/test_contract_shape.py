@@ -64,8 +64,14 @@ def test_a_value_shape_records_class_frozen_and_ordered_fields() -> None:
 
 @pytest.mark.parametrize(
     "default",
-    [field(default=Path("/r")), field(default_factory=set), field(default_factory=object), field(default=(1, [2]))],
-    ids=["path-repr-is-per-os", "set-repr-is-per-seed", "object-repr-is-an-address", "nested-list"],
+    [
+        field(default=Path("/r")),
+        field(default_factory=set),
+        field(default_factory=object),
+        field(default=(1, [2])),
+        field(default_factory=lambda: {"b": 1, "a": 2}),
+    ],
+    ids=["path-repr-is-per-os", "set-repr-is-per-seed", "object-repr-is-an-address", "nested-list", "filled-dict"],
 )
 def test_a_default_with_no_stable_repr_is_refused(default: Any) -> None:
     @dataclass(frozen=True)
@@ -74,6 +80,18 @@ def test_a_default_with_no_stable_repr_is_refused(default: Any) -> None:
 
     with pytest.raises(ValueError, match=r"Odd\.x: default .* is not a stable literal"):
         shape_surface(Odd)
+
+
+@pytest.mark.parametrize(("factory", "text"), [(dict, "{}"), (list, "[]")], ids=["dict", "list"])
+def test_an_empty_container_from_a_factory_is_a_stable_default(factory: type, text: str) -> None:
+    """`Probe.metrics` (content 1.9's value type) defaults to `{}`: an EMPTY container's repr is the
+    same on every platform, process and seed, so it is recorded; a filled one is still refused."""
+
+    @dataclass(frozen=True)
+    class Bag:
+        x: object = field(default_factory=factory)
+
+    assert shape_surface(Bag)["value"]["fields"][0]["default"] == text
 
 
 def test_a_protocol_shape_records_class_and_members() -> None:

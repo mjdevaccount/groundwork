@@ -6,6 +6,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.15.0]
+
+### Added
+
+- The CONTENT contract 1.9 (a minor: only adds; strangler step S6, a pack's detectors as data). New
+  kind `content_probe`: a `platform_kit.watch.spec.WatchdogSpec` whose id is the contribution's key.
+  The watchdog contract already IS the declaration (closed status vocabulary, p2/p3 only,
+  observe-only, `watches` refs), so the kind adds no second spelling of it; the host registers every
+  contribution in its one `WatchRegistry`, so runner, dedup memory and pager are shared.
+- `content_data.probes`: `PROBE`, `probe_errors(spec)` (an id that is not a kebab-case slug, no
+  description, no callable probe), and `WatchdogSpec`, `Probe`, `Status` re-exported so a pack
+  imports one package. `check` refuses a spec whose id is not its key's name. The owner and
+  `watches` kinds are the HOST's vocabulary and stay with its registry (proven by a test).
+- `Probe` (what a probe returns) is recorded in the ledger's `values`.
+
+### Changed
+
+- `CONTENT_CONTRACT` / `SPEAKS` are 1.9. A pack pinning `content = "1.0"` to `"1.8"` still loads.
+- `contract_shape`: an EMPTY dict or list from a `default_factory` is a stable default (`{}` / `[]`
+  on every platform, process and seed), which `Probe.metrics` needs; a filled one is still refused.
+
 ## [0.14.1]
 
 ### Fixed

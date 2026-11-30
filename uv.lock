@@ -626,7 +626,7 @@ wheels = [
 
 [[package]]
 name = "content-data"
-version = "0.14.1"
+version = "0.15.0"
 source = { editable = "packages/content-data" }
 dependencies = [
     { name = "llm-ports" },

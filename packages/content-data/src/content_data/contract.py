@@ -78,11 +78,21 @@ Added in 1.8 (strangler step S6 prep, C7 "generics first": publisher as data):
                            prompt-pack contribution, an override the root does not ship, two
                            colliding voice prefixes and a binding to an undeclared source kind
 
+Added in 1.9 (strangler step S6, a pack's detectors as data):
+
+    content_probe          `platform_kit.watch.spec.WatchdogSpec` (re-exported by `probes`): one
+                           absence detector the pack owns; the host registers every one in its
+                           watch registry beside its own, so the runner, dedup and pager are
+                           shared. `check` refuses a spec whose id is not its key's name or not a
+                           kebab-case slug, one with no description, and one with no callable
+                           probe; the owner and `watches` kinds are the host's vocabulary
+
 VALUE TYPES A KIND HANDS OVER are contract too. A `ClaimProducer` returns a `ClaimBatch` of
 `ClaimDraft`s holding `Evidence`: a field moved in any of them breaks every producer exactly as
 one moved in the kind would, so the ledger records them under `values` (the same shape rule).
 A `ClaimResolver` is handed a `DueClaim` and returns a `Resolved` (1.2). An `EntityResolver`
-returns an `Entity` or a `Refused` (1.3). A `LoopSpec` holds `Slot`s (1.7).
+returns an `Entity` or a `Refused` (1.3). A `LoopSpec` holds `Slot`s (1.7). A probe returns a
+`Probe` (1.9).
 
 NO TIER IN THE LEDGER (yet). The design names kinds both proofs need "core" and kinds only the deep
 pack needs "optional"; the contract itself forces no pack to provide any kind (depth IS the set a
@@ -118,7 +128,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Protocol, cast, runtime_checkable
 
-from content_data import claims, entities, golden, loops, market, publishers, resolvers
+from content_data import claims, entities, golden, loops, market, probes, publishers, resolvers
 from content_data.contract_shape import shape_errors, shape_surface
 from content_data.registry import configs, plugins
 from content_data.registry.loader import ContentRegistryError
@@ -147,7 +157,7 @@ __all__ = [
 
 #: the contract's id: the key a pack's manifest pins it under, and the host's `contracts=` key
 CONTRACT_ID = "content"
-CONTENT_CONTRACT: ContractVersion = ContractVersion(1, 8)
+CONTENT_CONTRACT: ContractVersion = ContractVersion(1, 9)
 #: what a host passes the pack loader to speak this contract (`load_packs(contracts=SPEAKS)`)
 SPEAKS: Mapping[str, ContractVersion] = MappingProxyType({CONTRACT_ID: CONTENT_CONTRACT})
 #: every kind of this contract starts with it; a `content_*` kind not in KINDS is refused
@@ -179,13 +189,14 @@ KINDS: Mapping[str, Kind] = MappingProxyType(
             Kind(market.MARKET_ACTIONS, ContractVersion(1, 5), market.MarketActions),
             Kind(loops.LEARNING_LOOP, ContractVersion(1, 7), loops.LoopSpec),
             Kind(publishers.PUBLISHER, ContractVersion(1, 8), publishers.Publisher),
+            Kind(probes.PROBE, ContractVersion(1, 9), probes.WatchdogSpec),
         )
     }
 )
 #: the value types a kind hands over (a kind's return values), recorded like a kind's own shape
 VALUES: tuple[type, ...] = (
     claims.ClaimBatch, claims.ClaimDraft, claims.Evidence, resolvers.DueClaim, resolvers.Resolved,
-    entities.Entity, entities.Refused, golden.Golden, loops.Slot,
+    entities.Entity, entities.Refused, golden.Golden, loops.Slot, probes.Probe,
 )  # fmt: skip
 
 
@@ -278,6 +289,12 @@ def _check_publisher(key: Key, p: publishers.Publisher, pack: str) -> None:
         raise _refusal(key, pack, "; ".join(errors))
 
 
+def _check_probe(key: Key, spec: probes.WatchdogSpec, pack: str) -> None:
+    errors = [f"names probe {spec.id!r}"] if spec.id != key[1] else probes.probe_errors(spec)
+    if errors:
+        raise _refusal(key, pack, "; ".join(errors))
+
+
 def _publisher_refs(out: Mapping[str, Mapping[str, object]], owner: Mapping[Key, str]) -> None:
     """Every publisher's references resolve and no two voice prefixes collide, across packs."""
     found = out.get(publishers.PUBLISHER, {})
@@ -357,6 +374,7 @@ _KIND_CHECKS: tuple[tuple[type, Callable[[Key, Any, str], None]], ...] = (
     (market.MarketActions, _check_market),
     (loops.LoopSpec, _check_loop),
     (publishers.Publisher, _check_publisher),
+    (probes.WatchdogSpec, _check_probe),
     (plugins.PromptPacks, _check_prompt_packs),
 )
 
@@ -383,8 +401,9 @@ def check(report: PackReport) -> dict[str, dict[str, object]]:
     satisfy or that predates the kind, a contribution that is not its kind's type or fails its
     kind's checks, two resolvers that settle one (route, kind), two entity resolvers on one
     axis, one pack id with golden entries from two contributions, one market-actions module
-    contributed twice, a learning loop whose id is not its key's name, and a publisher whose
-    references do not resolve or whose voice prefix collides with another's."""
+    contributed twice, a learning loop whose id is not its key's name, a publisher whose
+    references do not resolve or whose voice prefix collides with another's, and a probe whose id
+    is not its key's name or that cannot evaluate."""
     out: dict[str, dict[str, object]] = {}
     for key, thing in sorted(report.contributions.items(), key=lambda kv: kv[0]):
         if not key[0].startswith(PREFIX):

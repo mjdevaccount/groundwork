@@ -5404,6 +5404,1081 @@
           }
         }
       }
+    },
+    {
+      "contract": "1.9",
+      "id": "content",
+      "kinds": {
+        "content_claim_producer": {
+          "since": "1.1",
+          "shape": {
+            "class": "content_data.claims.ClaimProducer",
+            "value": {
+              "frozen": true,
+              "eq": true,
+              "fields": [
+                {
+                  "name": "name",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "voice_prefix",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "kinds",
+                  "annotation": "tuple[str, ...]",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "claims",
+                  "annotation": "collections.abc.Callable[..., collections.abc.Awaitable[content_data.claims.ClaimBatch]]",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "kind",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "'content_claim_producer'"
+                },
+                {
+                  "name": "abstains",
+                  "annotation": "tuple[str, ...]",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "()"
+                }
+              ]
+            }
+          }
+        },
+        "content_claim_resolver": {
+          "since": "1.2",
+          "shape": {
+            "class": "content_data.resolvers.ClaimResolver",
+            "value": {
+              "frozen": true,
+              "eq": true,
+              "fields": [
+                {
+                  "name": "name",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "routes",
+                  "annotation": "tuple[str, ...]",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "kinds",
+                  "annotation": "tuple[str, ...]",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "resolve",
+                  "annotation": "collections.abc.Callable[..., collections.abc.Awaitable[content_data.resolvers.Resolved | None]]",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "give_up",
+                  "annotation": "datetime.timedelta | None",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "None"
+                },
+                {
+                  "name": "kind",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "'content_claim_resolver'"
+                }
+              ]
+            }
+          }
+        },
+        "content_config": {
+          "since": "1.0",
+          "shape": {
+            "class": "content_data.registry.configs.ContentConfig",
+            "protocol": {
+              "builtins": "property -> Sequence[tuple[str, object]]",
+              "content_yaml": "property -> Path",
+              "kind": "property -> str",
+              "name": "property -> str",
+              "source_model": "property -> type[SourceBase]"
+            }
+          }
+        },
+        "content_entity_resolver": {
+          "since": "1.3",
+          "shape": {
+            "class": "content_data.entities.EntityResolver",
+            "value": {
+              "frozen": true,
+              "eq": true,
+              "fields": [
+                {
+                  "name": "name",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "axis",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "reasons",
+                  "annotation": "tuple[str, ...]",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "resolve",
+                  "annotation": "collections.abc.Callable[..., content_data.entities.Entity | content_data.entities.Refused]",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "kind",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "'content_entity_resolver'"
+                }
+              ]
+            }
+          }
+        },
+        "content_learning_loop": {
+          "since": "1.7",
+          "shape": {
+            "class": "content_data.loops.LoopSpec",
+            "value": {
+              "frozen": true,
+              "eq": true,
+              "fields": [
+                {
+                  "name": "id",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "title",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "domain",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "status",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "predict",
+                  "annotation": "content_data.loops.Slot",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "resolve",
+                  "annotation": "content_data.loops.Slot | None",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "None"
+                },
+                {
+                  "name": "score",
+                  "annotation": "content_data.loops.Slot | None",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "None"
+                },
+                {
+                  "name": "consume",
+                  "annotation": "content_data.loops.Slot | None",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "None"
+                },
+                {
+                  "name": "surface",
+                  "annotation": "content_data.loops.Slot | None",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "None"
+                },
+                {
+                  "name": "cadence_h",
+                  "annotation": "float | None",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "None"
+                },
+                {
+                  "name": "session_paced",
+                  "annotation": "bool",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "False"
+                },
+                {
+                  "name": "owner",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "'service'"
+                },
+                {
+                  "name": "notes",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "''"
+                },
+                {
+                  "name": "tables",
+                  "annotation": "tuple[str, ...]",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "()"
+                },
+                {
+                  "name": "kind",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "'content_learning_loop'"
+                }
+              ]
+            }
+          }
+        },
+        "content_market_actions": {
+          "since": "1.5",
+          "shape": {
+            "class": "content_data.market.MarketActions",
+            "value": {
+              "frozen": true,
+              "eq": true,
+              "fields": [
+                {
+                  "name": "name",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "module",
+                  "annotation": "object",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "kind",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "'content_market_actions'"
+                }
+              ]
+            }
+          }
+        },
+        "content_probe": {
+          "since": "1.9",
+          "shape": {
+            "class": "platform_kit.watch.spec.WatchdogSpec",
+            "value": {
+              "frozen": true,
+              "eq": true,
+              "fields": [
+                {
+                  "name": "id",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "description",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "owner",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "severity",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "market_gated",
+                  "annotation": "bool",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "probe",
+                  "annotation": "collections.abc.Callable[..., collections.abc.Awaitable[platform_kit.watch.spec.Probe]] | None",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "title",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "''"
+                },
+                {
+                  "name": "ntfy_severity",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "''"
+                },
+                {
+                  "name": "tags",
+                  "annotation": "tuple[str, ...]",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "('rotating_light',)"
+                },
+                {
+                  "name": "observe_only",
+                  "annotation": "bool",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "False"
+                },
+                {
+                  "name": "watches",
+                  "annotation": "tuple[str, ...]",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "()"
+                }
+              ]
+            }
+          }
+        },
+        "content_prompt_packs": {
+          "since": "1.0",
+          "shape": {
+            "class": "content_data.registry.plugins.PromptPacks",
+            "value": {
+              "frozen": true,
+              "eq": true,
+              "fields": [
+                {
+                  "name": "name",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "root",
+                  "annotation": "pathlib.Path",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "kind",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "'content_prompt_packs'"
+                },
+                {
+                  "name": "golden",
+                  "annotation": "collections.abc.Mapping[str, content_data.golden.Golden] | None",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "None"
+                }
+              ]
+            }
+          }
+        },
+        "content_publisher": {
+          "since": "1.8",
+          "shape": {
+            "class": "content_data.publishers.Publisher",
+            "value": {
+              "frozen": true,
+              "eq": true,
+              "fields": [
+                {
+                  "name": "name",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "voice_prefix",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "prompt_root",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "prompt_overrides",
+                  "annotation": "collections.abc.Mapping[str, str]",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "branding",
+                  "annotation": "collections.abc.Mapping[str, str]",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "source_binding",
+                  "annotation": "str | None",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "None"
+                },
+                {
+                  "name": "kind",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "'content_publisher'"
+                }
+              ]
+            }
+          }
+        },
+        "content_source_kind": {
+          "since": "1.0",
+          "shape": {
+            "class": "content_data.registry.plugins.SourceKind",
+            "value": {
+              "frozen": true,
+              "eq": true,
+              "fields": [
+                {
+                  "name": "name",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "attributes",
+                  "annotation": "type[pydantic.main.BaseModel]",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "transport",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": true
+                },
+                {
+                  "name": "normalize",
+                  "annotation": "collections.abc.Callable[..., typing.Any] | None",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "None"
+                },
+                {
+                  "name": "plugin",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "''"
+                },
+                {
+                  "name": "kind",
+                  "annotation": "str",
+                  "init": true,
+                  "kw_only": false,
+                  "required": false,
+                  "default": "'content_source_kind'"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "values": {
+        "ClaimBatch": {
+          "class": "content_data.claims.ClaimBatch",
+          "value": {
+            "frozen": true,
+            "eq": true,
+            "fields": [
+              {
+                "name": "rows",
+                "annotation": "int",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "drafts",
+                "annotation": "tuple[content_data.claims.ClaimDraft, ...]",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "counts",
+                "annotation": "collections.abc.Mapping[str, int]",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              }
+            ]
+          }
+        },
+        "ClaimDraft": {
+          "class": "content_data.claims.ClaimDraft",
+          "value": {
+            "frozen": true,
+            "eq": true,
+            "fields": [
+              {
+                "name": "author",
+                "annotation": "str",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "subject",
+                "annotation": "str",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "kind",
+                "annotation": "str",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "asserted_at",
+                "annotation": "datetime.datetime",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "horizon",
+                "annotation": "datetime.timedelta",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "key",
+                "annotation": "str",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "statement",
+                "annotation": "str",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "evidence",
+                "annotation": "tuple[content_data.claims.Evidence, ...]",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "value",
+                "annotation": "float | None",
+                "init": true,
+                "kw_only": false,
+                "required": false,
+                "default": "None"
+              },
+              {
+                "name": "value_text",
+                "annotation": "str | None",
+                "init": true,
+                "kw_only": false,
+                "required": false,
+                "default": "None"
+              },
+              {
+                "name": "hedge",
+                "annotation": "str | None",
+                "init": true,
+                "kw_only": false,
+                "required": false,
+                "default": "None"
+              },
+              {
+                "name": "extracted_by",
+                "annotation": "str | None",
+                "init": true,
+                "kw_only": false,
+                "required": false,
+                "default": "None"
+              }
+            ]
+          }
+        },
+        "DueClaim": {
+          "class": "content_data.resolvers.DueClaim",
+          "value": {
+            "frozen": true,
+            "eq": true,
+            "fields": [
+              {
+                "name": "claim_id",
+                "annotation": "str",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "route",
+                "annotation": "str",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "subject",
+                "annotation": "str",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "kind",
+                "annotation": "str",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "asserted_at",
+                "annotation": "datetime.datetime",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "horizon",
+                "annotation": "datetime.timedelta",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "value",
+                "annotation": "float | None",
+                "init": true,
+                "kw_only": false,
+                "required": false,
+                "default": "None"
+              },
+              {
+                "name": "value_text",
+                "annotation": "str | None",
+                "init": true,
+                "kw_only": false,
+                "required": false,
+                "default": "None"
+              },
+              {
+                "name": "p",
+                "annotation": "float | None",
+                "init": true,
+                "kw_only": false,
+                "required": false,
+                "default": "None"
+              },
+              {
+                "name": "evidence",
+                "annotation": "tuple[collections.abc.Mapping[str, object], ...]",
+                "init": true,
+                "kw_only": false,
+                "required": false,
+                "default": "()"
+              },
+              {
+                "name": "detail",
+                "annotation": "tuple[tuple[str, object], ...]",
+                "init": true,
+                "kw_only": false,
+                "required": false,
+                "default": "()"
+              }
+            ]
+          }
+        },
+        "Entity": {
+          "class": "content_data.entities.Entity",
+          "value": {
+            "frozen": true,
+            "eq": true,
+            "fields": [
+              {
+                "name": "axis",
+                "annotation": "str",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "key",
+                "annotation": "str",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "display",
+                "annotation": "str | None",
+                "init": true,
+                "kw_only": false,
+                "required": false,
+                "default": "None"
+              }
+            ]
+          }
+        },
+        "Evidence": {
+          "class": "content_data.claims.Evidence",
+          "value": {
+            "frozen": true,
+            "eq": true,
+            "fields": [
+              {
+                "name": "source",
+                "annotation": "str",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "item",
+                "annotation": "str",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "quote",
+                "annotation": "str",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "detail",
+                "annotation": "tuple[tuple[str, object], ...]",
+                "init": true,
+                "kw_only": false,
+                "required": false,
+                "default": "()"
+              }
+            ]
+          }
+        },
+        "Golden": {
+          "class": "content_data.golden.Golden",
+          "value": {
+            "frozen": true,
+            "eq": true,
+            "fields": [
+              {
+                "name": "output",
+                "annotation": "collections.abc.Callable[[collections.abc.Mapping[str, typing.Any]], typing.Any]",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "prepare",
+                "annotation": "collections.abc.Callable[[collections.abc.Mapping[str, typing.Any]], collections.abc.Mapping[str, typing.Any]] | None",
+                "init": true,
+                "kw_only": false,
+                "required": false,
+                "default": "None"
+              },
+              {
+                "name": "extra",
+                "annotation": "collections.abc.Mapping[str, collections.abc.Callable[..., typing.Any]] | None",
+                "init": true,
+                "kw_only": false,
+                "required": false,
+                "default": "None"
+              },
+              {
+                "name": "role",
+                "annotation": "collections.abc.Callable[[], typing.Any] | None",
+                "init": true,
+                "kw_only": false,
+                "required": false,
+                "default": "None"
+              }
+            ]
+          }
+        },
+        "Probe": {
+          "class": "platform_kit.watch.spec.Probe",
+          "value": {
+            "frozen": true,
+            "eq": true,
+            "fields": [
+              {
+                "name": "status",
+                "annotation": "platform_kit.watch.spec.Status",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "detail",
+                "annotation": "str",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "metrics",
+                "annotation": "dict[str, typing.Any]",
+                "init": true,
+                "kw_only": false,
+                "required": false,
+                "default": "{}"
+              },
+              {
+                "name": "subjects",
+                "annotation": "dict[str, str]",
+                "init": true,
+                "kw_only": false,
+                "required": false,
+                "default": "{}"
+              }
+            ]
+          }
+        },
+        "Refused": {
+          "class": "content_data.entities.Refused",
+          "value": {
+            "frozen": true,
+            "eq": true,
+            "fields": [
+              {
+                "name": "axis",
+                "annotation": "str",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "reason",
+                "annotation": "str",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              }
+            ]
+          }
+        },
+        "Resolved": {
+          "class": "content_data.resolvers.Resolved",
+          "value": {
+            "frozen": true,
+            "eq": true,
+            "fields": [
+              {
+                "name": "outcome",
+                "annotation": "str",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "matched",
+                "annotation": "bool | None",
+                "init": true,
+                "kw_only": false,
+                "required": false,
+                "default": "None"
+              },
+              {
+                "name": "detail",
+                "annotation": "tuple[tuple[str, object], ...]",
+                "init": true,
+                "kw_only": false,
+                "required": false,
+                "default": "()"
+              }
+            ]
+          }
+        },
+        "Slot": {
+          "class": "content_data.loops.Slot",
+          "value": {
+            "frozen": true,
+            "eq": true,
+            "fields": [
+              {
+                "name": "where",
+                "annotation": "str",
+                "init": true,
+                "kw_only": false,
+                "required": true
+              },
+              {
+                "name": "table",
+                "annotation": "str | None",
+                "init": true,
+                "kw_only": false,
+                "required": false,
+                "default": "None"
+              },
+              {
+                "name": "ts_col",
+                "annotation": "str | None",
+                "init": true,
+                "kw_only": false,
+                "required": false,
+                "default": "None"
+              },
+              {
+                "name": "where_sql",
+                "annotation": "str | None",
+                "init": true,
+                "kw_only": false,
+                "required": false,
+                "default": "None"
+              },
+              {
+                "name": "trigger",
+                "annotation": "str | None",
+                "init": true,
+                "kw_only": false,
+                "required": false,
+                "default": "None"
+              },
+              {
+                "name": "note",
+                "annotation": "str",
+                "init": true,
+                "kw_only": false,
+                "required": false,
+                "default": "''"
+              }
+            ]
+          }
+        }
+      }
     }
   ]
 }
