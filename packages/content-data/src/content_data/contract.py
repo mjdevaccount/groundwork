@@ -69,6 +69,15 @@ Added in 1.7 (strangler step S3b, learning loops):
                            spec whose id is not its key's name, a slot that is not a Slot and an
                            empty title; one id from two packs is the loader's refusal
 
+Added in 1.8 (strangler step S6 prep, C7 "generics first": publisher as data):
+
+    content_publisher      `publishers.Publisher`: who a pack publishes AS -- its voice prefix,
+                           the prompt-pack contribution it runs (with per-publisher overrides),
+                           its branding strings and, from ingest on, its source kind. `check`
+                           refuses one whose name is not its key's name, a prompt root that is no
+                           prompt-pack contribution, an override the root does not ship, two
+                           colliding voice prefixes and a binding to an undeclared source kind
+
 VALUE TYPES A KIND HANDS OVER are contract too. A `ClaimProducer` returns a `ClaimBatch` of
 `ClaimDraft`s holding `Evidence`: a field moved in any of them breaks every producer exactly as
 one moved in the kind would, so the ledger records them under `values` (the same shape rule).
@@ -107,9 +116,9 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, cast, runtime_checkable
 
-from content_data import claims, entities, golden, loops, market, resolvers
+from content_data import claims, entities, golden, loops, market, publishers, resolvers
 from content_data.contract_shape import shape_errors, shape_surface
 from content_data.registry import configs, plugins
 from content_data.registry.loader import ContentRegistryError
@@ -138,7 +147,7 @@ __all__ = [
 
 #: the contract's id: the key a pack's manifest pins it under, and the host's `contracts=` key
 CONTRACT_ID = "content"
-CONTENT_CONTRACT: ContractVersion = ContractVersion(1, 7)
+CONTENT_CONTRACT: ContractVersion = ContractVersion(1, 8)
 #: what a host passes the pack loader to speak this contract (`load_packs(contracts=SPEAKS)`)
 SPEAKS: Mapping[str, ContractVersion] = MappingProxyType({CONTRACT_ID: CONTENT_CONTRACT})
 #: every kind of this contract starts with it; a `content_*` kind not in KINDS is refused
@@ -169,6 +178,7 @@ KINDS: Mapping[str, Kind] = MappingProxyType(
             Kind(entities.ENTITY_RESOLVER, ContractVersion(1, 3), entities.EntityResolver),
             Kind(market.MARKET_ACTIONS, ContractVersion(1, 5), market.MarketActions),
             Kind(loops.LEARNING_LOOP, ContractVersion(1, 7), loops.LoopSpec),
+            Kind(publishers.PUBLISHER, ContractVersion(1, 8), publishers.Publisher),
         )
     }
 )
@@ -262,6 +272,24 @@ def _check_loop(key: Key, spec: loops.LoopSpec, pack: str) -> None:
         raise _refusal(key, pack, "; ".join(errors))
 
 
+def _check_publisher(key: Key, p: publishers.Publisher, pack: str) -> None:
+    errors = [f"names publisher {p.name!r}"] if p.name != key[1] else publishers.publisher_errors(p)
+    if errors:
+        raise _refusal(key, pack, "; ".join(errors))
+
+
+def _publisher_refs(out: Mapping[str, Mapping[str, object]], owner: Mapping[Key, str]) -> None:
+    """Every publisher's references resolve and no two voice prefixes collide, across packs."""
+    found = out.get(publishers.PUBLISHER, {})
+    roots = {n: cast("plugins.PromptPacks", t).root for n, t in out.get(plugins.PROMPT_PACKS, {}).items()}
+    errors = publishers.publisher_errors_across(
+        (cast("publishers.Publisher", t) for t in found.values()), roots, out.get(plugins.SOURCE_KIND, {})
+    )
+    if errors:
+        packs = sorted({owner[(publishers.PUBLISHER, n)] for n in found})
+        raise ContentRegistryError(f"{publishers.PUBLISHER} (packs {packs}): " + "; ".join(errors))
+
+
 def _market_overlaps(found: Mapping[str, object], owner: Mapping[Key, str]) -> None:
     """One plugin module contributed twice is refused, across packs."""
     try:
@@ -328,6 +356,7 @@ _KIND_CHECKS: tuple[tuple[type, Callable[[Key, Any, str], None]], ...] = (
     (entities.EntityResolver, _check_entity_resolver),
     (market.MarketActions, _check_market),
     (loops.LoopSpec, _check_loop),
+    (publishers.Publisher, _check_publisher),
     (plugins.PromptPacks, _check_prompt_packs),
 )
 
@@ -354,7 +383,8 @@ def check(report: PackReport) -> dict[str, dict[str, object]]:
     satisfy or that predates the kind, a contribution that is not its kind's type or fails its
     kind's checks, two resolvers that settle one (route, kind), two entity resolvers on one
     axis, one pack id with golden entries from two contributions, one market-actions module
-    contributed twice, and a learning loop whose id is not its key's name."""
+    contributed twice, a learning loop whose id is not its key's name, and a publisher whose
+    references do not resolve or whose voice prefix collides with another's."""
     out: dict[str, dict[str, object]] = {}
     for key, thing in sorted(report.contributions.items(), key=lambda kv: kv[0]):
         if not key[0].startswith(PREFIX):
@@ -375,6 +405,7 @@ def check(report: PackReport) -> dict[str, dict[str, object]]:
     _entity_overlaps(out.get(entities.ENTITY_RESOLVER, {}), report.owner)
     _golden_overlaps(out.get(plugins.PROMPT_PACKS, {}), report.owner)
     _market_overlaps(out.get(market.MARKET_ACTIONS, {}), report.owner)
+    _publisher_refs(out, report.owner)
     return out
 
 
