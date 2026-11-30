@@ -4,6 +4,12 @@
     copy NAME ROOT SCRIPT_PATH [--check]     write a template into a tree (exit 1 = drift under --check)
     version   ENGINE                         the server's version
     schedules ENGINE                         every live schedule, one JSON object per line
+    schedule  ENGINE PATH                    one schedule as declared, its args read (JSON)
+    runnables ENGINE                         every deployed flow and script, one JSON object per line
+    runnable  ENGINE PATH (--flow|--script)  one deployed flow or script, its inputs read (JSON)
+    runs      ENGINE (--since ISO|--hours H) [--schedule PATH] [--runnable PATH] [--all-levels]
+                                             finished executions, newest start first, one per line
+    result    ENGINE RUN_ID                  a finished run's stored result (JSON)
     silent    ENGINE [--grace-min 30] [--prom PREFIX] [--allow-empty]
                                              enabled schedules with no queued firing, or an overdue one
     drift     ENGINE --tree DIR [--include PREFIX]...
@@ -29,7 +35,7 @@ import sys
 import traceback
 from datetime import UTC, datetime, timedelta
 
-from ..jobs import EngineBlind, LiveSchedule
+from ..jobs import EngineBlind, LiveSchedule, Run, Runnable, ScheduleSpec
 from ..jobs.judge import drift, prom_lines, silent
 from . import copy, names
 from .client import WindmillEngine
@@ -57,6 +63,27 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("--check", action="store_true", help="write nothing; exit 1 if the tree's copy differs")
     _engine_args(sub.add_parser("version", help="the server's version"))
     _engine_args(sub.add_parser("schedules", help="every live schedule, one JSON object per line"))
+    one = sub.add_parser("schedule", help="one schedule as declared, its args read")
+    _engine_args(one)
+    one.add_argument("path")
+    _engine_args(sub.add_parser("runnables", help="every deployed flow and script, one JSON object per line"))
+    r1 = sub.add_parser("runnable", help="one deployed flow or script, its inputs read")
+    _engine_args(r1)
+    r1.add_argument("path")
+    kind = r1.add_mutually_exclusive_group(required=True)
+    kind.add_argument("--flow", dest="is_flow", action="store_true")
+    kind.add_argument("--script", dest="is_flow", action="store_false")
+    rs = sub.add_parser("runs", help="finished executions, newest start first, one JSON object per line")
+    _engine_args(rs)
+    window = rs.add_mutually_exclusive_group(required=True)
+    window.add_argument("--since", metavar="ISO", help="runs started after this instant (with a timezone)")
+    window.add_argument("--hours", type=float, metavar="H", help="runs started in the last H hours")
+    rs.add_argument("--schedule", metavar="PATH", help="only the runs this schedule fired")
+    rs.add_argument("--runnable", metavar="PATH", help="only the runs of this flow or script")
+    rs.add_argument("--all-levels", action="store_true", help="include the steps of a flow (default: top level)")
+    res = sub.add_parser("result", help="a finished run's stored result")
+    _engine_args(res)
+    res.add_argument("run_id")
     s = sub.add_parser("silent", help="enabled schedules the engine is not going to fire")
     _engine_args(s)
     s.add_argument("--grace-min", type=float, default=30.0, help="minutes a queued firing may be overdue")
@@ -91,6 +118,76 @@ def _schedule_json(s: LiveSchedule) -> str:
         },
         sort_keys=True,
     )
+
+
+def _iso(value: datetime | None) -> str | None:
+    return value.isoformat() if value else None
+
+
+def _spec_json(spec: ScheduleSpec) -> str:
+    return json.dumps(
+        {
+            "path": spec.path,
+            "runnable": spec.runnable,
+            "is_flow": spec.is_flow,
+            "cron": spec.cron,
+            "timezone": spec.timezone,
+            "enabled": spec.enabled,
+            "args": None if spec.args is None else dict(spec.args),
+        },
+        sort_keys=True,
+    )
+
+
+def _runnable_json(r: Runnable) -> str:
+    inputs = None if r.inputs is None else {k: dict(v) for k, v in r.inputs.items()}
+    return json.dumps(
+        {"path": r.path, "is_flow": r.is_flow, "edited_at": _iso(r.edited_at), "inputs": inputs}, sort_keys=True
+    )
+
+
+def _run_json(r: Run) -> str:
+    return json.dumps(
+        {
+            "id": r.id,
+            "state": r.state,
+            "runnable": r.runnable,
+            "schedule": r.schedule,
+            "parent": r.parent,
+            "created_at": _iso(r.created_at),
+            "started_at": _iso(r.started_at),
+            "ended_at": _iso(r.ended_at),
+        },
+        sort_keys=True,
+    )
+
+
+def _since(a: argparse.Namespace) -> datetime:
+    if a.since is not None:
+        return datetime.fromisoformat(a.since)  # a naive one is refused by runs(): ValueError, exit 2
+    if not (math.isfinite(a.hours) and a.hours > 0):
+        raise ValueError("--hours must be a positive number")
+    return datetime.now(UTC) - timedelta(hours=a.hours)
+
+
+def _reads(a: argparse.Namespace, engine: WindmillEngine) -> list[str]:
+    """The plain reads: what to print, one line each."""
+    if a.cmd == "version":
+        return [engine.version()]
+    if a.cmd == "schedule":
+        return [_spec_json(engine.schedule(a.path))]
+    if a.cmd == "runnables":
+        return [_runnable_json(r) for r in engine.runnables()]
+    if a.cmd == "runnable":
+        return [_runnable_json(engine.runnable(a.path, is_flow=a.is_flow))]
+    if a.cmd == "runs":
+        got = engine.runs(since=_since(a), schedule=a.schedule, runnable=a.runnable, top_level=not a.all_levels)
+        return [_run_json(r) for r in got]
+    return [json.dumps(engine.result(a.run_id), sort_keys=True)]  # result
+
+
+#: the verbs that print what the engine answered and judge nothing: exit 0 or blind 2
+READS = frozenset({"version", "schedule", "runnables", "runnable", "runs", "result"})
 
 
 def _templates(a: argparse.Namespace) -> int:
@@ -131,8 +228,10 @@ def _engine(a: argparse.Namespace) -> int:
         raise ValueError(f"--grace-min must be a number of minutes from 0 to {MAX_GRACE_MIN}")
     token = _token(a)
     engine = WindmillEngine(a.base_url, a.workspace, token_source=lambda: token)
-    if a.cmd == "version":
-        print(engine.version())
+    if a.cmd in READS:
+        lines = _reads(a, engine)
+        if lines:
+            print("\n".join(lines))
         return 0
     live = engine.schedules()
     if a.cmd == "schedules":

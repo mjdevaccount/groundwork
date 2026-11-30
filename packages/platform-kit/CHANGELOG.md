@@ -6,6 +6,36 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.9.0]
+
+### Added
+
+- `platform_kit.jobs.Runnable`: a deployed script or flow (`path`, `is_flow`, `edited_at`) and the
+  inputs it declares (`inputs`, each input's schema; `None` when not read, `{}` when it declares
+  none), frozen.
+- Three `Engine` reads: `schedule(path)` (one schedule as declared, its `args` read: `{}`, never
+  `None`), `runnables()` (every deployed flow and script, `inputs` unread) and
+  `runnable(path, is_flow=)` (one, `inputs` read; an archived or draft-only one is `not_found`).
+  `runs()` takes `runnable=` (one runnable's runs). `FakeEngine` and `EngineConformance` cover all
+  of them; the suite runs against `WindmillEngine` too.
+- `WindmillEngine`: the reads above over `schedules/get`, `flows/list`, `scripts/list`,
+  `flows/get`, `scripts/get/p` (server 1.890 row shapes, read from its source), and
+  `variable(path)` (`variables/get_value`, adapter only: a non-string value is `bad_response`,
+  an error names the path, never the value).
+- CLI read verbs, each JSON, exit 0 or blind 2: `schedule PATH`, `runnables`,
+  `runnable PATH --flow|--script`, `runs --since ISO|--hours H [--schedule] [--runnable]
+  [--all-levels]`, `result RUN_ID`.
+
+### Changed
+
+- `Engine.runs()` returns EXECUTIONS only. `WindmillEngine` asks the server to leave out the jobs
+  it files under a runnable without running it (`NOT_EXECUTIONS`: lockfile resolutions, editor
+  previews, a deploy hook) through a negated `job_kinds`, so a new execution kind is still
+  counted. Before this, a runnable's history read through `runs()` could count a lockfile
+  resolution as its latest run.
+- The `Engine` protocol has four more members: an engine written against 0.8 no longer passes
+  `isinstance(x, Engine)` until it adds them.
+
 ## [0.8.0]
 
 ### Added
