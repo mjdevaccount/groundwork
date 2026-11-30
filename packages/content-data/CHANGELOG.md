@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.14.1]
+
+### Fixed
+
+- `api.LoopState.runs` is per stage (`dict[str, Any] | None`: each stage's last scheduled run, or
+  None), the shape a host's loop registry reports; 0.14.0 typed it `int`, which refused every real
+  row with a run trace.
+
 ## [0.14.0]
 
 ### Added
