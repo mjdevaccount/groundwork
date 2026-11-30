@@ -100,6 +100,16 @@ Added in 1.11 (strangler step S7, retrieval corpora as data):
                            not its key's name, no or malformed source tags, no label, and one
                            source tag claimed by two corpora, across packs
 
+Added in 1.12 (strangler step S8, item quality as data):
+
+    content_item_filter    `filters.ItemFilter`: a pack's item-quality rule over the sources it
+                           names -- a body `clean` and/or a `refuse(item, raw) -> reason` from a
+                           closed set of declared reasons; `filters.apply` runs them, and the
+                           conformance kit runs `apply` over a domain's synthetic fixtures. `check`
+                           refuses one whose name is not its key's name, no or malformed sources,
+                           neither refuse nor clean, a non-callable rule, and a refuse with no
+                           declared reasons
+
 VALUE TYPES A KIND HANDS OVER are contract too. A `ClaimProducer` returns a `ClaimBatch` of
 `ClaimDraft`s holding `Evidence`: a field moved in any of them breaks every producer exactly as
 one moved in the kind would, so the ledger records them under `values` (the same shape rule).
@@ -141,7 +151,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Protocol, cast, runtime_checkable
 
-from content_data import claims, entities, golden, loops, market, probes, publishers, resolvers
+from content_data import claims, entities, filters, golden, loops, market, probes, publishers, resolvers
 from content_data.contract_shape import shape_errors, shape_surface
 from content_data.rag import corpus
 from content_data.registry import configs, plugins
@@ -171,7 +181,7 @@ __all__ = [
 
 #: the contract's id: the key a pack's manifest pins it under, and the host's `contracts=` key
 CONTRACT_ID = "content"
-CONTENT_CONTRACT: ContractVersion = ContractVersion(1, 11)
+CONTENT_CONTRACT: ContractVersion = ContractVersion(1, 12)
 #: what a host passes the pack loader to speak this contract (`load_packs(contracts=SPEAKS)`)
 SPEAKS: Mapping[str, ContractVersion] = MappingProxyType({CONTRACT_ID: CONTENT_CONTRACT})
 #: every kind of this contract starts with it; a `content_*` kind not in KINDS is refused
@@ -205,13 +215,14 @@ KINDS: Mapping[str, Kind] = MappingProxyType(
             Kind(publishers.PUBLISHER, ContractVersion(1, 8), publishers.Publisher),
             Kind(probes.PROBE, ContractVersion(1, 9), probes.WatchdogSpec),
             Kind(corpus.RAG_CORPUS, ContractVersion(1, 11), corpus.RagCorpus),
+            Kind(filters.ITEM_FILTER, ContractVersion(1, 12), filters.ItemFilter),
         )
     }
 )
 #: the value types a kind hands over (a kind's return values), recorded like a kind's own shape
 VALUES: tuple[type, ...] = (
     claims.ClaimBatch, claims.ClaimDraft, claims.Evidence, resolvers.DueClaim, resolvers.Resolved,
-    entities.Entity, entities.Refused, golden.Golden, loops.Slot, probes.Probe,
+    entities.Entity, entities.Refused, golden.Golden, loops.Slot, probes.Probe, filters.FilterVerdict,
 )  # fmt: skip
 
 
@@ -316,6 +327,12 @@ def _check_corpus(key: Key, c: corpus.RagCorpus, pack: str) -> None:
         raise _refusal(key, pack, "; ".join(errors))
 
 
+def _check_filter(key: Key, f: filters.ItemFilter, pack: str) -> None:
+    errors = [f"names filter {f.name!r}"] if f.name != key[1] else filters.filter_errors(f)
+    if errors:
+        raise _refusal(key, pack, "; ".join(errors))
+
+
 def _corpus_overlaps(found: Mapping[str, object], owner: Mapping[Key, str]) -> None:
     """One store source tag claimed by two corpora is refused, across packs."""
     errors = corpus.corpus_errors_across(cast("corpus.RagCorpus", t) for t in found.values())
@@ -405,6 +422,7 @@ _KIND_CHECKS: tuple[tuple[type, Callable[[Key, Any, str], None]], ...] = (
     (publishers.Publisher, _check_publisher),
     (probes.WatchdogSpec, _check_probe),
     (corpus.RagCorpus, _check_corpus),
+    (filters.ItemFilter, _check_filter),
     (plugins.PromptPacks, _check_prompt_packs),
 )
 
@@ -433,8 +451,9 @@ def check(report: PackReport) -> dict[str, dict[str, object]]:
     axis, one pack id with golden entries from two contributions, one market-actions module
     contributed twice, a learning loop whose id is not its key's name, a publisher whose
     references do not resolve or whose voice prefix collides with another's, a probe whose id
-    is not its key's name or that cannot evaluate, and a rag corpus whose name is not its key's
-    name or that claims a source tag another corpus claims."""
+    is not its key's name or that cannot evaluate, a rag corpus whose name is not its key's
+    name or that claims a source tag another corpus claims, and an item filter whose name is not
+    its key's name or that breaks `filters.filter_errors`."""
     out: dict[str, dict[str, object]] = {}
     for key, thing in sorted(report.contributions.items(), key=lambda kv: kv[0]):
         if not key[0].startswith(PREFIX):

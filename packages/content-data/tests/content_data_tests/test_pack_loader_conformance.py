@@ -18,7 +18,7 @@ from typing import Any
 
 import pytest
 
-from content_data import claims, entities, loops, market, probes, publishers, resolvers
+from content_data import claims, entities, filters, loops, market, probes, publishers, resolvers
 from content_data.contract import CONTENT_CONTRACT, CONTRACT_ID, KINDS, SPEAKS, check
 from content_data.rag import corpus
 from content_data.registry import configs, plugins
@@ -99,6 +99,9 @@ def _samples(prompt_root: Path) -> dict[str, Callable[[], object]]:
             kind=probes.PROBE,
         ),
         corpus.RAG_CORPUS: lambda: corpus.RagCorpus("notes", ("notes", "notes_daily"), label="House notes"),
+        filters.ITEM_FILTER: lambda: filters.ItemFilter(
+            "notes-stub", ("notes",), reasons=("stub",), refuse=lambda i, r: None
+        ),
     }
 
 
