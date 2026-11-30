@@ -169,7 +169,7 @@ jobs:
           # database): the locked pytest job runs them. The lowest starlette predates anyio's
           # BlockingPortal move, a deprecation in a TEST import (TestClient) this package never makes.
           - package: platform-kit
-            extras: "[alertmanager,config,daemon,dlt,packs,plugins,service,sql]"
+            extras: "[alertmanager,config,daemon,dlt,packs,plugins,service,sql,windmill]"
             with: ./packages/primitives-kit ./packages/pack-contracts
             test_deps: aiosqlite asyncpg httpx pyyaml
             ignore_warning: "The anyio.abc.BlockingPortal alias is deprecated"
@@ -265,7 +265,7 @@ jobs:
       - run: uv venv
       - name: install platform-kit on 3.11
         run: |
-          uv pip install "./packages/platform-kit[alertmanager,config,daemon,dlt,plugins,service]" \
+          uv pip install "./packages/platform-kit[alertmanager,config,daemon,dlt,plugins,service,windmill]" \
             "pytest>=9.2" "pytest-asyncio>=1.4" aiosqlite asyncpg httpx2 pyyaml
       - run: uv pip list
       - name: pytest

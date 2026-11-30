@@ -6,6 +6,50 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.7.0]
+
+### Added
+
+- `platform_kit.jobs` (stdlib), the job-engine port: frozen `ScheduleSpec`, `LiveSchedule` (the
+  next queued firing and any pause the engine reports), `Run` (a closed state list: success,
+  failure, canceled, skipped), `EngineBlind` (unreachable, auth, not_found, http, bad_response,
+  truncated) and the `Engine` protocol: `schedules()`, `runs(since=, schedule=, top_level=)`,
+  `result()`, `version()`. Unknown args are `None`, never `{}`; a naive datetime raises.
+- `platform_kit.jobs.judge` (stdlib): `drift(declared, live)`, `silent(live, now, grace=)` and
+  `prom_lines(live, silences, now, prefix=)`. Silence is read from the engine's queue (an enabled,
+  unpaused schedule with no queued firing, or one older than `grace`, default 30 minutes), so a
+  schedule gated to one weekday is not a false alarm and no cron parser is needed.
+- `platform_kit.windmill.client` (stdlib): `WindmillEngine`, the port over Windmill's REST API
+  (`schedules/list` merged with the queued scheduled firings, `jobs/completed/list`,
+  `jobs_u/completed/get_result`, `/api/version`; query names from the server's OpenAPI). It runs on
+  `urllib` so a bare source checkout can call it; Windmill's `wmill` client was not wrapped because
+  it needs httpx, is untyped, raises a bare `Exception` for every failure and falls back to
+  environment variables when handed an empty token. The token is read from an injected source on
+  every request and never appears in an error. Conformance-read against the server's source at
+  1.890 (row shapes, ordering, paging); of the four reads, `wmill` 1.891.0 wraps only
+  `get_result` (the same path), so the listings follow the server, not the client. Every listing
+  is read in one request of 10000 rows, never paged (each is ordered by a column that moves while
+  it is read, with no tiebreak, so offset paging could skip a row), and is `truncated` when full.
+  Top level on the queue is asked of the server (`has_null_parent`; a queue row carries no
+  `parent_job`), and `is_flow_step` rows and re-queued running flows (`started_at` set) are
+  skipped. The schedule listing carries neither `args` (unknown, `None`) nor `paused_until`, so a
+  pause is read from `schedules/get/{path}` for each enabled schedule with no queued firing or one
+  due at read time -- the only schedules a pause can exempt from `silent()`. The reader needs a
+  workspace-wide token: a token scoped by schedule path gets a listing without its out-of-scope
+  schedules, so `silent()` would read clean over a partial set. Runs are one per id. A
+  redirect is never followed (a 3xx is `http`; the token never reaches another host), and an
+  answer that is not HTTP (`http.client.HTTPException`) is `bad_response`, never a traceback.
+- `platform_kit.windmill.tree` (`[windmill]`): `read_tree()`, the declared schedules of a
+  `wmill sync` tree. An absent or empty tree raises `TreeError`.
+- `platform_kit.testing.jobs`: `FakeEngine`, `World`, `sample_world()`, `raises()` and the
+  `EngineConformance` mixin, run here against both the fake and `WindmillEngine`.
+- `python -m platform_kit.windmill version|schedules|silent|drift`, with `--base-url`,
+  `--workspace` and `--token-env NAME` or `--token-stdin`: 0 clean, 1 findings, 2 blind, and
+  nothing on stdout when blind. `silent --prom PREFIX` prints the textfile. A workspace that lists
+  no schedule is blind under `silent` unless `--allow-empty`; `--grace-min` is bounded (0 to a
+  week); an unreadable tree file is blind; a crash is blind (2), never findings (1).
+- The `windmill` extra: `pyyaml>=6.0.1`.
+
 ## [0.6.0]
 
 ### Added

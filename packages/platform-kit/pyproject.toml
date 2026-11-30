@@ -1,11 +1,11 @@
 [project]
 name = "platform-kit"
-version = "0.6.0"
-description = "The general service platform: typed config knobs, a duplicate-guarded registry, a strict plugin loader, the push-notification pipeline and its quota-policy reader, the watchdog plane, a shared Postgres rate window, ingest lanes, a daemon run-loop kit, shipped Windmill step templates and a FastAPI service chassis."
+version = "0.7.0"
+description = "The general service platform: typed config knobs, a duplicate-guarded registry, a strict plugin loader, the push-notification pipeline and its quota-policy reader, the watchdog plane, a shared Postgres rate window, ingest lanes, a daemon run-loop kit, a job-engine port with a Windmill adapter, shipped Windmill step templates and a FastAPI service chassis."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
-keywords = ["config", "registry", "plugins", "packs", "notifications", "watchdog", "rate-limit", "fastapi", "ingest", "dlt", "daemon", "heartbeat", "retry", "windmill", "alertmanager"]
+keywords = ["config", "registry", "plugins", "packs", "notifications", "watchdog", "rate-limit", "fastapi", "ingest", "dlt", "daemon", "heartbeat", "retry", "windmill", "scheduler", "alertmanager"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Framework :: FastAPI",
@@ -66,6 +66,11 @@ alertmanager = ["pyyaml>=6.0.1"]
 # contention retry, on tenacity's backoff and stop rules. The heartbeat file and the requeue are the
 # standard library and import without it.
 daemon = ["tenacity>=9.0"]
+
+# platform_kit.windmill.tree: the declared schedules read out of a Windmill sync tree (YAML). The
+# job-engine port, its judges and the Windmill REST adapter are the standard library and import
+# without it (the CLI's `drift` alone exits 2 when it is missing).
+windmill = ["pyyaml>=6.0.1"]
 
 [project.scripts]
 platform-kit-notify = "platform_kit.notify.cli:main"

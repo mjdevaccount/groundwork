@@ -39,6 +39,7 @@ DECLARED: dict[str | None, set[str]] = {
     "dlt": {"dlt", "structlog"},
     "alertmanager": {"pyyaml"},
     "daemon": {"tenacity"},
+    "windmill": {"pyyaml"},
 }
 
 #: module path (relative to the package, "/"-separated, no ".py"; a trailing "/" = the subpackage) -> its extra
@@ -56,6 +57,7 @@ MODULE_EXTRA: dict[str, str] = {
     "notify/alertmanager": "alertmanager",
     "daemon/loop": "daemon",
     "daemon/contention": "daemon",
+    "windmill/tree": "windmill",
 }
 
 #: import root -> the distribution that installs it (a declared dependency, or the one that pulls it in)
@@ -84,7 +86,10 @@ TEMPLATE_DIR = "windmill/_templates/"
 #: A module-level import along one of these edges is still an offence.
 #: The check is SYNTACTIC: a function CALLED at module scope is not caught here; the fresh-interpreter
 #: probe `_CORE_PROBE` (which imports notify.cli and notify.alertmanager) is what catches that load.
-LAZY_EXTRA_EDGES: dict[str, frozenset[str]] = {"notify/cli": frozenset({"notify/alertmanager"})}
+LAZY_EXTRA_EDGES: dict[str, frozenset[str]] = {
+    "notify/cli": frozenset({"notify/alertmanager"}),
+    "windmill/__main__": frozenset({"windmill/tree"}),
+}
 
 #: the conformance suite is a test helper: it runs under the consumer's pytest, never in production
 TEST_HELPER_ROOTS: dict[str, frozenset[str]] = {"testing/plugin_conformance": frozenset({"pytest"})}
@@ -94,6 +99,8 @@ _CORE_PROBE = ["platform_kit", "platform_kit.registry", "platform_kit.stamp", "p
                "platform_kit.watch", "platform_kit.watch.runner",
                "platform_kit.watch.pager", "platform_kit.lanes", "platform_kit.lanes.spec",
                "platform_kit.lanes.gate", "platform_kit.lanes.freshness", "platform_kit.windmill",
+               "platform_kit.windmill.client", "platform_kit.windmill.__main__", "platform_kit.jobs",
+               "platform_kit.jobs.judge", "platform_kit.testing.jobs",
                "platform_kit.daemon", "platform_kit.daemon.heartbeat", "platform_kit.daemon.requeue"]  # fmt: skip
 
 

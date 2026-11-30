@@ -1,14 +1,52 @@
-"""`python -m platform_kit.windmill list | copy NAME ROOT SCRIPT_PATH [--check]` (exit 1 = drift under --check)."""
+"""`python -m platform_kit.windmill`: the shipped templates, and the engine reads for a shell caller.
+
+    list                                     the shipped template names
+    copy NAME ROOT SCRIPT_PATH [--check]     write a template into a tree (exit 1 = drift under --check)
+    version   ENGINE                         the server's version
+    schedules ENGINE                         every live schedule, one JSON object per line
+    silent    ENGINE [--grace-min 30] [--prom PREFIX] [--allow-empty]
+                                             enabled schedules with no queued firing, or an overdue one
+    drift     ENGINE --tree DIR [--include PREFIX]...
+                                             the tree's schedules vs the live ones   ([windmill] extra)
+
+ENGINE is `--base-url URL --workspace NAME` and the token, from `--token-env NAME` (the variable
+the caller chose) or `--token-stdin` (one line). The token never goes on argv.
+
+Exit: 0 clean · 1 findings · 2 blind (the engine could not be read, the token is missing, the tree
+is absent, empty or unreadable, `silent` found no schedule at all without `--allow-empty`, the
+extra is not installed, or the CLI itself crashed). Blind prints nothing on stdout, so a textfile
+written from `silent --prom` is never replaced by a verdict nobody read; the checked-timestamp
+series going stale is what an outside rule sees. Exit 1 is only ever a verdict: a crash is 2.
+"""
 
 from __future__ import annotations
 
 import argparse
+import json
+import math
+import os
 import sys
+import traceback
+from datetime import UTC, datetime, timedelta
 
+from ..jobs import EngineBlind, LiveSchedule
+from ..jobs.judge import drift, prom_lines, silent
 from . import copy, names
+from .client import WindmillEngine
+
+#: the longest overdue grace `silent` accepts: a week, in minutes
+MAX_GRACE_MIN = 7 * 24 * 60
 
 
-def main(argv: list[str] | None = None) -> int:
+def _engine_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--base-url", required=True, help="the server's base URL (the API is <URL>/api)")
+    p.add_argument("--workspace", required=True)
+    tok = p.add_mutually_exclusive_group(required=True)
+    tok.add_argument("--token-env", metavar="NAME", help="read the token from this environment variable")
+    tok.add_argument("--token-stdin", action="store_true", help="read the token from the first line of stdin")
+
+
+def _parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="python -m platform_kit.windmill")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("list", help="the shipped template names")
@@ -17,7 +55,45 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("root", help="the Windmill tree root (the directory holding u/, f/)")
     c.add_argument("script_path", help="the Windmill script path, e.g. u/admin/post_admin_run")
     c.add_argument("--check", action="store_true", help="write nothing; exit 1 if the tree's copy differs")
-    a = ap.parse_args(argv)
+    _engine_args(sub.add_parser("version", help="the server's version"))
+    _engine_args(sub.add_parser("schedules", help="every live schedule, one JSON object per line"))
+    s = sub.add_parser("silent", help="enabled schedules the engine is not going to fire")
+    _engine_args(s)
+    s.add_argument("--grace-min", type=float, default=30.0, help="minutes a queued firing may be overdue")
+    s.add_argument("--prom", metavar="PREFIX", help="print a Prometheus textfile with this metric prefix")
+    s.add_argument("--allow-empty", action="store_true", help="a workspace with no schedule is clean (default: blind)")
+    d = sub.add_parser("drift", help="the tree's schedules vs the live ones")
+    _engine_args(d)
+    d.add_argument("--tree", required=True, help="the sync tree root (the directory holding u/, f/)")
+    d.add_argument("--include", action="append", default=[], metavar="PREFIX", help="compare only these paths")
+    return ap
+
+
+def _token(a: argparse.Namespace) -> str:
+    if a.token_stdin:
+        return sys.stdin.readline().strip()
+    return os.environ.get(a.token_env, "")
+
+
+def _schedule_json(s: LiveSchedule) -> str:
+    spec = s.spec
+    return json.dumps(
+        {
+            "path": spec.path,
+            "runnable": spec.runnable,
+            "is_flow": spec.is_flow,
+            "cron": spec.cron,
+            "timezone": spec.timezone,
+            "enabled": spec.enabled,
+            "args": None if spec.args is None else dict(spec.args),
+            "next_at": s.next_at.isoformat() if s.next_at else None,
+            "paused_until": s.paused_until.isoformat() if s.paused_until else None,
+        },
+        sort_keys=True,
+    )
+
+
+def _templates(a: argparse.Namespace) -> int:
     if a.cmd == "list":
         print("\n".join(names()))
         return 0
@@ -29,6 +105,69 @@ def main(argv: list[str] | None = None) -> int:
     for p in changed:
         print(f"{'DRIFT' if a.check else 'wrote'} {p}")
     return 1 if (a.check and changed) else 0
+
+
+def _drift(a: argparse.Namespace, live: list[LiveSchedule]) -> int:
+    try:
+        from .tree import TreeError, read_tree
+    except ImportError as e:
+        print(f"platform_kit.windmill: drift needs the [windmill] extra ({e})", file=sys.stderr)
+        return 2
+    try:
+        declared = read_tree(a.tree, include=a.include)
+    except TreeError as e:
+        print(f"platform_kit.windmill: {e}", file=sys.stderr)
+        return 2
+    prefixes = tuple(a.include)
+    report = drift(declared, [s for s in live if not prefixes or s.path.startswith(prefixes)])
+    lines = [f"MISSING {p}" for p in report.missing] + [f"EXTRA {p}" for p in report.extra]
+    lines += [f"CHANGED {c.path} {c.field}: {c.declared!r} -> {c.live!r}" for c in report.changed]
+    print("\n".join(lines or [f"clean: {len(declared)} schedules"]))
+    return 0 if report.clean else 1
+
+
+def _engine(a: argparse.Namespace) -> int:
+    if a.cmd == "silent" and not (math.isfinite(a.grace_min) and 0 <= a.grace_min <= MAX_GRACE_MIN):
+        raise ValueError(f"--grace-min must be a number of minutes from 0 to {MAX_GRACE_MIN}")
+    token = _token(a)
+    engine = WindmillEngine(a.base_url, a.workspace, token_source=lambda: token)
+    if a.cmd == "version":
+        print(engine.version())
+        return 0
+    live = engine.schedules()
+    if a.cmd == "schedules":
+        print("\n".join(_schedule_json(s) for s in live))
+        return 0
+    if a.cmd == "drift":
+        return _drift(a, live)
+    if not live and not a.allow_empty:  # an empty workspace is an absence, like an empty tree
+        print("platform_kit.windmill: BLIND empty: the workspace lists no schedule", file=sys.stderr)
+        return 2
+    now = datetime.now(UTC)
+    quiet = silent(live, now, grace=timedelta(minutes=a.grace_min))
+    if a.prom:
+        print(prom_lines(live, quiet, now, prefix=a.prom), end="")
+    else:
+        enabled = sum(s.spec.enabled for s in live)
+        lines = [f"SILENT {q.path} {q.reason}{f' {q.next_at.isoformat()}' if q.next_at else ''}" for q in quiet]
+        print("\n".join(lines or [f"clean: {enabled} enabled schedules queued"]))
+    return 1 if quiet else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    a = _parser().parse_args(argv)
+    try:
+        return _templates(a) if a.cmd in ("list", "copy") else _engine(a)
+    except EngineBlind as e:
+        print(f"platform_kit.windmill: BLIND {e}", file=sys.stderr)
+        return 2
+    except ValueError as e:
+        print(f"platform_kit.windmill: {e}", file=sys.stderr)
+        return 2
+    except Exception:  # a crash did not finish looking: blind (2), never findings (1)
+        print("platform_kit.windmill: BLIND crashed", file=sys.stderr)
+        traceback.print_exc()
+        return 2
 
 
 if __name__ == "__main__":
