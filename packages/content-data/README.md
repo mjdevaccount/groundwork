@@ -41,6 +41,7 @@ table, no schedule and no process: the host composes it at its composition root.
 | `ports` | the `RunLedger` port and the once-per-process binding (`bind`, `ports`; unbound RAISES) | — |
 | `observe` | the report hook: the host installs a sink, the core reports `degraded(reason)` and `note(**attrs)` | — |
 | `mail.domain`, `mail.sources` | the `Email` row; a Gmail dlt source with a per-message SKIP / RETRY / FAIL policy | `gmail` |
+| `rag.corpus` | retrieval corpora as data (contract 1.11): `RagCorpus(name, sources, label, space=None)` (kind `content_rag_corpus`: the store source tags a corpus owns), `corpus_errors`, `corpus_errors_across` (one tag claimed by two corpora), `sources_of(corpora, *names)` (an unknown name raises), `owner_of_source` | — |
 | `rag.vectors` | an ok embed result as vectors (`EmbedError` otherwise) and pgvector's input literal | — |
 | `repositories.base` | `SqlRepository`: one session-bound base with four execute shapes | `db` |
 
@@ -78,7 +79,8 @@ further kind enters in the MINOR whose adoption step first uses it: 1.1 adds
 (the declared abstention names, a defaulted field, so no new kind); 1.7 adds `content_learning_loop`
 (a `loops.LoopSpec` of `loops.Slot`s: one learning loop declared as data); 1.8 adds `content_publisher`
 (a `publishers.Publisher`: who a pack publishes as, bound to its voice prefix, prompt root and branding); 1.9 adds `content_probe`
-(a `platform_kit.watch.spec.WatchdogSpec`, re-exported by `probes`: one absence detector the pack owns, registered in the host's watch registry beside its own). A pack that contributes a
+(a `platform_kit.watch.spec.WatchdogSpec`, re-exported by `probes`: one absence detector the pack owns, registered in the host's watch registry beside its own); 1.10 makes that spec a pack contribution (a field, no new kind); 1.11 adds `content_rag_corpus`
+(a `rag.corpus.RagCorpus`: the store source tags a pack's retrieval corpus owns; one tag claimed twice is refused). A pack that contributes a
 `content_*` kind must pin `content` in its manifest (`check` refuses it otherwise, and refuses a pin
 older than the kind). A minor only adds (a kind whose `since` is that minor, a defaulted field
 APPENDED to a value type); anything else -- a class swapped, a field moved, re-typed or

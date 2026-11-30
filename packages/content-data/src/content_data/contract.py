@@ -92,6 +92,14 @@ a `name` property (= id), so a contributed spec IS a `pack_contracts` Contributi
 pack loader (1.9's spec had neither, and the loader refused every one). A probe sets
 `kind="content_probe"`; `check` refuses any other kind
 
+Added in 1.11 (strangler step S7, retrieval corpora as data):
+
+    content_rag_corpus     `rag.corpus.RagCorpus`: the store source tags a pack's corpus owns, its
+                           display label and the embedding space it is served from; the host scopes
+                           a search with `rag.corpus.sources_of`. `check` refuses one whose name is
+                           not its key's name, no or malformed source tags, no label, and one
+                           source tag claimed by two corpora, across packs
+
 VALUE TYPES A KIND HANDS OVER are contract too. A `ClaimProducer` returns a `ClaimBatch` of
 `ClaimDraft`s holding `Evidence`: a field moved in any of them breaks every producer exactly as
 one moved in the kind would, so the ledger records them under `values` (the same shape rule).
@@ -135,6 +143,7 @@ from typing import TYPE_CHECKING, Any, Protocol, cast, runtime_checkable
 
 from content_data import claims, entities, golden, loops, market, probes, publishers, resolvers
 from content_data.contract_shape import shape_errors, shape_surface
+from content_data.rag import corpus
 from content_data.registry import configs, plugins
 from content_data.registry.loader import ContentRegistryError
 from pack_contracts.contract import ContractVersion, satisfies
@@ -162,7 +171,7 @@ __all__ = [
 
 #: the contract's id: the key a pack's manifest pins it under, and the host's `contracts=` key
 CONTRACT_ID = "content"
-CONTENT_CONTRACT: ContractVersion = ContractVersion(1, 10)
+CONTENT_CONTRACT: ContractVersion = ContractVersion(1, 11)
 #: what a host passes the pack loader to speak this contract (`load_packs(contracts=SPEAKS)`)
 SPEAKS: Mapping[str, ContractVersion] = MappingProxyType({CONTRACT_ID: CONTENT_CONTRACT})
 #: every kind of this contract starts with it; a `content_*` kind not in KINDS is refused
@@ -195,6 +204,7 @@ KINDS: Mapping[str, Kind] = MappingProxyType(
             Kind(loops.LEARNING_LOOP, ContractVersion(1, 7), loops.LoopSpec),
             Kind(publishers.PUBLISHER, ContractVersion(1, 8), publishers.Publisher),
             Kind(probes.PROBE, ContractVersion(1, 9), probes.WatchdogSpec),
+            Kind(corpus.RAG_CORPUS, ContractVersion(1, 11), corpus.RagCorpus),
         )
     }
 )
@@ -300,6 +310,20 @@ def _check_probe(key: Key, spec: probes.WatchdogSpec, pack: str) -> None:
         raise _refusal(key, pack, "; ".join(errors))
 
 
+def _check_corpus(key: Key, c: corpus.RagCorpus, pack: str) -> None:
+    errors = [f"names corpus {c.name!r}"] if c.name != key[1] else corpus.corpus_errors(c)
+    if errors:
+        raise _refusal(key, pack, "; ".join(errors))
+
+
+def _corpus_overlaps(found: Mapping[str, object], owner: Mapping[Key, str]) -> None:
+    """One store source tag claimed by two corpora is refused, across packs."""
+    errors = corpus.corpus_errors_across(cast("corpus.RagCorpus", t) for t in found.values())
+    if errors:
+        packs = sorted({owner[(corpus.RAG_CORPUS, n)] for n in found})
+        raise ContentRegistryError(f"{corpus.RAG_CORPUS} (packs {packs}): " + "; ".join(errors))
+
+
 def _publisher_refs(out: Mapping[str, Mapping[str, object]], owner: Mapping[Key, str]) -> None:
     """Every publisher's references resolve and no two voice prefixes collide, across packs."""
     found = out.get(publishers.PUBLISHER, {})
@@ -380,6 +404,7 @@ _KIND_CHECKS: tuple[tuple[type, Callable[[Key, Any, str], None]], ...] = (
     (loops.LoopSpec, _check_loop),
     (publishers.Publisher, _check_publisher),
     (probes.WatchdogSpec, _check_probe),
+    (corpus.RagCorpus, _check_corpus),
     (plugins.PromptPacks, _check_prompt_packs),
 )
 
@@ -407,8 +432,9 @@ def check(report: PackReport) -> dict[str, dict[str, object]]:
     kind's checks, two resolvers that settle one (route, kind), two entity resolvers on one
     axis, one pack id with golden entries from two contributions, one market-actions module
     contributed twice, a learning loop whose id is not its key's name, a publisher whose
-    references do not resolve or whose voice prefix collides with another's, and a probe whose id
-    is not its key's name or that cannot evaluate."""
+    references do not resolve or whose voice prefix collides with another's, a probe whose id
+    is not its key's name or that cannot evaluate, and a rag corpus whose name is not its key's
+    name or that claims a source tag another corpus claims."""
     out: dict[str, dict[str, object]] = {}
     for key, thing in sorted(report.contributions.items(), key=lambda kv: kv[0]):
         if not key[0].startswith(PREFIX):
@@ -430,6 +456,7 @@ def check(report: PackReport) -> dict[str, dict[str, object]]:
     _golden_overlaps(out.get(plugins.PROMPT_PACKS, {}), report.owner)
     _market_overlaps(out.get(market.MARKET_ACTIONS, {}), report.owner)
     _publisher_refs(out, report.owner)
+    _corpus_overlaps(out.get(corpus.RAG_CORPUS, {}), report.owner)
     return out
 
 
