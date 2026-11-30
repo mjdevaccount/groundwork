@@ -6,6 +6,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.13.0]
+
+### Added
+
+- The CONTENT contract 1.8 (a minor: only adds; the generics a core content API needs, publisher
+  as data). New kind `content_publisher`: `content_data.publishers.Publisher(name, voice_prefix,
+  prompt_root, prompt_overrides, branding, source_binding=None)` -- who a pack publishes AS. One
+  pack may declare several; a second publisher is configuration, not code.
+- `publisher_errors(p)`: a name that is not a slug, a voice prefix that is not dot-separated
+  `[a-z0-9-]` slugs (`claims.valid_prefix`), an empty prompt root, override or branding entries
+  that are not non-empty string pairs, an empty source binding.
+- `publisher_errors_across(publishers, prompt_roots, source_kinds)`; `check` holds the set to it at
+  boot: a `prompt_root` naming no `content_prompt_packs` contribution, an override id the root does
+  not ship (`<id>/pack.yaml`), two voice prefixes that collide (equal, or one a dotted prefix of the
+  other) across packs, and a `source_binding` naming no declared `content_source_kind`.
+- `owner_of(publishers, voice)`: the publisher a voice id lives under, unique once the set holds.
+
+### Changed
+
+- `CONTENT_CONTRACT` / `SPEAKS` are 1.8. A pack pinning `content = "1.0"` to `"1.7"` still loads.
+
 ## [0.12.0]
 
 ### Added
