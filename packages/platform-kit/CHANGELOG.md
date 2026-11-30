@@ -15,8 +15,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   none), frozen.
 - Three `Engine` reads: `schedule(path)` (one schedule as declared, its `args` read: `{}`, never
   `None`), `runnables()` (every deployed flow and script, `inputs` unread) and
-  `runnable(path, is_flow=)` (one, `inputs` read; an archived or draft-only one is `not_found`).
-  `runs()` takes `runnable=` (one runnable's runs). `FakeEngine` and `EngineConformance` cover all
+  `runnable(path, is_flow=)` (one, `inputs` read; an archived one, or a library script with no
+  main, is `not_found`). `runs()` takes `runnable=` (one runnable's runs). `FakeEngine` and `EngineConformance` cover all
   of them; the suite runs against `WindmillEngine` too.
 - `WindmillEngine`: the reads above over `schedules/get`, `flows/list`, `scripts/list`,
   `flows/get`, `scripts/get/p` (server 1.890 row shapes, read from its source), and
@@ -25,6 +25,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - CLI read verbs, each JSON, exit 0 or blind 2: `schedule PATH`, `runnables`,
   `runnable PATH --flow|--script`, `runs --since ISO|--hours H [--schedule] [--runnable]
   [--all-levels]`, `result RUN_ID`.
+- `platform_kit.jobs.exact_path`: `runs()` refuses a `schedule=` or `runnable=` filter that is not
+  ONE exact path (a `,`, a leading `!`, or empty), on every engine: Windmill reads its path filter
+  as a `,`-split list with `!` negating, so such a filter would widen or invert the read.
 
 ### Changed
 

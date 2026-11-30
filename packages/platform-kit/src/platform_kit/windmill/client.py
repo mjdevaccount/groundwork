@@ -38,7 +38,8 @@ Give the reader a workspace-wide token. A token scoped by schedule path gets a l
 schedules outside its scope (server 1.890 filters it), so they are never judged and `silent()`
 reads clean over a partial set (`drift` still reports them MISSING). A token scoped by tag or job
 path sees the whole listing but only its own queue rows, so out-of-scope schedules read as having
-no firing.
+no firing. A token whose role cannot write code gets a `scripts/list` of plain scripts only (server
+1.890 narrows the kinds), so `runnables()` under it omits trigger, approval and failure scripts.
 """
 
 from __future__ import annotations
@@ -54,7 +55,7 @@ from datetime import UTC, datetime
 from typing import cast
 from urllib.parse import quote, urlencode, urlsplit
 
-from ..jobs import EngineBlind, LiveSchedule, Run, Runnable, RunState, ScheduleSpec
+from ..jobs import EngineBlind, LiveSchedule, Run, Runnable, RunState, ScheduleSpec, exact_path
 
 __all__ = ["NOT_EXECUTIONS", "RETRY_STATUSES", "WHOLE", "Transport", "WindmillEngine", "urllib_transport"]
 
@@ -314,13 +315,14 @@ class WindmillEngine:
 
     def runnable(self, path: str, *, is_flow: bool) -> Runnable:
         """One deployed flow (`flows/get/{path}`) or script (`scripts/get/p/{path}`), its `inputs`
-        read. An archived or draft-only one is `not_found`: it is not what a schedule can fire."""
+        read. An archived one, or a library script (no main; `scripts/list` leaves it out, server 1.890
+        `auto_kind = 'lib'`), is `not_found`: it is not what a schedule can fire."""
         if not path:
             raise ValueError("path must be named")
         route, stamp = ("flows/get", "edited_at") if is_flow else ("scripts/get/p", "created_at")
         row = _object(self._json(f"{self._ws}/{route}/{quote(path, safe='/')}"), f"{route} {path}")
-        if row.get("archived") is True or row.get("draft_only") is True:
-            raise EngineBlind("not_found", f"{path} is archived or was never deployed")
+        if row.get("archived") is True or row.get("auto_kind") == "lib":
+            raise EngineBlind("not_found", f"{path} is archived or is a library with no main")
         return Runnable(_str(row, "path"), is_flow, _when(row.get(stamp), stamp), _inputs(row))
 
     def runs(
@@ -336,10 +338,13 @@ class WindmillEngine:
         The server's `order_desc` is not by start time (measured: 646 runs on server 1.890 came back
         out of start order), so the order is set here. The kinds in `NOT_EXECUTIONS` are left out
         by the server (`job_kinds`, negated). A window holding `WHOLE` runs or more is `truncated`:
-        ask for a later `since`.
+        ask for a later `since`. `schedule` and `runnable` are ONE exact path each: the server reads
+        `script_path_exact` as a `,`-split list with `!` negating (server 1.890 jobs types.rs).
         """
         if since.utcoffset() is None:
             raise ValueError("since must carry a timezone")
+        exact_path("schedule", schedule)
+        exact_path("runnable", runnable)
         params = {
             "started_after": since.isoformat(),
             "order_desc": "true",

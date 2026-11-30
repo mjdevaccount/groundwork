@@ -35,6 +35,7 @@ __all__ = [
     "RunState",
     "Runnable",
     "ScheduleSpec",
+    "exact_path",
 ]
 
 RunState = Literal["success", "failure", "canceled", "skipped"]
@@ -44,6 +45,14 @@ RUN_STATES: tuple[RunState, ...] = ("success", "failure", "canceled", "skipped")
 #: answer that is not the documented shape, or a listing that never ended within the page cap
 BlindReason = Literal["unreachable", "auth", "not_found", "http", "bad_response", "truncated"]
 BLIND_REASONS: tuple[BlindReason, ...] = ("unreachable", "auth", "not_found", "http", "bad_response", "truncated")
+
+
+def exact_path(name: str, value: str | None) -> None:
+    """Refuse a `runs()` path filter that is not ONE exact path. An engine may read a filter as a
+    list (Windmill splits it on `,`) with `!` negating an item, so `"a,b"` or `"!a"` would widen or
+    invert the read instead of narrowing it; an empty filter would read as no filter at all."""
+    if value is not None and (not value or "," in value or value.startswith("!")):
+        raise ValueError(f"{name} must name one exact path, got {value!r}")
 
 
 def _aware(name: str, value: datetime | None) -> None:

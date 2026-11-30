@@ -17,9 +17,10 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from typing import TypeVar
 
-from ..jobs import BlindReason, Engine, EngineBlind, LiveSchedule, Run, Runnable, ScheduleSpec
+from ..jobs import BlindReason, Engine, EngineBlind, LiveSchedule, Run, Runnable, ScheduleSpec, exact_path
 
 __all__ = ["EngineConformance", "FakeEngine", "World", "raises", "sample_world"]
 
@@ -82,6 +83,8 @@ class FakeEngine:
         self._check()
         if since.utcoffset() is None:
             raise ValueError("since must carry a timezone")
+        exact_path("schedule", schedule)
+        exact_path("runnable", runnable)
         keep = [
             r
             for r in self.world.runs
@@ -246,6 +249,13 @@ class EngineConformance:
     def test_a_naive_since_is_refused(self) -> None:
         engine = self.engine(World())
         raises(ValueError, lambda: engine.runs(since=datetime(2026, 1, 1)))  # noqa: DTZ001 - the naive case
+
+    def test_a_path_filter_names_one_exact_path(self) -> None:
+        """`,` and a leading `!` would widen or invert an engine's list filter; `""` would drop it."""
+        engine = self.engine(sample_world())
+        for bad in ("f/demo/a,f/demo/b", "!f/demo/a", ""):
+            raises(ValueError, partial(engine.runs, since=_T0, schedule=bad))
+            raises(ValueError, partial(engine.runs, since=_T0, runnable=bad))
 
     def test_result_and_a_missing_result(self) -> None:
         engine = self.engine(sample_world())

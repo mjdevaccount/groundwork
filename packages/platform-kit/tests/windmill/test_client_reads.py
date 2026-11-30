@@ -104,10 +104,18 @@ def test_a_runnable_listed_twice_identically_is_one() -> None:
     assert make(answer(200, rows)).runnables() == [Runnable("f/a", True), Runnable("f/a", False)]
 
 
-@pytest.mark.parametrize("flag", ["archived", "draft_only"])
-def test_an_archived_or_draft_only_runnable_is_not_found(flag: str) -> None:
-    row = {"path": "f/a", "edited_at": None, "schema": None, flag: True}
+def test_an_archived_runnable_is_not_found() -> None:
+    row = {"path": "f/a", "edited_at": None, "schema": None, "archived": True}
     assert blind(lambda: make(answer(200, row)).runnable("f/a", is_flow=True)) == "not_found"
+
+
+@pytest.mark.parametrize(("auto_kind", "found"), [("lib", False), (None, True), ("future_kind", True)])
+def test_a_library_script_is_not_found_and_any_other_kind_is(auto_kind: str | None, found: bool) -> None:
+    """`scripts/get/p` answers a library (no main) that `scripts/list` leaves out; the list is a
+    deny-list on `lib` alone, so an unknown kind stays a runnable."""
+    row = {"path": "f/a", "created_at": None, "schema": None, "auto_kind": auto_kind}
+    read = lambda: make(answer(200, row)).runnable("f/a", is_flow=False)  # noqa: E731
+    assert (read().path == "f/a") if found else (blind(read) == "not_found")
 
 
 def test_a_script_is_read_from_its_own_route() -> None:
