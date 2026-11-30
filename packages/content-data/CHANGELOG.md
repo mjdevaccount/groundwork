@@ -6,6 +6,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.18.0]
+
+### Added
+
+- The CONTENT contract 1.12 (a minor: only adds; strangler step S8, item quality as data). New kind
+  `content_item_filter`: `filters.ItemFilter(name, sources, reasons=(), refuse=None, clean=None)`, a
+  pack's item-quality rule over the source ids it names -- a body `clean` and/or a
+  `refuse(item, raw) -> reason` drawn from a closed set of declared reasons. `raw` is the record the
+  normalizer read, so a rule may use a field the item does not carry. Before it, each pack's gate
+  lived inside its ingest code and nothing could count refusals by reason.
+- `content_data.filters`: `ITEM_FILTER`, `filter_errors` (a name or source that is not a slug, no
+  sources, neither refuse nor clean, a non-callable rule, a refuse with no declared reasons),
+  `apply(item, raw, filters) -> FilterVerdict` (every clean, then every refusal; the first refusal
+  wins; an undeclared reason or a clean that changed more than the body is an error that keeps the
+  item). `check` refuses one whose name is not its key's name.
+- `conformance` / `assert_conformant` take an optional `filters=` (default none: unchanged for every
+  caller): a filter naming a source the registry does not declare is a finding, and `apply` runs over
+  every fixture record. A refused fixture is not a finding; a broken rule on one is.
+
 ## [0.17.0]
 
 ### Added
