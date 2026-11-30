@@ -110,12 +110,21 @@ Added in 1.12 (strangler step S8, item quality as data):
                            neither refuse nor clean, a non-callable rule, and a refuse with no
                            declared reasons
 
+Added in 1.13 (strangler step S8, a second publisher's items are served):
+
+    content_item_reader    `items.ItemReader`: a pack's read of its STORED items over the source
+                           ids it names -- `items(source, *, subject, limit, ports)` returns
+                           `ItemRow`s newest first; the host serves exactly the sources some reader
+                           owns (`items.reader_for`). `check` refuses one whose name is not its
+                           key's name, no or malformed sources, a non-callable read, and one
+                           source claimed by two readers, across packs
+
 VALUE TYPES A KIND HANDS OVER are contract too. A `ClaimProducer` returns a `ClaimBatch` of
 `ClaimDraft`s holding `Evidence`: a field moved in any of them breaks every producer exactly as
 one moved in the kind would, so the ledger records them under `values` (the same shape rule).
 A `ClaimResolver` is handed a `DueClaim` and returns a `Resolved` (1.2). An `EntityResolver`
 returns an `Entity` or a `Refused` (1.3). A `LoopSpec` holds `Slot`s (1.7). A probe returns a
-`Probe` (1.9).
+`Probe` (1.9). An `ItemReader` returns `ItemRow`s (1.13).
 
 NO TIER IN THE LEDGER (yet). The design names kinds both proofs need "core" and kinds only the deep
 pack needs "optional"; the contract itself forces no pack to provide any kind (depth IS the set a
@@ -151,7 +160,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Protocol, cast, runtime_checkable
 
-from content_data import claims, entities, filters, golden, loops, market, probes, publishers, resolvers
+from content_data import claims, entities, filters, golden, items, loops, market, probes, publishers, resolvers
 from content_data.contract_shape import shape_errors, shape_surface
 from content_data.rag import corpus
 from content_data.registry import configs, plugins
@@ -181,7 +190,7 @@ __all__ = [
 
 #: the contract's id: the key a pack's manifest pins it under, and the host's `contracts=` key
 CONTRACT_ID = "content"
-CONTENT_CONTRACT: ContractVersion = ContractVersion(1, 12)
+CONTENT_CONTRACT: ContractVersion = ContractVersion(1, 13)
 #: what a host passes the pack loader to speak this contract (`load_packs(contracts=SPEAKS)`)
 SPEAKS: Mapping[str, ContractVersion] = MappingProxyType({CONTRACT_ID: CONTENT_CONTRACT})
 #: every kind of this contract starts with it; a `content_*` kind not in KINDS is refused
@@ -216,6 +225,7 @@ KINDS: Mapping[str, Kind] = MappingProxyType(
             Kind(probes.PROBE, ContractVersion(1, 9), probes.WatchdogSpec),
             Kind(corpus.RAG_CORPUS, ContractVersion(1, 11), corpus.RagCorpus),
             Kind(filters.ITEM_FILTER, ContractVersion(1, 12), filters.ItemFilter),
+            Kind(items.ITEM_READER, ContractVersion(1, 13), items.ItemReader),
         )
     }
 )
@@ -223,6 +233,7 @@ KINDS: Mapping[str, Kind] = MappingProxyType(
 VALUES: tuple[type, ...] = (
     claims.ClaimBatch, claims.ClaimDraft, claims.Evidence, resolvers.DueClaim, resolvers.Resolved,
     entities.Entity, entities.Refused, golden.Golden, loops.Slot, probes.Probe, filters.FilterVerdict,
+    items.ItemRow,
 )  # fmt: skip
 
 
@@ -333,6 +344,20 @@ def _check_filter(key: Key, f: filters.ItemFilter, pack: str) -> None:
         raise _refusal(key, pack, "; ".join(errors))
 
 
+def _check_reader(key: Key, r: items.ItemReader, pack: str) -> None:
+    errors = [f"names reader {r.name!r}"] if r.name != key[1] else items.reader_errors(r)
+    if errors:
+        raise _refusal(key, pack, "; ".join(errors))
+
+
+def _reader_overlaps(found: Mapping[str, object], owner: Mapping[Key, str]) -> None:
+    """One source claimed by two item readers is refused, across packs."""
+    errors = items.reader_errors_across(cast("items.ItemReader", t) for t in found.values())
+    if errors:
+        packs = sorted({owner[(items.ITEM_READER, n)] for n in found})
+        raise ContentRegistryError(f"{items.ITEM_READER} (packs {packs}): " + "; ".join(errors))
+
+
 def _corpus_overlaps(found: Mapping[str, object], owner: Mapping[Key, str]) -> None:
     """One store source tag claimed by two corpora is refused, across packs."""
     errors = corpus.corpus_errors_across(cast("corpus.RagCorpus", t) for t in found.values())
@@ -423,6 +448,7 @@ _KIND_CHECKS: tuple[tuple[type, Callable[[Key, Any, str], None]], ...] = (
     (probes.WatchdogSpec, _check_probe),
     (corpus.RagCorpus, _check_corpus),
     (filters.ItemFilter, _check_filter),
+    (items.ItemReader, _check_reader),
     (plugins.PromptPacks, _check_prompt_packs),
 )
 
@@ -453,7 +479,8 @@ def check(report: PackReport) -> dict[str, dict[str, object]]:
     references do not resolve or whose voice prefix collides with another's, a probe whose id
     is not its key's name or that cannot evaluate, a rag corpus whose name is not its key's
     name or that claims a source tag another corpus claims, and an item filter whose name is not
-    its key's name or that breaks `filters.filter_errors`."""
+    its key's name or that breaks `filters.filter_errors`, and an item reader whose name is not
+    its key's name, that breaks `items.reader_errors`, or that claims a source another reader claims."""
     out: dict[str, dict[str, object]] = {}
     for key, thing in sorted(report.contributions.items(), key=lambda kv: kv[0]):
         if not key[0].startswith(PREFIX):
@@ -476,6 +503,7 @@ def check(report: PackReport) -> dict[str, dict[str, object]]:
     _market_overlaps(out.get(market.MARKET_ACTIONS, {}), report.owner)
     _publisher_refs(out, report.owner)
     _corpus_overlaps(out.get(corpus.RAG_CORPUS, {}), report.owner)
+    _reader_overlaps(out.get(items.ITEM_READER, {}), report.owner)
     return out
 
 

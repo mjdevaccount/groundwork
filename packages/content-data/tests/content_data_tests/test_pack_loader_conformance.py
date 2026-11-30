@@ -18,7 +18,7 @@ from typing import Any
 
 import pytest
 
-from content_data import claims, entities, filters, loops, market, probes, publishers, resolvers
+from content_data import claims, entities, filters, items, loops, market, probes, publishers, resolvers
 from content_data.contract import CONTENT_CONTRACT, CONTRACT_ID, KINDS, SPEAKS, check
 from content_data.rag import corpus
 from content_data.registry import configs, plugins
@@ -42,6 +42,10 @@ class _Config:
 
 async def _no_claims(window: Any, *, ports: Any) -> claims.ClaimBatch:
     return claims.ClaimBatch(rows=0, drafts=(), counts={})
+
+
+async def _no_items(source: str, *, subject: Any, limit: int, ports: Any) -> tuple[items.ItemRow, ...]:
+    return ()
 
 
 async def _not_yet(claim: Any, *, ports: Any, known_by: datetime) -> None:
@@ -102,6 +106,7 @@ def _samples(prompt_root: Path) -> dict[str, Callable[[], object]]:
         filters.ITEM_FILTER: lambda: filters.ItemFilter(
             "notes-stub", ("notes",), reasons=("stub",), refuse=lambda i, r: None
         ),
+        items.ITEM_READER: lambda: items.ItemReader("notes-stub", ("notes",), items=_no_items),
     }
 
 

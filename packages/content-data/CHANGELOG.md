@@ -6,6 +6,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.19.0]
+
+### Added
+
+- The CONTENT contract 1.13 (a minor: only adds; strangler step S8, a second publisher's items are
+  served). New kind `content_item_reader`: `items.ItemReader(name, sources, items)`, a pack's read of
+  its STORED items over the source ids it names -- `items(source, *, subject, limit, ports)` returns
+  `items.ItemRow(item_id, received_at, title=None)`s newest first. Before it, a host's item read was a
+  constant naming one source and a call into one pack's repository, so a second pack's items could be
+  declared, normalized and filtered and still never served.
+- `content_data.items`: `ITEM_READER`, `reader_errors` (a name or source that is not a slug, no
+  sources, a source twice, a non-callable read), `reader_errors_across` (one source claimed by two
+  readers), `reader_for(readers, source)` (the owner, or None: unknown, never empty) and
+  `sources_read(readers)`. `check` refuses one whose name is not its key's name, and two readers
+  claiming one source across packs. `ItemRow` is recorded under the ledger's `values`.
+
 ## [0.18.0]
 
 ### Added
