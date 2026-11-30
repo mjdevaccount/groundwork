@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.14.0]
+
+### Added
+
+- The core content API (`content_data.api`): the reads every content pack gets without writing a
+  route. Pydantic response models (`ClaimsBySubject`, `TrackRecord`, `Voices`, `Loops`, `Items`,
+  `Probes` and their rows), the core path table (`CORE_PATHS`, `core_paths(prefix)`, default
+  `/content`), the OpenAPI 3.1 fragment pydantic emits for them (`openapi_fragment`), committed as
+  `core-api.json` and held to the live one by the tests (`python -m content_data.api --write`).
+- `path_collisions(pack_paths, prefix)`: a pack's own paths EXTEND the API; one that redefines a
+  core path (parameter names aside) or another pack's path is named, for the host to refuse at boot.
+- A host row maps in with `Model.model_validate(row)`: columns beyond the model are dropped, never
+  passed through, and `subject` also reads a `symbol` column. Models, not a kind: the content
+  contract stays 1.8.
+
 ## [0.13.0]
 
 ### Added

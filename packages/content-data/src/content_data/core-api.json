@@ -1,0 +1,1118 @@
+{
+  "components": {
+    "schemas": {
+      "ClaimRead": {
+        "description": "One current claim: typed, sourced and time-bounded, as the claim store holds it.",
+        "properties": {
+          "asserted_at": {
+            "format": "date-time",
+            "title": "Asserted At",
+            "type": "string"
+          },
+          "asserted_by": {
+            "description": "the voice id (`<publisher prefix>.<rest>`)",
+            "title": "Asserted By",
+            "type": "string"
+          },
+          "claim_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Claim Id"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Confidence"
+          },
+          "evidence": {
+            "default": null,
+            "title": "Evidence"
+          },
+          "horizon_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Horizon Min"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Outcome"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Resolved At"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Score"
+          },
+          "source_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Source Kind"
+          },
+          "statement": {
+            "title": "Statement",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "subkind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Subkind"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Value"
+          },
+          "value_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Value Text"
+          }
+        },
+        "required": [
+          "claim_id",
+          "subject",
+          "kind",
+          "statement",
+          "asserted_by",
+          "asserted_at"
+        ],
+        "title": "ClaimRead",
+        "type": "object"
+      },
+      "ClaimsBySubject": {
+        "properties": {
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/ClaimRead"
+            },
+            "title": "Claims",
+            "type": "array"
+          },
+          "contradictions": {
+            "items": {
+              "$ref": "#/components/schemas/Contradiction"
+            },
+            "title": "Contradictions",
+            "type": "array"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "track_record": {
+            "items": {
+              "$ref": "#/components/schemas/TrackRecordRow"
+            },
+            "title": "Track Record",
+            "type": "array"
+          },
+          "window_days": {
+            "title": "Window Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "subject",
+          "n",
+          "claims",
+          "contradictions",
+          "track_record",
+          "window_days"
+        ],
+        "title": "ClaimsBySubject",
+        "type": "object"
+      },
+      "Contradiction": {
+        "description": "Two current claims on one (kind, subkind) from different voices that disagree.",
+        "properties": {
+          "a_by": {
+            "title": "A By",
+            "type": "string"
+          },
+          "a_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "A Id"
+          },
+          "a_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "A Text"
+          },
+          "a_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "A Value"
+          },
+          "b_by": {
+            "title": "B By",
+            "type": "string"
+          },
+          "b_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "B Id"
+          },
+          "b_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "B Text"
+          },
+          "b_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "B Value"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "subkind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Subkind"
+          }
+        },
+        "required": [
+          "a_id",
+          "b_id",
+          "kind",
+          "a_by",
+          "b_by"
+        ],
+        "title": "Contradiction",
+        "type": "object"
+      },
+      "ItemRead": {
+        "description": "One content item's identity and timing: never its body (a pack's own route may serve that).",
+        "properties": {
+          "data_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Data Class"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "string"
+          },
+          "received_at": {
+            "format": "date-time",
+            "title": "Received At",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Subject"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Title"
+          }
+        },
+        "required": [
+          "item_id",
+          "source",
+          "received_at"
+        ],
+        "title": "ItemRead",
+        "type": "object"
+      },
+      "Items": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ItemRead"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Source"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Subject"
+          }
+        },
+        "required": [
+          "n",
+          "items"
+        ],
+        "title": "Items",
+        "type": "object"
+      },
+      "LoopState": {
+        "description": "One learning loop: its declared status, its five slots and, for a probed loop, the rows per\nstage inside its window and the verdict (`flowing`, `quiet`, `idle`, `stalled:<stage>`, ...).",
+        "properties": {
+          "cadence_h": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Cadence H"
+          },
+          "counts": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Detail"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
+          },
+          "runs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Runs"
+          },
+          "slots": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/SlotRead"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Slots",
+            "type": "object"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "window_h": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Window H"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "domain",
+          "status",
+          "state",
+          "slots"
+        ],
+        "title": "LoopState",
+        "type": "object"
+      },
+      "Loops": {
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Detail"
+          },
+          "half": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Half",
+            "type": "array"
+          },
+          "idle": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Idle",
+            "type": "array"
+          },
+          "loops": {
+            "items": {
+              "$ref": "#/components/schemas/LoopState"
+            },
+            "title": "Loops",
+            "type": "array"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "stalled": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Stalled",
+            "type": "array"
+          },
+          "summary": {
+            "additionalProperties": true,
+            "title": "Summary",
+            "type": "object"
+          },
+          "verdict": {
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "n",
+          "verdict",
+          "stalled",
+          "idle",
+          "half",
+          "loops"
+        ],
+        "title": "Loops",
+        "type": "object"
+      },
+      "ProbeRead": {
+        "description": "One probe's last reading: what it counts, how many, when, and its verdict.",
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Detail"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner": {
+            "title": "Owner",
+            "type": "string"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Read At"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Value"
+          },
+          "verdict": {
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "owner",
+          "verdict"
+        ],
+        "title": "ProbeRead",
+        "type": "object"
+      },
+      "Probes": {
+        "properties": {
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "probes": {
+            "items": {
+              "$ref": "#/components/schemas/ProbeRead"
+            },
+            "title": "Probes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "n",
+          "probes"
+        ],
+        "title": "Probes",
+        "type": "object"
+      },
+      "SlotRead": {
+        "properties": {
+          "table": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Table"
+          },
+          "trigger": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Trigger"
+          },
+          "ts_col": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Ts Col"
+          },
+          "where": {
+            "title": "Where",
+            "type": "string"
+          }
+        },
+        "required": [
+          "where"
+        ],
+        "title": "SlotRead",
+        "type": "object"
+      },
+      "TrackRecord": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/TrackRecordRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "window_days": {
+            "title": "Window Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "window_days",
+          "rows"
+        ],
+        "title": "TrackRecord",
+        "type": "object"
+      },
+      "TrackRecordRow": {
+        "description": "What one (voice, kind) has earned over a window: resolved count, hit rate, Brier, and the\nhit rate's excess over its base rate with its interval.",
+        "properties": {
+          "asserted_by": {
+            "title": "Asserted By",
+            "type": "string"
+          },
+          "base_hit_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Base Hit Rate"
+          },
+          "brier": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brier"
+          },
+          "computed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Computed At"
+          },
+          "hit_excess": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Hit Excess"
+          },
+          "hit_excess_hi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Hit Excess Hi"
+          },
+          "hit_excess_lo": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Hit Excess Lo"
+          },
+          "hit_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Hit Rate"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "n_resolved": {
+            "title": "N Resolved",
+            "type": "integer"
+          },
+          "skill_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Skill Days"
+          },
+          "window_days": {
+            "title": "Window Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "asserted_by",
+          "kind",
+          "window_days",
+          "n_resolved"
+        ],
+        "title": "TrackRecordRow",
+        "type": "object"
+      },
+      "VoiceRead": {
+        "description": "A voice and the publisher it lives under (`publishers.owner_of`); `branding` is that\npublisher's display strings, never logic. A voice no publisher owns has `publisher` None.",
+        "properties": {
+          "branding": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Branding",
+            "type": "object"
+          },
+          "kinds": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "n_claims": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "N Claims"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Publisher"
+          },
+          "voice": {
+            "title": "Voice",
+            "type": "string"
+          }
+        },
+        "required": [
+          "voice"
+        ],
+        "title": "VoiceRead",
+        "type": "object"
+      },
+      "Voices": {
+        "properties": {
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "voices": {
+            "items": {
+              "$ref": "#/components/schemas/VoiceRead"
+            },
+            "title": "Voices",
+            "type": "array"
+          }
+        },
+        "required": [
+          "n",
+          "voices"
+        ],
+        "title": "Voices",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "content core API",
+    "version": "snapshot"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/content/claims/{subject}": {
+      "get": {
+        "operationId": "content_claims",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "subject",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "window_days",
+            "required": false,
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimsBySubject"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/content/items": {
+      "get": {
+        "operationId": "content_items",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "in": "query",
+            "name": "subject",
+            "required": false,
+            "schema": {}
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Items"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/content/loops": {
+      "get": {
+        "operationId": "content_loops",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Loops"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/content/probes": {
+      "get": {
+        "operationId": "content_probes",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Probes"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/content/track_record": {
+      "get": {
+        "operationId": "content_track_record",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "window_days",
+            "required": false,
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackRecord"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/content/voices": {
+      "get": {
+        "operationId": "content_voices",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Voices"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    }
+  }
+}
