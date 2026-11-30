@@ -34,7 +34,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   `parent_job`), and `is_flow_step` rows and re-queued running flows (`started_at` set) are
   skipped. The schedule listing carries neither `args` (unknown, `None`) nor `paused_until`, so a
   pause is read from `schedules/get/{path}` for each enabled schedule with no queued firing or one
-  already due -- the only schedules a pause can exempt from `silent()`. Runs are one per id. A
+  due at read time -- the only schedules a pause can exempt from `silent()`. The reader needs a
+  workspace-wide token: a token scoped by schedule path gets a listing without its out-of-scope
+  schedules, so `silent()` would read clean over a partial set. Runs are one per id. A
   redirect is never followed (a 3xx is `http`; the token never reaches another host), and an
   answer that is not HTTP (`http.client.HTTPException`) is `bad_response`, never a traceback.
 - `platform_kit.windmill.tree` (`[windmill]`): `read_tree()`, the declared schedules of a

@@ -28,9 +28,13 @@ row that moved or tied across a page boundary. A listing too big for one answer 
 What the server does not say is unknown, never assumed: the schedule listing (`ScheduleLight`)
 carries neither `args` nor `paused_until`. `args` stays `None` (unknown). `paused_until` is read
 from `schedules/get/{path}` for the schedules where it can change a verdict -- enabled, with no
-queued firing or one already due -- and is `None` (not read) elsewhere. A token scoped to some
-paths or tags sees the whole schedule listing but only its own queue rows, so schedules outside
-its scope read as having no firing: give the reader a workspace-wide token.
+queued firing or one due at read time -- and is `None` (not read) elsewhere.
+
+Give the reader a workspace-wide token. A token scoped by schedule path gets a listing without the
+schedules outside its scope (server 1.890 filters it), so they are never judged and `silent()`
+reads clean over a partial set (`drift` still reports them MISSING). A token scoped by tag or job
+path sees the whole listing but only its own queue rows, so out-of-scope schedules read as having
+no firing.
 """
 
 from __future__ import annotations
@@ -221,7 +225,7 @@ class WindmillEngine:
 
         The listing carries no `args` (measured: 0 of 160 on server 1.890): unknown (`None`), which
         `drift()` does not compare. `paused_until` is read per schedule only where it can change a
-        verdict (enabled, no queued firing or one already due); elsewhere it is `None`, not read.
+        verdict (enabled, no queued firing or one due at read time); elsewhere it is `None`, not read.
         """
         firings: dict[str, datetime] = {}
         queued = self._whole(
