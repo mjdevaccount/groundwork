@@ -1,6 +1,6 @@
 [project]
 name = "content-data"
-version = "0.15.0"
+version = "0.16.0"
 description = "A content-source registry as data: content.yaml validated against kinds that plugins register, prompt-pack pins with one fingerprint, a conformance kit a domain runs over its own registry, a Gmail source, embed-result helpers and a session-bound SQL repository base."
 readme = "README.md"
 license = "MIT"
@@ -27,7 +27,7 @@ dependencies = [
     "pyyaml>=6.0.1",  # 6.0 has no 3.12 wheel and no longer builds
     # The plugin loader, the Registry and the lane core (`platform_kit.lanes`); `packs` brings
     # pack-contracts, whose rule versions the content contract (`content_data.contract`).
-    "platform-kit[packs,plugins] @ git+https://github.com/mjdevaccount/groundwork@platform-kit-v0.7.0#subdirectory=packages/platform-kit",
+    "platform-kit[packs,plugins] @ git+https://github.com/mjdevaccount/groundwork@platform-kit-v0.8.0#subdirectory=packages/platform-kit",
     # Content items and data classes, prompt packs, the Embedder port.
     "llm-ports>=1.26.0",
 ]
