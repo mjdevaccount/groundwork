@@ -1,6 +1,7 @@
-"""content_probe (content 1.9): a pack's absence detectors as data. Every refusal the kind names is
-proven to fire, and the holding shapes are proven to pass (a check only ever seen refusing proves
-nothing); the contributed spec is the SAME object the host's watch registry and runner take."""
+"""content_probe (content 1.9; 1.10 makes the spec a pack Contribution): a pack's absence detectors as
+data. Every refusal the kind names is proven to fire, and the holding shapes are proven to pass (a check
+only ever seen refusing proves nothing); the contributed spec is the SAME object the host's watch
+registry and runner take."""
 
 from __future__ import annotations
 
@@ -15,6 +16,7 @@ from content_data.probes import PROBE, Probe, Status, WatchdogSpec, probe_errors
 from content_data.registry.loader import ContentRegistryError
 from content_data_tests.synthetic.report import Report, report
 from pack_contracts.contract import ContractVersion
+from pack_contracts.hooks import Contribution, contribution_key
 from platform_kit.watch.spec import WatchRegistry, WatchVocab
 
 
@@ -24,7 +26,8 @@ async def _quiet(session: object) -> Probe:
 
 def _spec(spec_id: str = "notes-parked", **kw: object) -> WatchdogSpec:
     fields: dict[str, object] = {"description": "an item the extractor gave up on", "owner": "service",
-                                 "severity": "p3", "market_gated": False, "probe": _quiet}  # fmt: skip
+                                 "severity": "p3", "market_gated": False, "probe": _quiet,
+                                 "kind": PROBE}  # fmt: skip
     return WatchdogSpec(spec_id, **(fields | kw))
 
 
@@ -44,14 +47,23 @@ def test_a_well_formed_probe_holds_and_evaluates() -> None:
         ({"spec_id": "np"}, "is not a kebab-case slug"),
         ({"description": "  "}, "has no description"),
         ({"probe": None}, "has no callable probe"),
+        ({"kind": "watchdog"}, "is not 'content_probe'"),
     ],
-    ids=["id-shape", "id-short", "description", "probe"],
+    ids=["id-shape", "id-short", "description", "probe", "kind"],
 )
 def test_each_malformed_field_is_named(change: dict[str, object], needle: str) -> None:
     kw = dict(change)
     spec_id = str(kw.pop("spec_id", "notes-parked"))
     errors = probe_errors(_spec(spec_id, **kw))
     assert len(errors) == 1 and needle in errors[0], errors
+
+
+def test_a_probe_spec_is_a_pack_contribution_keyed_by_kind_and_id() -> None:
+    """1.10: the pack loader collects `pack_contracts.hooks.Contribution`s keyed (kind, name); a
+    1.9 spec had neither and every one was refused at load."""
+    s = _spec()
+    assert isinstance(s, Contribution)
+    assert contribution_key(s) == (PROBE, "notes-parked")
 
 
 # --- through check ---------------------------------------------------------------------------------

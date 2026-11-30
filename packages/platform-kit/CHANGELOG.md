@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.8.0]
+
+### Added
+
+- `platform_kit.watch.spec.WatchdogSpec` is a pack contribution (`pack_contracts.hooks.Contribution`):
+  a `kind: str` field, appended and defaulted to `WATCHDOG_KIND` (`"watchdog"`, a host's own spec),
+  and a `name` property returning the id. A pack hands a spec over by setting the kind its manifest
+  declares (content's `content_probe`), and `platform_kit.packs` collects it keyed `(kind, id)`.
+  Before this, the loader refused every contributed spec (no `kind`, no `name`). An empty `kind` is
+  refused at construction.
+
 ## [0.7.0]
 
 ### Added

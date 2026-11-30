@@ -11,8 +11,10 @@ contract adds no new type: the watchdog contract already IS the declaration (sta
 p2/p3 only, observe-only, `watches` refs), and a second spelling of it would drift from the
 runner that evaluates it.
 
-What the contract checks (`probe_errors`): the id is a kebab-case slug, the description is a
-sentence, the probe is callable (a contributed spec with no probe is a guard that cannot fire).
+What the contract checks (`probe_errors`): the spec's `kind` is `content_probe` (1.10: the field
+the pack loader keys a contribution by; a host's own spec keeps `watchdog`), the id is a kebab-case
+slug, the description is a sentence, the probe is callable (a contributed spec with no probe is a
+guard that cannot fire).
 What it does NOT check, because the names are the host's: the owner and the `watches` kinds
 (`platform_kit.watch.spec.WatchVocab`), held by the host's `WatchRegistry` when it registers the
 contribution; one id from two packs is the pack loader's refusal (one key, two providers); a
@@ -44,6 +46,8 @@ def probe_errors(spec: WatchdogSpec) -> list[str]:
     """Why `spec` cannot be a contributed probe; empty when it can. The owner and `watches` kinds
     are the host's vocabulary and are held by its registry, not here."""
     errors: list[str] = []
+    if spec.kind != PROBE:
+        errors.append(f"kind {spec.kind!r} is not {PROBE!r} (the pack loader keys it by kind; set kind={PROBE!r})")
     if not _ID_RX.match(spec.id):
         errors.append(f"id {spec.id!r} is not a kebab-case slug (3-61 chars, [a-z0-9-], a letter first)")
     if not isinstance(spec.description, str) or not spec.description.strip():

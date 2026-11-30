@@ -87,6 +87,11 @@ Added in 1.9 (strangler step S6, a pack's detectors as data):
                            kebab-case slug, one with no description, and one with no callable
                            probe; the owner and `watches` kinds are the host's vocabulary
 
+Added in 1.10, no new kind: content_probe's `WatchdogSpec` gains `kind` (defaulted, appended) and
+a `name` property (= id), so a contributed spec IS a `pack_contracts` Contribution and crosses the
+pack loader (1.9's spec had neither, and the loader refused every one). A probe sets
+`kind="content_probe"`; `check` refuses any other kind
+
 VALUE TYPES A KIND HANDS OVER are contract too. A `ClaimProducer` returns a `ClaimBatch` of
 `ClaimDraft`s holding `Evidence`: a field moved in any of them breaks every producer exactly as
 one moved in the kind would, so the ledger records them under `values` (the same shape rule).
@@ -157,7 +162,7 @@ __all__ = [
 
 #: the contract's id: the key a pack's manifest pins it under, and the host's `contracts=` key
 CONTRACT_ID = "content"
-CONTENT_CONTRACT: ContractVersion = ContractVersion(1, 9)
+CONTENT_CONTRACT: ContractVersion = ContractVersion(1, 10)
 #: what a host passes the pack loader to speak this contract (`load_packs(contracts=SPEAKS)`)
 SPEAKS: Mapping[str, ContractVersion] = MappingProxyType({CONTRACT_ID: CONTENT_CONTRACT})
 #: every kind of this contract starts with it; a `content_*` kind not in KINDS is refused
