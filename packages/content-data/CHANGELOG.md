@@ -6,6 +6,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.12.0]
+
+### Added
+
+- The CONTENT contract 1.7 (a minor: only adds; strangler step S3b, learning loops). New kind
+  `content_learning_loop`: `content_data.loops.LoopSpec`, one learning loop declared as data --
+  five stage `Slot`s (predict, resolve, score, consume, surface), each naming what implements it
+  and, when it writes rows, the `schema.table` and timestamp column a host's probe counts. The
+  host joins every contribution into its one loop registry.
+- `LoopSpec` refuses a malformed spec at construction: an id that is not a kebab-case slug, a
+  status outside `STATUSES`, a `closed` / `operator_only` loop missing a stage, a
+  `learned_not_applied` loop with no score or consume slot, a `half` loop with no `notes`. `domain`
+  is a free slug: the host keeps its own list. `window_h(session_floor_h=)` takes the host's
+  session floor, so the library knows no calendar. `Slot.work_name`, `Slot.on_demand`,
+  `LoopSpec.probed`, `missing`, `claimed_tables`.
+- `loop_errors(spec)`; `check` holds a `content_learning_loop` contribution to it and to its
+  key's name. One id from two packs is the pack loader's own refusal (one key, two providers).
+- `loops.Slot` is recorded in the ledger's `values`.
+
+### Changed
+
+- `CONTENT_CONTRACT` / `SPEAKS` are 1.7. A pack pinning `content = "1.0"` to `"1.6"` still loads.
+
 ## [0.11.0]
 
 ### Added
