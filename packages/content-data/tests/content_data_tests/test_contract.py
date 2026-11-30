@@ -16,7 +16,7 @@ from typing import Any
 
 import pytest
 
-from content_data import claims, contract, entities, market, resolvers
+from content_data import claims, contract, entities, loops, market, resolvers
 from content_data.contract import CONTENT_CONTRACT, CONTRACT_ID, KINDS, SPEAKS, check, evolution_errors
 from content_data.registry import configs, plugins
 from content_data.registry.loader import ContentRegistryError
@@ -37,18 +37,19 @@ HISTORY_REQUIRED = "CONTENT_CONTRACT_LEDGER_HISTORY_REQUIRED"
 def test_the_ledger_holds_and_ends_with_the_live_surface() -> None:
     assert contract.ledger_errors() == []
     held = [e["contract"] for e in load_ledger("content_data", contract.LEDGER_RESOURCE)]
-    assert held == ["1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6"]
+    assert held == ["1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7"]
     assert contract.main(["verify"]) == 0
 
 
 def test_a_kind_enters_only_in_the_minor_whose_step_first_uses_it() -> None:
     """The pushback recorded in the design: 1.0 froze three kinds; 1.1 adds the claim producer (S1),
     1.2 the claim resolver (S2), 1.3 the entity resolver (S4); 1.4 (S5a) adds a field, not a kind;
-    1.5 the market actions (S5b); 1.6 (S5c-1) adds a field, not a kind."""
+    1.5 the market actions (S5b); 1.6 (S5c-1) adds a field, not a kind; 1.7 the learning loop (S3b)."""
     since = {n: str(k.since) for n, k in KINDS.items()}
     assert since == {configs.KIND: "1.0", plugins.SOURCE_KIND: "1.0", plugins.PROMPT_PACKS: "1.0",
                      claims.CLAIM_PRODUCER: "1.1", resolvers.CLAIM_RESOLVER: "1.2",
-                     entities.ENTITY_RESOLVER: "1.3", market.MARKET_ACTIONS: "1.5"}  # fmt: skip
+                     entities.ENTITY_RESOLVER: "1.3", market.MARKET_ACTIONS: "1.5",
+                     loops.LEARNING_LOOP: "1.7"}  # fmt: skip
     assert all(n.startswith(contract.PREFIX) for n in KINDS)
     assert all("tier" not in k for k in contract.live_surface()["kinds"].values())  # nothing reads one yet
 
@@ -67,9 +68,9 @@ def test_a_moved_surface_fails_verify_and_names_the_command() -> None:
 
 
 def test_a_kind_newer_than_the_contract_fails_verify(monkeypatch: pytest.MonkeyPatch) -> None:
-    ahead = dict(KINDS) | {"content_x": contract.Kind("content_x", ContractVersion(1, 7), plugins.PromptPacks)}
+    ahead = dict(KINDS) | {"content_x": contract.Kind("content_x", ContractVersion(1, 8), plugins.PromptPacks)}
     monkeypatch.setattr(contract, "KINDS", ahead)
-    assert "kind 'content_x': since 1.7 is newer than the contract 1.6" in contract.ledger_errors()
+    assert "kind 'content_x': since 1.8 is newer than the contract 1.7" in contract.ledger_errors()
 
 
 def test_verify_exits_1_and_prints_each_finding(
@@ -292,7 +293,7 @@ def test_check_returns_every_content_contribution_by_kind_and_skips_other_kinds(
 
 def test_check_refuses_a_content_kind_the_contract_does_not_define_naming_the_pack() -> None:
     with pytest.raises(
-        ContentRegistryError, match=r"content_grader/g \(pack 'radar'\): content contract 1\.6 has no kind"
+        ContentRegistryError, match=r"content_grader/g \(pack 'radar'\): content contract 1\.7 has no kind"
     ):
         check(report({("content_grader", "g"): object()}, "radar"))
 
@@ -301,8 +302,8 @@ def test_check_refuses_a_content_kind_the_contract_does_not_define_naming_the_pa
     ("pin", "needle"),
     [
         (None, "the pack's manifest pins no 'content' contract"),
-        (ContractVersion(1, 7), "pins 1.7; this host speaks 1.6"),
-        (ContractVersion(2, 0), "pins 2.0; this host speaks 1.6"),
+        (ContractVersion(1, 8), "pins 1.8; this host speaks 1.7"),
+        (ContractVersion(2, 0), "pins 2.0; this host speaks 1.7"),
     ],
     ids=["unpinned", "newer-minor", "other-major"],
 )
@@ -341,16 +342,16 @@ def _manifest(pin: str) -> str:
 
 
 def test_speaks_is_this_contract_by_its_id() -> None:
-    assert dict(SPEAKS) == {CONTRACT_ID: CONTENT_CONTRACT} == {"content": ContractVersion(1, 6)}
+    assert dict(SPEAKS) == {CONTRACT_ID: CONTENT_CONTRACT} == {"content": ContractVersion(1, 7)}
     with pytest.raises(TypeError):
         SPEAKS["other"] = ContractVersion(1, 0)  # type: ignore[index]
 
 
 def test_a_pack_pinning_content_loads_exactly_when_the_host_speaks_it() -> None:
-    assert parse_manifest(_manifest("1.6"), suffix=".toml", contracts=SPEAKS).contract_pins == SPEAKS
-    old = parse_manifest(_manifest("1.0"), suffix=".toml", contracts=SPEAKS)  # a 1.0 pack still loads on 1.6
+    assert parse_manifest(_manifest("1.7"), suffix=".toml", contracts=SPEAKS).contract_pins == SPEAKS
+    old = parse_manifest(_manifest("1.0"), suffix=".toml", contracts=SPEAKS)  # a 1.0 pack still loads on 1.7
     assert old.contract_pins == {CONTRACT_ID: ContractVersion(1, 0)}
-    with pytest.raises(ManifestError, match=r"this host speaks 1\.6"):
-        parse_manifest(_manifest("1.7"), suffix=".toml", contracts=SPEAKS)
+    with pytest.raises(ManifestError, match=r"this host speaks 1\.7"):
+        parse_manifest(_manifest("1.8"), suffix=".toml", contracts=SPEAKS)
     with pytest.raises(ManifestError, match="does not speak it"):
         parse_manifest(_manifest("1.0"), suffix=".toml", contracts=NO_CONTRACTS)

@@ -32,6 +32,7 @@ table, no schedule and no process: the host composes it at its composition root.
 | `entities` | the entity RESOLVER (contract 1.3): `EntityResolver` (kind `content_entity_resolver`, one per axis, its refusal `reasons` declared), `Entity` / `Refused`, `EntityIndex` (overlaps refused), `resolve_entity(index, axis, mention, context=, as_of=)` (a raise, an undeclared reason or a bad answer is a counted refusal and degrades the unit), `tally`, `parity` (a blind pair is never equal) | — |
 | `golden` | the golden hand-off (contract 1.4): `Golden(output, prepare=None, extra=None, role=None)` per prompt pack, carried on `PromptPacks.golden`; `golden_index(contributions)` joins them into one pack id -> Golden map (a pack id claimed twice raises `GoldenOverlap`), `golden_errors` | — |
 | `market` | work-market producers (contract 1.5): `MarketActions(name, module)` (kind `content_market_actions`, `module` a pluggy plugin with a `market_actions()` hook), `market_builtins(found)` -> `(name, module)` pairs for llm-ports `load_packs(builtins=)` (one module twice raises `MarketOverlap`), `market_errors` | — |
+| `loops` | learning loops (contract 1.7): `LoopSpec` (kind `content_learning_loop`, five stage `Slot`s, status rules checked at construction, `window_h(session_floor_h=)`, `probed`, `missing`, `claimed_tables`), `Slot` (`countable`, `work_name`, `on_demand`), `STAGES` / `STATUSES` / `PROBED_STATUSES`, `loop_errors` | — |
 | `gate` | absence, the third state: `absent(reason)`, `is_absent`, `gated(gate, session, id, read)`, `absent_prose`, `absent_notes` over an `InputGate` (platform-kit's `SourceGate` conforms) | — |
 | `registry.schema` | `content.schema.json` rendered from the same model the boot validates with | — |
 | `conformance` / `testing` | the kit a domain's CI runs over its own registry and SYNTHETIC fixtures; `FakeRuns`, `unbound()` | — |
@@ -72,7 +73,8 @@ further kind enters in the MINOR whose adoption step first uses it: 1.1 adds
 `content_entity_resolver` (an `entities.EntityResolver`, returning an `Entity` or a `Refused`); 1.4 adds `PromptPacks.golden`
 (the golden harness's hand-off per prompt pack, a defaulted field, so no new kind); 1.5 adds `content_market_actions`
 (a `market.MarketActions`: a pack's work-market producers); 1.6 adds `ClaimProducer.abstains`
-(the declared abstention names, a defaulted field, so no new kind). A pack that contributes a
+(the declared abstention names, a defaulted field, so no new kind); 1.7 adds `content_learning_loop`
+(a `loops.LoopSpec` of `loops.Slot`s: one learning loop declared as data). A pack that contributes a
 `content_*` kind must pin `content` in its manifest (`check` refuses it otherwise, and refuses a pin
 older than the kind). A minor only adds (a kind whose `since` is that minor, a defaulted field
 APPENDED to a value type); anything else -- a class swapped, a field moved, re-typed or
