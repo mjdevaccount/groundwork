@@ -11,9 +11,10 @@ A kind's shape is a runtime-checkable Protocol or a frozen dataclass value type.
   (`typing.get_type_hints`, every class by its qualified name, never the source text), `init`,
   `kw_only`, and whether it is required; a defaulted field's `default` is the `repr` of the
   default, or of what its `default_factory` returns (a factory's name says nothing: every lambda
-  is `<lambda>`). A default must be a STABLE LITERAL (None, bool, int, float, str, or a tuple of
-  them): any other repr can differ by platform (`WindowsPath` / `PosixPath`), process (an address)
-  or hash seed (a set), and a ledger that holds on one OS and fails on another holds nothing.
+  is `<lambda>`). A default must be a STABLE LITERAL (None, bool, int, float, str, a tuple of
+  them, or an EMPTY dict or list from a `default_factory`): any other repr can differ by platform
+  (`WindowsPath` / `PosixPath`), process (an address) or hash seed (a set), and a ledger that
+  holds on one OS and fails on another holds nothing.
 
 The rule (`shape_errors`): a minor may only APPEND defaulted fields to a value type. Everything
 else that moved -- the class, `frozen`, a field's name, position, annotation, `kw_only` or default,
@@ -75,6 +76,8 @@ _LITERALS = (type(None), bool, int, float, str)
 def _stable(value: object) -> bool:
     if isinstance(value, tuple):
         return all(_stable(v) for v in value)
+    if type(value) in (dict, list):  # a factory's EMPTY container: `{}` / `[]` on every platform
+        return not value
     return type(value) in _LITERALS
 
 
@@ -88,7 +91,8 @@ def _default(shape: type, f: dataclasses.Field[Any]) -> str | None:
     if not _stable(value):
         raise ValueError(
             f"{_qualified(shape)}.{f.name}: default {value!r} is not a stable literal "
-            "(None, bool, int, float, str, or a tuple of them); its repr would not hold across platforms"
+            "(None, bool, int, float, str, a tuple of them, or an empty dict or list); "
+            "its repr would not hold across platforms"
         )
     return repr(value)
 
