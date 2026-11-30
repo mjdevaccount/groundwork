@@ -1,10 +1,11 @@
-"""The job-engine port: the value types a scheduler speaks, and the four reads every engine answers.
+"""The job-engine port: the value types a scheduler speaks, and the reads every engine answers.
 
 Stdlib only. A caller reads a workflow engine through `Engine` and never through the engine's own
 client, so the engine is swappable and a fake one (`platform_kit.testing.jobs.FakeEngine`) runs the
 same conformance suite as the real adapter (`platform_kit.windmill.client.WindmillEngine`).
 
     ScheduleSpec   what a schedule IS: path, the runnable it fires, cron, zone, enabled, args
+    Runnable       a deployed script or flow a schedule can fire, and the inputs it declares
     LiveSchedule   a spec as the engine holds it now, with its next queued firing and any pause
     Run            one finished top-level (or child) run, in a closed state list
     EngineBlind    the engine could not be read: unreachable, refused, not found, or answered junk
@@ -32,7 +33,9 @@ __all__ = [
     "LiveSchedule",
     "Run",
     "RunState",
+    "Runnable",
     "ScheduleSpec",
+    "exact_path",
 ]
 
 RunState = Literal["success", "failure", "canceled", "skipped"]
@@ -42,6 +45,14 @@ RUN_STATES: tuple[RunState, ...] = ("success", "failure", "canceled", "skipped")
 #: answer that is not the documented shape, or a listing that never ended within the page cap
 BlindReason = Literal["unreachable", "auth", "not_found", "http", "bad_response", "truncated"]
 BLIND_REASONS: tuple[BlindReason, ...] = ("unreachable", "auth", "not_found", "http", "bad_response", "truncated")
+
+
+def exact_path(name: str, value: str | None) -> None:
+    """Refuse a `runs()` path filter that is not ONE exact path. An engine may read a filter as a
+    list (Windmill splits it on `,`) with `!` negating an item, so `"a,b"` or `"!a"` would widen or
+    invert the read instead of narrowing it; an empty filter would read as no filter at all."""
+    if value is not None and (not value or "," in value or value.startswith("!")):
+        raise ValueError(f"{name} must name one exact path, got {value!r}")
 
 
 def _aware(name: str, value: datetime | None) -> None:
@@ -71,6 +82,27 @@ class ScheduleSpec:
             raise ValueError("a schedule needs a path and a runnable")
         if self.args is not None:
             object.__setattr__(self, "args", MappingProxyType(dict(self.args)))
+
+
+@dataclass(frozen=True)
+class Runnable:
+    """A deployed script or flow: what a schedule's `runnable` names. `edited_at` is when the
+    deployed version was made (None: the engine did not say). `inputs` maps each input the runnable
+    declares to its schema, as the engine stores it (None: not read -- a listing omits it; `{}`:
+    read, and it declares none); a mapping is copied into a read-only view."""
+
+    path: str
+    is_flow: bool
+    edited_at: datetime | None = None
+    inputs: Mapping[str, Mapping[str, object]] | None = None
+
+    def __post_init__(self) -> None:
+        if not self.path:
+            raise ValueError("a runnable needs a path")
+        _aware("edited_at", self.edited_at)
+        if self.inputs is not None:
+            frozen = {k: MappingProxyType(dict(v)) for k, v in self.inputs.items()}
+            object.__setattr__(self, "inputs", MappingProxyType(frozen))
 
 
 @dataclass(frozen=True)
@@ -133,14 +165,34 @@ class EngineBlind(Exception):
 class Engine(Protocol):
     """The reads every engine answers. Each raises `EngineBlind` when it cannot answer.
 
-    `runs()` returns the runs that STARTED after `since` (a run that never started is not in it),
-    newest first; `top_level` keeps only runs with no parent; `schedule` keeps one schedule's.
+    `schedules()` is every schedule with its queued firing; `schedule(path)` is one schedule as
+    declared, with its `args` read (`not_found` when there is none). `runnables()` is every deployed
+    script and flow (an archived or never-deployed one is not in it), `inputs` unread (`None`);
+    `runnable(path, is_flow=)` is one, with its `inputs` read.
+
+    `runs()` returns the EXECUTIONS that STARTED after `since` (a run that never started is not in
+    it; neither is a job the engine files under a runnable without running it, such as a lockfile
+    resolution, an editor preview or a deploy hook), newest first; `top_level` keeps only runs with
+    no parent; `schedule` keeps one schedule's, `runnable` one runnable's.
     `result()` is a finished run's result value as the engine stores it.
     """
 
     def schedules(self) -> list[LiveSchedule]: ...
 
-    def runs(self, *, since: datetime, schedule: str | None = None, top_level: bool = True) -> list[Run]: ...
+    def schedule(self, path: str) -> ScheduleSpec: ...
+
+    def runnables(self) -> list[Runnable]: ...
+
+    def runnable(self, path: str, *, is_flow: bool) -> Runnable: ...
+
+    def runs(
+        self,
+        *,
+        since: datetime,
+        schedule: str | None = None,
+        runnable: str | None = None,
+        top_level: bool = True,
+    ) -> list[Run]: ...
 
     def result(self, run_id: str) -> object: ...
 

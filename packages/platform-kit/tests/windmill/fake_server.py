@@ -1,4 +1,4 @@
-"""A `Transport` that answers the four Windmill routes the adapter reads, from a `World`.
+"""A `Transport` that answers the Windmill routes the adapter reads, from a `World`.
 
 It plays the SERVER's part (paging, `started_after`, `schedule_path`, `has_null_parent`,
 `running` / `trigger_kind` on the queue) with the row shapes server 1.890 answers, read from its
@@ -6,7 +6,9 @@ source: a queue row is `ListableQueuedJob` (jobs.rs) -- it carries `is_flow_step
 `parent_job`, and a flow's steps carry the flow's `schedule_path` -- ordered by `created_at` DESC
 (query.rs `list_queue_jobs_query`). Paging is the server's: the queue answers `MAX_PER_PAGE` rows
 when no size is asked (`paginate_without_limits`), the other listings `DEFAULT_PER_PAGE`, and an
-asked-for size is clamped to `MAX_PER_PAGE` (`paginate`).
+asked-for size is clamped to `MAX_PER_PAGE` (`paginate`). The flow and script listings
+(`list_flows`, `list_scripts`) carry no schema; `flows/get` and `scripts/get/p` do. `job_kinds` on
+the completed listing is an IN list, or NOT IN when every value carries `!` (query.rs).
 """
 
 from __future__ import annotations
@@ -19,7 +21,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from platform_kit.jobs import LiveSchedule, Run
+    from platform_kit.jobs import LiveSchedule, Run, Runnable
     from platform_kit.testing.jobs import World
 
 TOKEN = "t0ken"
@@ -56,7 +58,27 @@ def schedule_full(s: LiveSchedule) -> dict[str, object]:
     }
 
 
-def run_row(r: Run) -> dict[str, object]:
+def runnable_row(r: Runnable) -> dict[str, object]:
+    """A `flows/list` (`ListableFlow`) or `scripts/list` (`ListableScript`) row: no schema."""
+    stamp = "edited_at" if r.is_flow else "created_at"
+    return {
+        "workspace_id": WS,
+        "path": r.path,
+        "summary": "",
+        stamp: r.edited_at.isoformat() if r.edited_at else None,
+        "archived": False,
+        "extra_perms": {},
+        "starred": False,
+    }
+
+
+def runnable_full(r: Runnable) -> dict[str, object]:
+    """A `flows/get/{path}` or `scripts/get/p/{path}` row: it carries the input schema."""
+    schema = None if r.inputs is None else {"type": "object", "properties": {k: dict(v) for k, v in r.inputs.items()}}
+    return {**runnable_row(r), "schema": schema, "draft_only": False}
+
+
+def run_row(r: Run, kind: str = "flow") -> dict[str, object]:
     return {
         "id": r.id,
         "script_path": r.runnable,
@@ -68,7 +90,7 @@ def run_row(r: Run) -> dict[str, object]:
         "completed_at": r.ended_at.isoformat() if r.ended_at else None,
         "schedule_path": r.schedule,
         "parent_job": r.parent,
-        "job_kind": "flow",
+        "job_kind": kind,
     }
 
 
@@ -101,13 +123,23 @@ class FakeWindmill:
     """Call it as a transport. `calls` records every URL; `extra_queue` adds queue rows (a `PARENT`
     key marks a flow step: filtered by `has_null_parent`, never answered)."""
 
-    def __init__(self, world: World, extra_queue: list[dict[str, object]] | None = None) -> None:
+    def __init__(
+        self,
+        world: World,
+        extra_queue: list[dict[str, object]] | None = None,
+        *,
+        extra_completed: list[tuple[Run, str]] | None = None,
+        variables: Mapping[str, object] | None = None,
+    ) -> None:
         self.world = world
         self.extra_queue = extra_queue or []
+        #: finished jobs of another kind (a lockfile resolution, a preview): (run, job_kind)
+        self.extra_completed = extra_completed or []
+        self.variables = dict(variables or {})
         self.calls: list[str] = []
         self.gets: list[str] = []
 
-    def __call__(self, url: str, headers: Mapping[str, str], timeout_s: float) -> tuple[int, bytes]:  # noqa: PLR0911 - one return per route
+    def __call__(self, url: str, headers: Mapping[str, str], timeout_s: float) -> tuple[int, bytes]:  # noqa: PLR0911, PLR0912 - one branch and return per route
         self.calls.append(url)
         if self.world.blind is not None:
             raise OSError("connection refused")
@@ -135,6 +167,9 @@ class FakeWindmill:
                 rows = [r for r in rows if r.get(PARENT) is None]
             rows.sort(key=lambda r: str(r.get("created_at", "")), reverse=True)
             return self._page([{k: v for k, v in r.items() if k != PARENT} for r in rows], q, MAX_PER_PAGE)
+        named = self._named(route, q)
+        if named is not None:
+            return named
         if route == "jobs/completed/list":
             return self._page(self._completed(q), q, DEFAULT_PER_PAGE)
         if route.startswith("jobs_u/completed/get_result/"):
@@ -144,18 +179,40 @@ class FakeWindmill:
             return 200, json.dumps(self.world.results[run_id]).encode()
         return 404, b"no route"  # pragma: no cover - every test names a real route
 
+    def _named(self, route: str, q: Mapping[str, str]) -> tuple[int, bytes] | None:
+        """The runnable listings, one runnable, one variable; None: not one of these routes."""
+        if route in ("flows/list", "scripts/list"):
+            flows = route == "flows/list"
+            rows = [runnable_row(r) for r in self.world.runnables if r.is_flow == flows]
+            return self._page(rows, q, DEFAULT_PER_PAGE)
+        for prefix, flows in (("flows/get/", True), ("scripts/get/p/", False)):
+            if route.startswith(prefix):
+                path = unquote(route.removeprefix(prefix))
+                found = [r for r in self.world.runnables if r.path == path and r.is_flow == flows]
+                return (200, json.dumps(runnable_full(found[0])).encode()) if found else (404, b"not found")
+        if route.startswith("variables/get_value/"):
+            path = unquote(route.removeprefix("variables/get_value/"))
+            return (200, json.dumps(self.variables[path]).encode()) if path in self.variables else (404, b"not found")
+        return None
+
     def _completed(self, q: Mapping[str, str]) -> list[dict[str, object]]:
         since = datetime.fromisoformat(q["started_after"])
+        kinds = q.get("job_kinds", "").split(",") if q.get("job_kinds") else []
+        negated = bool(kinds) and all(k.startswith("!") for k in kinds)
+        names = {k.removeprefix("!") for k in kinds}
+        rows = [(r, "flow") for r in self.world.runs] + self.extra_completed
         keep = [
-            r
-            for r in self.world.runs
+            (r, kind)
+            for r, kind in rows
             if r.started_at is not None
             and r.started_at > since
             and ("schedule_path" not in q or r.schedule == q["schedule_path"])
+            and ("script_path_exact" not in q or r.runnable == q["script_path_exact"])
             and (q.get("has_null_parent") != "true" or r.parent is None)
+            and (not names or (kind not in names if negated else kind in names))
         ]
-        keep.sort(key=lambda r: r.started_at or since, reverse=q.get("order_desc") == "true")
-        return [run_row(r) for r in keep]
+        keep.sort(key=lambda rk: rk[0].started_at or since, reverse=q.get("order_desc") == "true")
+        return [run_row(r, kind) for r, kind in keep]
 
     @staticmethod
     def _page(rows: list[dict[str, object]], q: Mapping[str, str], default: int) -> tuple[int, bytes]:
