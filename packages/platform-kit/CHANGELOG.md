@@ -6,6 +6,35 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.7.0]
+
+### Added
+
+- `platform_kit.jobs` (stdlib), the job-engine port: frozen `ScheduleSpec`, `LiveSchedule` (the
+  next queued firing and any pause the engine reports), `Run` (a closed state list: success,
+  failure, canceled, skipped), `EngineBlind` (unreachable, auth, not_found, http, bad_response,
+  truncated) and the `Engine` protocol: `schedules()`, `runs(since=, schedule=, top_level=)`,
+  `result()`, `version()`. Unknown args are `None`, never `{}`; a naive datetime raises.
+- `platform_kit.jobs.judge` (stdlib): `drift(declared, live)`, `silent(live, now, grace=)` and
+  `prom_lines(live, silences, now, prefix=)`. Silence is read from the engine's queue (an enabled,
+  unpaused schedule with no queued firing, or one older than `grace`, default 30 minutes), so a
+  schedule gated to one weekday is not a false alarm and no cron parser is needed.
+- `platform_kit.windmill.client` (stdlib): `WindmillEngine`, the port over Windmill's REST API
+  (`schedules/list` merged with the queued scheduled firings, `jobs/completed/list`,
+  `jobs_u/completed/get_result`, `/api/version`; query names from the server's OpenAPI). It runs on
+  `urllib` so a bare source checkout can call it; Windmill's `wmill` client was not wrapped because
+  it needs httpx, is untyped, raises a bare `Exception` for every failure and falls back to
+  environment variables when handed an empty token. The token is read from an injected source on
+  every request and never appears in an error.
+- `platform_kit.windmill.tree` (`[windmill]`): `read_tree()`, the declared schedules of a
+  `wmill sync` tree. An absent or empty tree raises `TreeError`.
+- `platform_kit.testing.jobs`: `FakeEngine`, `World`, `sample_world()`, `raises()` and the
+  `EngineConformance` mixin, run here against both the fake and `WindmillEngine`.
+- `python -m platform_kit.windmill version|schedules|silent|drift`, with `--base-url`,
+  `--workspace` and `--token-env NAME` or `--token-stdin`: 0 clean, 1 findings, 2 blind, and
+  nothing on stdout when blind. `silent --prom PREFIX` prints the textfile.
+- The `windmill` extra: `pyyaml>=6.0.1`.
+
 ## [0.6.0]
 
 ### Added
