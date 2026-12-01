@@ -18,13 +18,19 @@
     sql-check --key K --expect N --expect-untagged M FILE...
                                              every tagged K value in FILE (.json/.yaml) is what it renders
                                              to; N tagged and M untagged K values in all
+    push-plan PLAN_JSON [--tree DIR]         a `wmill sync push --dry-run --json-output` plan: its
+                                             total, or with --tree one row per change / live-only item
+                                             (`change TYPE PATH`, `file PATH`, `flow|script|schedule|
+                                             trigger PATH`; `push_plan`)
+    diff-signs                               `--show-diffs` output on stdin, colour turned into + / -
 
 ENGINE is `--base-url URL --workspace NAME` and the token, from `--token-env NAME` (the variable
 the caller chose) or `--token-stdin` (one line). The token never goes on argv.
 
 Exit: 0 clean · 1 findings · 2 blind (the engine could not be read, the token is missing, the tree
-is absent, empty or unreadable, `silent` found no schedule at all without `--allow-empty`, the
-extra is not installed, or the CLI itself crashed). Blind prints nothing on stdout, so a textfile
+is absent, empty or unreadable, a push plan is not the CLI's result object, `silent` found no
+schedule at all without `--allow-empty`, the extra is not installed, or the CLI itself crashed).
+Blind prints nothing on stdout, so a textfile
 written from `silent --prom` is never replaced by a verdict nobody read; the checked-timestamp
 series going stale is what an outside rule sees. Exit 1 is only ever a verdict: a crash is 2.
 """
@@ -42,7 +48,7 @@ from pathlib import Path
 
 from ..jobs import EngineBlind, LiveSchedule, Run, Runnable, ScheduleSpec
 from ..jobs.judge import drift, prom_lines, silent
-from . import copy, names, sql
+from . import copy, names, push_plan, sql
 from .client import WindmillEngine
 
 #: the longest overdue grace `silent` accepts: a week, in minutes
@@ -111,7 +117,58 @@ def _parser() -> argparse.ArgumentParser:
         required=True,
         help="the number of untagged values under --key the files hold together (an edited copy raises it)",
     )
+    _push_plan_args(sub)
     return ap
+
+
+def _push_plan_args(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    pp = sub.add_parser("push-plan", help="a sync push dry-run plan: its total, or item by item")
+    pp.add_argument("plan", help="the file `wmill sync push --dry-run --json-output` wrote")
+    pp.add_argument("--tree", metavar="DIR", help="the Windmill tree the plan was made from: print one row per item")
+    sub.add_parser("diff-signs", help="`sync push --dry-run --show-diffs` on stdin, its colour turned into + / -")
+
+
+def _diff_signs() -> int:
+    """`diff-signs`: stdin read whole first, so an undecodable byte midway is blind (2) with nothing
+    printed, then each line with its colour turned into a sign."""
+    try:
+        text = sys.stdin.read()
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"platform_kit.windmill: BLIND stdin: {e}", file=sys.stderr)
+        return 2
+    lines = text.split("\n")  # "\n" only, as a line-by-line read splits; a "\r" stays in its line
+    if lines[-1] == "":  # str.split always returns at least one element
+        lines.pop()
+    for line in push_plan.diff_signs(lines):
+        print(line)
+    return 0
+
+
+def _push_plan(a: argparse.Namespace) -> int:
+    """`push-plan`: the plan's total, or with --tree its rows. A plan that is not the CLI's result
+    object, or a tree that is not a directory or cannot be listed, is BLIND (2): a deleted file
+    classified against a tree nobody could read would read as a live-only item to archive."""
+    if a.cmd == "diff-signs":
+        return _diff_signs()
+    try:
+        plan = push_plan.parse(json.loads(Path(a.plan).read_text(encoding="utf-8")))
+    except (OSError, UnicodeDecodeError, ValueError) as e:  # PlanUnreadable and JSONDecodeError are ValueError
+        print(f"platform_kit.windmill: BLIND {a.plan}: {e}", file=sys.stderr)
+        return 2
+    if a.tree is None:
+        print(plan.total)
+        return 0
+    if not Path(a.tree).is_dir():
+        print(f"platform_kit.windmill: BLIND {a.tree}: the tree is not a directory", file=sys.stderr)
+        return 2
+    try:  # classify fully before printing: a tree directory that could not be listed is blind
+        rows = push_plan.classify(plan, Path(a.tree))
+    except OSError as e:
+        print(f"platform_kit.windmill: BLIND {a.tree}: {e}", file=sys.stderr)
+        return 2
+    for row in rows:
+        print(" ".join(x for x in (row.kind, row.detail, row.path) if x))
+    return 0
 
 
 def _token(a: argparse.Namespace) -> str:
@@ -314,6 +371,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if a.cmd in ("sql", "sql-check"):
             return _sql(a)
+        if a.cmd in ("push-plan", "diff-signs"):
+            return _push_plan(a)
         return _templates(a) if a.cmd in ("list", "copy") else _engine(a)
     except EngineBlind as e:
         print(f"platform_kit.windmill: BLIND {e}", file=sys.stderr)
