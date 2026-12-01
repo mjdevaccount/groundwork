@@ -130,5 +130,5 @@ def test_sign_rank_agreement_unknowns_and_degenerate_cases() -> None:
     assert two is not None and two.spearman is None
     flat = rank.sign_rank_agreement([1.0, 2.0, 3.0], [5.0, 5.0, 5.0])
     assert flat is not None and flat.spearman is None
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="zip"):
         rank.sign_rank_agreement([1.0], [1.0, 2.0])

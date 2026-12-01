@@ -16,7 +16,7 @@ must stop. It bounds the false discoveries across the whole session, which a per
 - at or below `floor` the wealth is spent and `can_test()` is False.
 
 `online-fdr` 1.0.0 was checked: its `Gai` (generalized alpha-investing) decides each test itself
-from a p-value and spends on a SAFFRON gamma sequence, so it cannot take an externally gated
+from a p-value and spends on a SAFFRON decay sequence, so it cannot take an externally gated
 rejection and would return different wealth for the same history.
 
 Invariants:

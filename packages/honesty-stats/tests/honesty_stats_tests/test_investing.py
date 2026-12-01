@@ -65,5 +65,5 @@ def test_the_caller_names_the_spent_note() -> None:
     [(0.0, 0.5, 0.0), (1.0, 0.5, 0.0), (0.1, 0.0, 0.0), (0.1, 1.5, 0.0), (0.1, 0.5, -1.0)],
 )
 def test_bad_levels_raise(alpha: float, spend_frac: float, floor: float) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="must be"):
         AlphaInvesting(alpha=alpha, spend_frac=spend_frac, floor=floor)
