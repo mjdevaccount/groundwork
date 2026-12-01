@@ -1,5 +1,6 @@
 """Windmill: shipped script templates (here), the job-engine adapter (`client`, stdlib), its audited
-writer (`write`, stdlib) and the sync-tree reader (`tree`, the `[windmill]` extra). Copying a template needs no extra.
+writer (`write`, stdlib), the shed retry stanza (`shed`, stdlib), the sync-tree reader (`tree`) and the
+cron-gap reader (`cron`), both the `[windmill]` extra. Copying a template needs no extra.
 
 A template is three files under `_templates/` -- `<name>.py`, `<name>.script.yaml`, `<name>.script.lock`
 -- copied into a consumer's Windmill tree at the script path the consumer chooses. The directory is

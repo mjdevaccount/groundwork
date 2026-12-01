@@ -1,6 +1,6 @@
 [project]
 name = "platform-kit"
-version = "0.12.0"
+version = "0.13.0"
 description = "The general service platform: typed config knobs, a duplicate-guarded registry, a strict plugin loader, the push-notification pipeline and its quota-policy reader, the watchdog plane, a shared Postgres rate window, ingest lanes, a daemon run-loop kit, a job-engine port with a Windmill adapter, shipped Windmill step templates and a FastAPI service chassis."
 readme = "README.md"
 license = "MIT"
@@ -67,10 +67,11 @@ alertmanager = ["pyyaml>=6.0.1"]
 # standard library and import without it.
 daemon = ["tenacity>=9.0"]
 
-# platform_kit.windmill.tree: the declared schedules read out of a Windmill sync tree (YAML). The
-# job-engine port, its judges and the Windmill REST adapter are the standard library and import
-# without it (the CLI's `drift` alone exits 2 when it is missing).
-windmill = ["pyyaml>=6.0.1"]
+# platform_kit.windmill.tree: the declared schedules read out of a Windmill sync tree (YAML), and
+# platform_kit.windmill.cron: a six-field cron's shortest gap (croniter). The job-engine port, its
+# judges, the Windmill REST adapter and the shed retry stanza (`windmill.shed`) are the standard
+# library and import without it (the CLI's `drift` alone exits 2 when it is missing).
+windmill = ["pyyaml>=6.0.1", "croniter>=6.0"]
 
 [project.scripts]
 platform-kit-notify = "platform_kit.notify.cli:main"

@@ -72,6 +72,7 @@ types = [
     "pytest-asyncio>=1.4",
     "pyyaml>=6.0",
     "types-pyyaml>=6.0",
+    "types-croniter>=6.0",  # platform-kit windmill.cron
     "scipy-stubs>=1.16",  # honesty-stats: scipy ships no inline types
 ]
 
