@@ -19,6 +19,13 @@ def test_wealth_starts_at_alpha() -> None:
     assert s.exhausted_note is None
 
 
+def test_a_resumed_ledger_keeps_the_wealth_it_is_given() -> None:
+    led = AlphaInvesting(alpha=0.1, spend_frac=0.5, floor=1e-4, wealth=0.02, tests=3, looks=5)
+    st = led.state()
+    assert (st.wealth, st.tests, st.looks) == (0.02, 3, 5)
+    assert led.invest(reject=False).wealth == 0.01
+
+
 def test_each_look_spends_a_fraction_and_the_next_level_shrinks() -> None:
     led = _ledger()
     a0 = led.next_alpha()
