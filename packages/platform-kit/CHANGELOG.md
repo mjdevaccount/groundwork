@@ -6,6 +6,39 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.13.0]
+
+### Added
+
+- `io` (stdlib): `check_size()`, `read_member()` (a zip member refused on its declared size and
+  stopped when it inflates past the limit), `MAX_DOWNLOAD_BYTES` / `MAX_MEMBER_BYTES`, and
+  `append_daily()`, a day-rotated JSONL append stamped `received_at` from one clock read; an
+  OSError is logged and returned as `False`, never raised.
+- `sqlkit.worklist_assess()` / `worklist_report()` / `worklist_check()` and `WorklistHealth`: the
+  verdict on one pass over a horizon work-list. JAMMED (a full scan that graded nothing) logs
+  `<name>_worklist_jammed` as an error, FILLING (residue at half the cap) `<name>_worklist_filling`
+  as a warning, through the caller's structured logger or the module's stdlib one. `note` receives
+  every verdict, healthy included (`WorklistHealth.word` is `healthy`, never None), so a durable
+  record can tell a healthy plane from one that never ran.
+- `daemon.lock` (stdlib): `single_daemon_lock(connect, name)`, one process per role on a session
+  advisory lock over the caller's direct connection (no driver imported). `LockHeld` names each
+  holder; a keepalive ping that fails or does not answer within `ping_timeout_s` cancels the body
+  and re-raises as `LockLost`; the close is bounded. `lock_key()` (63 bits of blake2b),
+  `try_lock()` / `holders()` / `ping()` and `TRY_LOCK_SQL` / `HOLDERS_SQL` / `PING_SQL`.
+- `windmill.shed` (stdlib): `SHED_STATUS`, `SHED_RETRY` (exponential 60..960s, 31 min, `retry_if`
+  on the shed word and the step's own `ConnectError` only), `SHED_MAX_S`, `MAX_SANE_DELAY_S`,
+  `delays_s()` / `window_s()` (Windmill's delay arithmetic, jitter at its low end).
+- `windmill.cron` (`[windmill]`, now with croniter): `min_gap_s()` over a six-field cron and
+  `needs_no_overlap(cron, window_s=)`.
+- `service.shed.MaintenanceShed`: pure-ASGI middleware answering the run prefix
+  `503 {"status": SHED_STATUS, "reason": ...}` with `Retry-After` while the caller's `is_armed()`
+  says so. An `is_armed` that raises sheds nothing, is logged (`maintenance_shed_flag_unreadable`)
+  and counted on the caller's `ShedStats`.
+
+### Changed
+
+- The `[windmill]` extra adds `croniter>=6.0`.
+
 ## [0.12.0]
 
 ### Added
