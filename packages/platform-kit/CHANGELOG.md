@@ -6,6 +6,45 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.10.0]
+
+### Added
+
+- `platform_kit.windmill.sql`: the ONE text of the Windmill v2 job queries, for readers that must
+  use SQL (a sweep check, an exporter, a Grafana panel, a verify contract). `failures` (top-level
+  runs failed in a window; `managed=exclude|only|all` against a caller's result regex; `by=count`
+  or `path`, one shared predicate), `latest` (each runnable's newest run), `schedules_last_run`
+  (joined on `schedule.script_path`, the runnable, never `schedule.path`), `stale_failures`
+  (latest run failed and still scheduled, any age) and `schedule_enabled`. A run is a top-level
+  flow, script or single-step-flow job (a script schedule with retry runs as `singlestepflow`)
+  with no parent; v2 tables only.
+- Every query renders to one line led by its own tag (`/* pk-sql:NAME k=v */`, values
+  percent-encoded). `check(text, fmt, key)` PARSES a JSON or YAML document; only values under
+  `key` (the field the consumer runs: `rawSql`, `query`) may carry a `pk-sql:` marker, and each
+  must be exactly one well-formed tag at its start, then what that tag renders to (SQL
+  whitespace and one trailing `;` aside), compared as the consumer reads it. The key matches
+  exactly, and a case variant of it (`RawSQL`) is refused: YAML readers ignore it, Go's
+  encoding/json fills the field from it. A marker in any other field,
+  a comment or a key is drift. `check` also counts the UNTAGGED values under the key, so an
+  edited copy beside a tagged one the consumer stopped running (a Grafana target duplicated and
+  the original hidden) shows as a higher count. What two readers of one file can disagree on is
+  refused (exit 2): YAML anchors, aliases, explicit tags, merge keys, several documents,
+  non-string keys, NEL/LS/PS and a mid-file BOM; keys equal once case-folded, in JSON and YAML.
+  JSON nested past `MAX_DEPTH` (256) is refused at that fixed bound, never at whatever depth the
+  interpreter's stack gives out (CPython 3.14 parses far deeper than 3.13).
+- `latest`, `schedules_last_run` and `stale_failures` key a run on (workspace, runnable path), so
+  one path in two workspaces never merges.
+- `render` refuses a parameter Grafana would interpolate (`$name`, `${name}`, `[[name]]`; a bare
+  `$` regex anchor stays allowed) and one holding the `pk-sql:` marker.
+- Server floor: the `singlestepflow` job kind (Windmill migration
+  `20251002151319_rename_singlescriptflow_to_singlestepflow`); checked live against CE 1.890.
+- The YAML reader is `windmill.sql_yaml` (the `windmill` extra); rendering and JSON checks need
+  only the stdlib.
+- CLI: `sql NAME [--param KEY=VALUE]...` prints a query; `sql-check --key K --expect N
+  --expect-untagged M FILE...` exits 0 clean, 1 drift (or a tagged total other than the REQUIRED
+  `--expect`, a deleted tag; or an untagged total other than the REQUIRED `--expect-untagged`),
+  2 blind (a file that is not .json/.yaml/.yml, unreadable or unparsable, or has no tag).
+
 ## [0.9.0]
 
 ### Added

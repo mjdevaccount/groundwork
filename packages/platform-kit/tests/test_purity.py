@@ -58,6 +58,7 @@ MODULE_EXTRA: dict[str, str] = {
     "daemon/loop": "daemon",
     "daemon/contention": "daemon",
     "windmill/tree": "windmill",
+    "windmill/sql_yaml": "windmill",
 }
 
 #: import root -> the distribution that installs it (a declared dependency, or the one that pulls it in)
@@ -89,6 +90,7 @@ TEMPLATE_DIR = "windmill/_templates/"
 LAZY_EXTRA_EDGES: dict[str, frozenset[str]] = {
     "notify/cli": frozenset({"notify/alertmanager"}),
     "windmill/__main__": frozenset({"windmill/tree"}),
+    "windmill/sql": frozenset({"windmill/sql_yaml"}),
 }
 
 #: the conformance suite is a test helper: it runs under the consumer's pytest, never in production

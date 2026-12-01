@@ -14,6 +14,10 @@
                                              enabled schedules with no queued firing, or an overdue one
     drift     ENGINE --tree DIR [--include PREFIX]...
                                              the tree's schedules vs the live ones   ([windmill] extra)
+    sql       NAME [--param KEY=VALUE]...    one shared v2 job query, a tagged line (`windmill.sql`)
+    sql-check --key K --expect N --expect-untagged M FILE...
+                                             every tagged K value in FILE (.json/.yaml) is what it renders
+                                             to; N tagged and M untagged K values in all
 
 ENGINE is `--base-url URL --workspace NAME` and the token, from `--token-env NAME` (the variable
 the caller chose) or `--token-stdin` (one line). The token never goes on argv.
@@ -34,10 +38,11 @@ import os
 import sys
 import traceback
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 from ..jobs import EngineBlind, LiveSchedule, Run, Runnable, ScheduleSpec
 from ..jobs.judge import drift, prom_lines, silent
-from . import copy, names
+from . import copy, names, sql
 from .client import WindmillEngine
 
 #: the longest overdue grace `silent` accepts: a week, in minutes
@@ -93,6 +98,19 @@ def _parser() -> argparse.ArgumentParser:
     _engine_args(d)
     d.add_argument("--tree", required=True, help="the sync tree root (the directory holding u/, f/)")
     d.add_argument("--include", action="append", default=[], metavar="PREFIX", help="compare only these paths")
+    q = sub.add_parser("sql", help="print one shared job query as a tagged line (no engine needed)")
+    q.add_argument("name", help=f"one of: {', '.join(sorted(sql.QUERIES))}")
+    q.add_argument("--param", action="append", default=[], metavar="KEY=VALUE")
+    qc = sub.add_parser("sql-check", help="every tagged query in these files is what it renders to")
+    qc.add_argument("files", nargs="+", help=".json, .yaml or .yml files")
+    qc.add_argument("--key", required=True, help="the field whose values the consumer runs: rawSql, query")
+    qc.add_argument("--expect", type=int, required=True, help="the number of tagged queries the files hold together")
+    qc.add_argument(
+        "--expect-untagged",
+        type=int,
+        required=True,
+        help="the number of untagged values under --key the files hold together (an edited copy raises it)",
+    )
     return ap
 
 
@@ -253,9 +271,49 @@ def _engine(a: argparse.Namespace) -> int:
     return 1 if quiet else 0
 
 
+def _sql(a: argparse.Namespace) -> int:
+    if a.cmd == "sql":
+        print(sql.render(a.name, **sql.parse_params(a.param)))
+        return 0
+    # read and check EVERY file before printing: a blind run prints nothing on stdout
+    fmts = {".json": "json", ".yaml": "yaml", ".yml": "yaml"}
+    problems: list[str] = []
+    lines: list[str] = []
+    total = others = 0
+    for f in a.files:
+        fmt = fmts.get(Path(f).suffix.lower())
+        if fmt is None:  # a raw text file has no parser to say where a query ends
+            print(f"platform_kit.windmill: BLIND {f}: sql-check reads .json, .yaml or .yml", file=sys.stderr)
+            return 2
+        try:
+            text = Path(f).read_text(encoding="utf-8-sig")  # a BOM is an editor's, not the query's
+            found, untagged, bad = sql.check(text, fmt, a.key)
+        except (OSError, UnicodeDecodeError, sql.SqlError) as e:
+            print(f"platform_kit.windmill: BLIND {f}: {e}", file=sys.stderr)
+            return 2
+        except ImportError as e:
+            print(f"platform_kit.windmill: BLIND {f}: {e} (the [windmill] extra)", file=sys.stderr)
+            return 2
+        if not found:  # a file named to carry queries that carries none: nothing was checked
+            print(f"platform_kit.windmill: BLIND {f}: no pk-sql tag", file=sys.stderr)
+            return 2
+        total += found
+        others += untagged
+        problems += [f"{f}: {p}" for p in bad]
+        lines.append(f"{f}: {found} tagged quer{'y' if found == 1 else 'ies'}, {untagged} untagged, {len(bad)} drifted")
+    if total != a.expect:  # a copy whose tag was deleted drops out of the count
+        problems.append(f"expected {a.expect} tagged queries, found {total}")
+    if others != a.expect_untagged:  # an edited copy beside a tagged one the consumer stopped running
+        problems.append(f"expected {a.expect_untagged} untagged {a.key} values, found {others}")
+    print("\n".join([*lines, *(problems or ["clean"])]))
+    return 1 if problems else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     a = _parser().parse_args(argv)
     try:
+        if a.cmd in ("sql", "sql-check"):
+            return _sql(a)
         return _templates(a) if a.cmd in ("list", "copy") else _engine(a)
     except EngineBlind as e:
         print(f"platform_kit.windmill: BLIND {e}", file=sys.stderr)
