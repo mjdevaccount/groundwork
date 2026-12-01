@@ -6,6 +6,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.15.0]
+
+### Added
+
+- `market_ports.time.events`, standard library only: calendar flags over a consumer's dated events.
+  - `DatedEvent(day, kind)`; every kind name (expiry, watched prints, proof kinds) is an argument.
+  - `calendar_flags(today, events, *, expiry_kind, watched, proof_kinds, horizon)` returns a frozen
+    `CalendarFlags`: the kinds on `today` (`has(kind)`), the next expiry, its distance and whether
+    it falls in `today`'s Monday-to-Friday week, and the next watched event and its distance.
+  - `calendar_covered`: coverage is proved only by a proof kind (one the live feed alone writes)
+    inside `[today, today + horizon]`. Uncovered, `watched_today` and `is_watched_today` are
+    None, never an empty "quiet day".
+  - `in_pre_event_window(now, events, *, kind, at, days_before=1)`: the days before the next event
+    of `kind` and its day until `at`.
+  - `third_friday`, `third_fridays(start, end, months=)`, `quarterly_third_fridays`: nominal
+    monthly and quarterly expiry dates over a half-open range.
+- `Capability.RELEASE_DATES`, `ReleaseDatesQuery(release_ids, start, end)` and the `ReleaseDate`
+  row: the dates a statistical release is published, scheduled ones included.
+- FRED `release/dates` (`FredReleaseDates`, served by `fred` and `fred_provider`): every page,
+  `include_release_dates_with_no_data=true` so a range past today returns the schedule, the
+  query's exclusive end sent as FRED's inclusive one, a repeated date one row. Recorded cases in
+  `adapters/fred/cases/release_dates.json`.
+
 ## [0.14.0]
 
 ### Added

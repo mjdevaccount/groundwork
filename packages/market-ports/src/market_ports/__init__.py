@@ -4,7 +4,7 @@ The names most code needs are re-exported here; each lives in its own module:
 
 - `models`: `Bar` (with its `Adjustment` basis), `Quote`, `Trade`, `OptionQuote`, `ChainSnapshot`,
   `Expiration`, `Instrument`, `CorporateAction`, `InstrumentStatus`, `Observation`, `SeriesVintage`,
-  `FundHolding`, `CalendarEvent`, `Fundamentals`, `EarningsEvent`.
+  `ReleaseDate`, `FundHolding`, `CalendarEvent`, `Fundamentals`, `EarningsEvent`.
 - `queries`: the ONE query model per capability (`BarsQuery`, `SeriesQuery`, ...), ranges
   half-open `[start, end)`; every provider serving a capability takes it.
 - `adapters`: the public vendor adapters (yfinance, FRED/ALFRED, Cboe, SSGA, ForexFactory), each
@@ -72,6 +72,7 @@ from market_ports.models import (
     OptionQuote,
     OptionRight,
     Quote,
+    ReleaseDate,
     Row,
     SeriesVintage,
     Trade,
@@ -89,6 +90,7 @@ from market_ports.queries import (
     FundamentalsQuery,
     InstrumentsQuery,
     QuotesQuery,
+    ReleaseDatesQuery,
     SeriesQuery,
     VintagesQuery,
     WeightsQuery,
@@ -158,6 +160,8 @@ __all__ = [
     "RateLimited",
     "Receipt",
     "RedactQueryFilter",
+    "ReleaseDate",
+    "ReleaseDatesQuery",
     "Result",
     "RetryPolicy",
     "Row",

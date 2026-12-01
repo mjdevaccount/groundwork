@@ -32,6 +32,7 @@ SUITES: list[tuple[str, Fetcher[Any, Any], int]] = [
     ("yahoo/cases/earnings.json", yahoo.YFINANCE.fetcher(Capability.EARNINGS), 5),
     ("fred/cases/observations.json", fred.FRED.fetcher(Capability.SERIES), 5),
     ("fred/cases/vintages.json", fred.FRED.fetcher(Capability.SERIES_VINTAGES), 1),
+    ("fred/cases/release_dates.json", fred.FRED.fetcher(Capability.RELEASE_DATES), 3),
     ("fred/cases/graph.json", fred.FRED_GRAPH.fetcher(Capability.SERIES), 3),
     ("cboe/cases/history.json", cboe.CBOE.fetcher(Capability.BARS_DAILY), 5),
     ("ssga/cases/holdings.json", ssga.SSGA.fetcher(Capability.INDEX_WEIGHTS), 6),
