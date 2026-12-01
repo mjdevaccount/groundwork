@@ -21,6 +21,8 @@ class Capability(StrEnum):
         INSTRUMENTS: `Instrument` definitions.
         SERIES: `Observation` rows of a reference series.
         SERIES_VINTAGES: `SeriesVintage` rows: the dates a series' values were published or revised.
+        RELEASE_DATES: `ReleaseDate` rows: the dates a statistical release is (or was) published,
+            scheduled ones included.
         INDEX_WEIGHTS: `FundHolding` rows of a fund's or index's published constituents and weights.
         ECON_CALENDAR: `CalendarEvent` rows of scheduled releases.
         FUNDAMENTALS: one `Fundamentals` snapshot per symbol (valuation, range, yield, float), plus
@@ -41,6 +43,7 @@ class Capability(StrEnum):
     INSTRUMENTS = "instruments"
     SERIES = "series"
     SERIES_VINTAGES = "series_vintages"
+    RELEASE_DATES = "release_dates"
     INDEX_WEIGHTS = "index_weights"
     ECON_CALENDAR = "econ_calendar"
     FUNDAMENTALS = "fundamentals"

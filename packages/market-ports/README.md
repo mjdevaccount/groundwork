@@ -9,10 +9,10 @@ and HTTP caching come from small, well-known libraries rather than hand-rolled l
 >
 > ```toml
 > [tool.uv.sources]
-> market-ports = { git = "https://github.com/mjdevaccount/groundwork", tag = "market-ports-v0.14.0", subdirectory = "packages/market-ports" }
+> market-ports = { git = "https://github.com/mjdevaccount/groundwork", tag = "market-ports-v0.15.0", subdirectory = "packages/market-ports" }
 > ```
 >
-> or, for pip: `market-ports @ git+https://github.com/mjdevaccount/groundwork@market-ports-v0.14.0#subdirectory=packages/market-ports`.
+> or, for pip: `market-ports @ git+https://github.com/mjdevaccount/groundwork@market-ports-v0.15.0#subdirectory=packages/market-ports`.
 
 ## The pieces
 
@@ -29,6 +29,7 @@ and HTTP caching come from small, well-known libraries rather than hand-rolled l
 | `testing` | the contract kit: recorded payload JSON -> expected rows, plus `replay_client` for `extract` | httpx `MockTransport` |
 | `options` | the OSI symbol codec: `encode`, `decode` (compact or OCC-padded), `parse` (None for a non-symbol), `OsiSymbol(root, expiry, right, strike)` with an exact `Decimal` strike; a strike that is not a whole number of thousandths is refused, never rounded. `options.black_scholes`: BSM `price`, `greeks` (+ vanna, charm), `arb_band`, `implied_vol` (None off the no-arbitrage band), `r`/`q` required | stdlib |
 | `time` | `SessionCalendar(code, tz=...)`: is a day a session, the next/previous one, sessions in a range, each session's real bells (`Session(day, open, close)`, half days included), sessions between two dates, session hours of a span. Two failure policies: a guard gets None from `calendar()` and degrades to a weekday walk; a reporter (`calendar(strict=True)`, `sessions_in_range`, `schedule`) gets `CalendarUnavailable`. Outside the calendar's window a guard degrades and `session_hours` is None, never a clamp (extra `calendars`) | exchange_calendars |
+| `time.events` | calendar flags over the consumer's dated events (`DatedEvent(day, kind)`; every kind name is an argument): `calendar_flags(today, events, expiry_kind=, watched=, proof_kinds=, horizon=)` -> `CalendarFlags` (kinds today, next expiry and its week, the next watched event and its distance); `calendar_covered`, so an empty table is never read as a quiet day (watched flags are None until a proof kind sits inside the horizon); `in_pre_event_window` (the day(s) before an event through its announcement time); `third_fridays` / `quarterly_third_fridays` (nominal expiry dates) | stdlib |
 | `labels` | the event-to-outcome walk over bars: `label(events, bars, horizons, settle=SettlePolicy(...), now=...)` -> per event the return at each horizon, side-aware max favourable / adverse excursion, the first barrier hit (`target`, `stop`, `timeout`, `ambiguous`) and its time, and a `Status` (`ok`, `no_data`, `pending`). Every convention is a `SettlePolicy` field (entry, window edges, mark buffer and fallback, settle lag, staleness, ties, early touch, a session bound read in an injected `session_tz`); `now` is explicit, nothing reads a clock. `merge_spans` / `tape_spans` plan one read per merged span. Over a `(ts, high, low)` path: `first_touch` (minutes to the first running-excursion barrier touch), `signal_excursions` (`Excursions`), `barrier_outcome` (+1 / -1 / 0, None when both barriers were reached) | stdlib |
 | `vwap` | THE session VWAP: typical price x volume over the bars that reported a volume; a missing volume is weightless and uncounted, a 0-volume bar counted but weightless, no volume-bearing bar = None. `session_vwap` returns `(vwap, bars used)`; `vwap_series` is the running, point-in-time series | stdlib |
 
@@ -41,7 +42,7 @@ the provider is built, so each tier's price basis is stated once (`Fetcher.basis
 |---|---|---|---|---|---|
 | `tradier` | `tradier` | `quotes` (REST + market-events stream), `option_expirations`, `option_chain`, `bars_daily` (`split`), `bars_intraday` 1/5/15 min (`raw`) | `session_filter`, `underlying_price`, `include_all_roots`, `base_url` | `ws` (stream) | `token` |
 | `yfinance` | `yfinance` | `bars_daily`, `bars_intraday` (`split`, or `split_div` with `auto_adjust=True`), `corporate_actions`, `fundamentals`, `earnings`; plus a quote stream (`adapters.yahoo.stream`) and a seedable timezone cache (`adapters.yahoo.tzcache`) | `auto_adjust`, `repair`, `rounding`, `prepost`, `timeout_s`, `proxy` | `yfinance` | — |
-| `fred` | `fred`, `fred_graph` | `series` (any ALFRED vintage via `as_of`), `series_vintages`; `fred_graph` = keyless latest-vintage CSV | `units`, `max_pages` | — | `api_key` (`fred` only) |
+| `fred` | `fred`, `fred_graph` | `series` (any ALFRED vintage via `as_of`), `series_vintages`, `release_dates` (past and scheduled publication dates); `fred_graph` = keyless latest-vintage CSV | `units`, `max_pages` | — | `api_key` (`fred` only) |
 | `cboe` | `cboe` | `bars_daily` (`raw`) from the index history CSVs (VIX family and other Cboe indexes) | — | — | — |
 | `ssga` | `ssga` | `index_weights` from the SPDR daily holdings workbook | — | `ssga` | — |
 | `forexfactory` | `forexfactory` | `econ_calendar` (this week's file; a range outside it is `Unverified`, never empty) | — | — | — |

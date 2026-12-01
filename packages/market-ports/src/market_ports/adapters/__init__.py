@@ -4,7 +4,7 @@
 |---|---|---|---|
 | `tradier` | `tradier` | quotes, expirations, option chains, intraday / daily bars, market-events stream | `ws` (stream) |
 | `yfinance` | `yfinance` | `BARS_DAILY`, `BARS_INTRADAY` (+ corporate actions, instrument status) | `yfinance` |
-| `fred` | `fred` (key), `fred_graph` (keyless) | `SERIES_OBSERVATIONS`, `SERIES_VINTAGES` | none |
+| `fred` | `fred` (key), `fred_graph` (keyless) | `SERIES_OBSERVATIONS`, `SERIES_VINTAGES`, `RELEASE_DATES` (`fred`) | none |
 | `cboe` | `cboe` | `BARS_DAILY` (index history files) | none |
 | `ssga` | `ssga` | `FUND_HOLDINGS` | `ssga` |
 | `forexfactory` | `forexfactory` | `ECONOMIC_CALENDAR` | none |

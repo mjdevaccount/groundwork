@@ -22,6 +22,8 @@ from market_ports import (
     MissingCredential,
     Observation,
     PaginationDrift,
+    ReleaseDate,
+    ReleaseDatesQuery,
     RetryPolicy,
     SeriesQuery,
     VendorError,
@@ -271,3 +273,53 @@ def test_graph_payload_shapes_that_are_not_a_csv() -> None:
         with pytest.raises(ValidationError, match=match):
             f.transform(q, data, receipt)
     assert [r.value for r in f.transform(q, {"DGS2": "observation_date,DGS2\n\n2026-01-09,.\n"}, receipt)] == [None]
+
+
+# -- release dates: the published schedule ahead included ---------------------------------------
+
+
+async def test_release_dates_send_the_schedule_flag_and_an_inclusive_end_and_dedupe() -> None:
+    body = {
+        "count": 3,
+        "release_dates": [
+            {"release_id": 10, "date": "2026-12-10"},
+            {"release_id": 10, "date": "2026-12-10"},
+            {"release_id": 10, "date": "2027-01-13"},
+        ],
+    }
+    bound, rec = _bound({("GET", "/fred/release/dates"): body})
+    q = {"release_ids": ["10", "10"], "start": "2026-12-01", "end": "2027-02-01"}
+    rows = await bound.fetch(Capability.RELEASE_DATES, q)
+    assert [(r.release_id, r.release_date.isoformat()) for r in rows] == [("10", "2026-12-10"), ("10", "2027-01-13")]
+    assert all(isinstance(r, ReleaseDate) and r.source == "fred" for r in rows)
+    (only,) = rec.requests  # the duplicate id is asked once
+    assert dict(only.url.params) == {
+        "release_id": "10",
+        "realtime_start": "2026-12-01",
+        "realtime_end": "2027-01-31",  # [start, end) -> FRED's inclusive end
+        "include_release_dates_with_no_data": "true",
+        "sort_order": "asc",
+        "file_type": "json",
+        "limit": "10000",
+        "offset": "0",
+        "api_key": KEY,
+    }
+
+
+async def test_release_dates_page_and_a_short_read_is_pagination_drift() -> None:
+    pages = [
+        {"count": 2, "release_dates": [{"release_id": 50, "date": "2026-12-04"}]},
+        {"count": 2, "release_dates": [{"release_id": 50, "date": "2027-01-08"}]},
+    ]
+    bound, rec = _bound({("GET", "/fred/release/dates"): pages})
+    q = {"release_ids": ["50"], "start": "2026-12-01", "end": "2027-02-01"}
+    assert len(await bound.fetch(Capability.RELEASE_DATES, q)) == 2 and len(rec.requests) == 2
+    short = [{"count": 2, "release_dates": [{"release_id": 50, "date": "2026-12-04"}]}]
+    bound, _ = _bound({("GET", "/fred/release/dates"): short}, fred_provider(max_pages=1))
+    with pytest.raises(PaginationDrift, match="after max_pages=1"):
+        await bound.fetch(Capability.RELEASE_DATES, q)
+
+
+def test_a_release_id_is_one_path_safe_token() -> None:
+    with pytest.raises(ValidationError, match="pattern"):
+        ReleaseDatesQuery.model_validate({"release_ids": ["10&api_key=x"], "start": "2026-01-01", "end": "2026-01-02"})
