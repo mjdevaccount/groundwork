@@ -30,6 +30,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   the original hidden) shows as a higher count. What two readers of one file can disagree on is
   refused (exit 2): YAML anchors, aliases, explicit tags, merge keys, several documents,
   non-string keys, NEL/LS/PS and a mid-file BOM; keys equal once case-folded, in JSON and YAML.
+  JSON nested past `MAX_DEPTH` (256) is refused at that fixed bound, never at whatever depth the
+  interpreter's stack gives out (CPython 3.14 parses far deeper than 3.13).
 - `latest`, `schedules_last_run` and `stale_failures` key a run on (workspace, runnable path), so
   one path in two workspaces never merges.
 - `render` refuses a parameter Grafana would interpolate (`$name`, `${name}`, `[[name]]`; a bare

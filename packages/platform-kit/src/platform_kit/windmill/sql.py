@@ -251,6 +251,9 @@ def parse_params(pairs: list[str]) -> dict[str, str]:
 #: which Postgres reads as part of the query
 SQL_SPACE = " \t\r\n\f"
 _SCALARS = (str, int, float, bool, type(None))
+#: deepest JSON nesting checked; a fixed bound, so the verdict never rests on the
+#: interpreter's stack (CPython 3.14 parses far deeper than 3.13 on a large stack)
+MAX_DEPTH = 256
 
 
 def _seen(keys: list[str]) -> None:
@@ -291,16 +294,18 @@ def _json_strings(text: str, key: str) -> Strings:
     except ValueError as exc:
         raise SqlError(f"not valid JSON: {exc}") from None
     out: Strings = []
-    stack: list[tuple[Any, bool]] = [(doc, False)]
+    stack: list[tuple[Any, bool, int]] = [(doc, False, 0)]
     while stack:
-        node, under = stack.pop()
+        node, under, depth = stack.pop()
+        if depth > MAX_DEPTH:
+            raise SqlError(f"JSON nested too deep to check (over {MAX_DEPTH} levels)")
         if isinstance(node, str):
             out.append((under, node))
         elif isinstance(node, dict):
             for k, v in node.items():
-                stack += [(k, False), (v, is_key(k, key) and isinstance(v, str))]
+                stack += [(k, False, depth + 1), (v, is_key(k, key) and isinstance(v, str), depth + 1)]
         elif isinstance(node, list):
-            stack += [(v, False) for v in node]
+            stack += [(v, False, depth + 1) for v in node]
         elif not isinstance(node, _SCALARS):  # pragma: no cover - json.loads builds only these
             raise SqlError(f"a {type(node).__name__} value: not a plain JSON document")
     return out

@@ -234,6 +234,23 @@ def test_json_a_consumer_could_read_differently_is_refused() -> None:
     assert problems and "not encodable" in problems[0]
 
 
+@pytest.mark.parametrize("depth", [sql.MAX_DEPTH + 1, 100000])
+def test_json_nesting_past_the_cap_is_refused_on_every_interpreter(depth: int) -> None:
+    # MAX_DEPTH + 1 parses everywhere, so the walk's own cap must refuse it
+    with pytest.raises(sql.SqlError, match="nested too deep"):
+        sql.check('{"rawSql": ' + "[" * depth + "]" * depth + "}", "json", "rawSql")
+    sql.check("[" * sql.MAX_DEPTH + "]" * sql.MAX_DEPTH, "json", "rawSql")  # the cap itself is fine
+
+
+def test_json_a_parser_recursion_error_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    def deep(*_a: object, **_k: object) -> object:
+        raise RecursionError
+
+    monkeypatch.setattr(json, "loads", deep)  # how a smaller stack fails before the walk runs
+    with pytest.raises(sql.SqlError, match="nested too deep"):
+        sql.check('{"rawSql": "SELECT 1"}', "json", "rawSql")
+
+
 def test_json_escaped_markers_and_strange_space() -> None:
     hidden = json.dumps({"rawSql": L, "b": EDITED})
     i = hidden.rindex("pk-sql:")
