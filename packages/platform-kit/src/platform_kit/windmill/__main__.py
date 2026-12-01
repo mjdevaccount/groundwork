@@ -29,7 +29,8 @@ the caller chose) or `--token-stdin` (one line). The token never goes on argv.
 
 Exit: 0 clean · 1 findings · 2 blind (the engine could not be read, the token is missing, the tree
 is absent, empty or unreadable, a push plan is not the CLI's result object, `silent` found no
-schedule at all without `--allow-empty`, the extra is not installed, or the CLI itself crashed). Blind prints nothing on stdout, so a textfile
+schedule at all without `--allow-empty`, the extra is not installed, or the CLI itself crashed).
+Blind prints nothing on stdout, so a textfile
 written from `silent --prom` is never replaced by a verdict nobody read; the checked-timestamp
 series going stale is what an outside rule sees. Exit 1 is only ever a verdict: a crash is 2.
 """
