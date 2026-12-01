@@ -28,8 +28,8 @@ ENGINE is `--base-url URL --workspace NAME` and the token, from `--token-env NAM
 the caller chose) or `--token-stdin` (one line). The token never goes on argv.
 
 Exit: 0 clean · 1 findings · 2 blind (the engine could not be read, the token is missing, the tree
-is absent, empty or unreadable, a push plan is not the CLI's result object, `silent` found no schedule at all without `--allow-empty`, the
-extra is not installed, or the CLI itself crashed). Blind prints nothing on stdout, so a textfile
+is absent, empty or unreadable, a push plan is not the CLI's result object, `silent` found no
+schedule at all without `--allow-empty`, the extra is not installed, or the CLI itself crashed). Blind prints nothing on stdout, so a textfile
 written from `silent --prom` is never replaced by a verdict nobody read; the checked-timestamp
 series going stale is what an outside rule sees. Exit 1 is only ever a verdict: a crash is 2.
 """
@@ -116,11 +116,15 @@ def _parser() -> argparse.ArgumentParser:
         required=True,
         help="the number of untagged values under --key the files hold together (an edited copy raises it)",
     )
+    _push_plan_args(sub)
+    return ap
+
+
+def _push_plan_args(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     pp = sub.add_parser("push-plan", help="a sync push dry-run plan: its total, or item by item")
     pp.add_argument("plan", help="the file `wmill sync push --dry-run --json-output` wrote")
     pp.add_argument("--tree", metavar="DIR", help="the Windmill tree the plan was made from: print one row per item")
     sub.add_parser("diff-signs", help="`sync push --dry-run --show-diffs` on stdin, its colour turned into + / -")
-    return ap
 
 
 def _push_plan(a: argparse.Namespace) -> int:
