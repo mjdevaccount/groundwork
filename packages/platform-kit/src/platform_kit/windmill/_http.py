@@ -14,10 +14,20 @@ import http.client
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from urllib.parse import quote, urlsplit
 
 from ..jobs import EngineBlind
 
-__all__ = ["RETRY_STATUSES", "Sender", "Transport", "request", "urllib_send", "urllib_transport"]
+__all__ = [
+    "RETRY_STATUSES",
+    "Endpoint",
+    "Sender",
+    "Transport",
+    "request",
+    "urllib_send",
+    "urllib_transport",
+]
 
 #: statuses a new attempt can clear: rate limited, or a proxy in front of a restarting server
 RETRY_STATUSES = frozenset({429, 502, 503, 504})
@@ -61,6 +71,51 @@ def urllib_send(method: str, url: str, headers: Mapping[str, str], body: bytes, 
     """The default writer transport: one request with a body through `urllib`, answered the way
     `urllib_transport` answers."""
     return _open(urllib.request.Request(url, data=body, headers=dict(headers), method=method), timeout_s)
+
+
+@dataclass(frozen=True)
+class Endpoint:
+    """One Windmill workspace and how to reach it. The ONE constructor check the reader and the
+    writer share: an http(s) URL with a host, a named workspace, `retries >= 0` and `timeout_s > 0`,
+    else `ValueError`. `api` is `<base>/api`, `ws` is `<base>/api/w/<workspace>`."""
+
+    base_url: str
+    workspace: str
+    token_source: Callable[[], str]
+    timeout_s: float
+    retries: int
+    backoff_s: float
+    sleep: Callable[[float], None]
+
+    def __post_init__(self) -> None:
+        parts = urlsplit(self.base_url)
+        if parts.scheme not in ("http", "https") or not parts.netloc:
+            raise ValueError(f"base_url {self.base_url!r} must be an http(s) URL with a host")
+        if not self.workspace:
+            raise ValueError("workspace must be named")
+        if self.retries < 0 or self.timeout_s <= 0:
+            raise ValueError("retries must be >= 0 and timeout_s > 0")
+
+    @property
+    def api(self) -> str:
+        return self.base_url.rstrip("/") + "/api"
+
+    @property
+    def ws(self) -> str:
+        return f"{self.api}/w/{quote(self.workspace, safe='')}"
+
+    def call(
+        self, do: Callable[[Mapping[str, str]], tuple[int, bytes]], headers: Mapping[str, str] | None = None
+    ) -> bytes:
+        """`request(do)` with this endpoint's token, retries and backoff."""
+        return request(
+            do,
+            token_source=self.token_source,
+            retries=self.retries,
+            backoff_s=self.backoff_s,
+            sleep=self.sleep,
+            headers=headers,
+        )
 
 
 def request(

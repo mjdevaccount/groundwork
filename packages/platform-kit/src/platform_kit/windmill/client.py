@@ -49,10 +49,10 @@ import time
 from dataclasses import replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, cast
-from urllib.parse import quote, urlencode, urlsplit
+from urllib.parse import quote, urlencode
 
 from ..jobs import EngineBlind, LiveSchedule, Run, Runnable, RunState, ScheduleSpec, exact_path
-from ._http import RETRY_STATUSES, Transport, request, urllib_transport
+from ._http import RETRY_STATUSES, Endpoint, Transport, urllib_transport
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -167,32 +167,14 @@ class WindmillEngine:
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
-        parts = urlsplit(base_url)
-        if parts.scheme not in ("http", "https") or not parts.netloc:
-            raise ValueError(f"base_url {base_url!r} must be an http(s) URL with a host")
-        if not workspace:
-            raise ValueError("workspace must be named")
-        if retries < 0 or timeout_s <= 0:
-            raise ValueError("retries must be >= 0 and timeout_s > 0")
-        self._api = base_url.rstrip("/") + "/api"
-        self._ws = f"{self._api}/w/{quote(workspace, safe='')}"
-        self._token_source = token_source
-        self._timeout_s = timeout_s
-        self._retries = retries
-        self._backoff_s = backoff_s
+        self._ep = Endpoint(base_url, workspace, token_source, timeout_s, retries, backoff_s, sleep)
+        self._api, self._ws = self._ep.api, self._ep.ws
         self._transport = transport
-        self._sleep = sleep
         self._clock = clock
 
     # -- transport -------------------------------------------------------------------------------
     def _get(self, url: str) -> bytes:
-        return request(
-            lambda headers: self._transport(url, headers, self._timeout_s),
-            token_source=self._token_source,
-            retries=self._retries,
-            backoff_s=self._backoff_s,
-            sleep=self._sleep,
-        )
+        return self._ep.call(lambda headers: self._transport(url, headers, self._ep.timeout_s))
 
     def _json(self, url: str) -> object:
         body = self._get(url)

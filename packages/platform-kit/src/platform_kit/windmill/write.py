@@ -25,10 +25,10 @@ import json
 import time
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote
 
 from ..jobs import AuditSink, EngineBlind, WriteIntent, value_digest
-from ._http import Sender, request, urllib_send
+from ._http import Endpoint, Sender, urllib_send
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -53,21 +53,9 @@ class WindmillWriter:
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
-        parts = urlsplit(base_url)
-        if parts.scheme not in ("http", "https") or not parts.netloc:
-            raise ValueError(f"base_url {base_url!r} must be an http(s) URL with a host")
-        if not workspace:
-            raise ValueError("workspace must be named")
-        if retries < 0 or timeout_s <= 0:
-            raise ValueError("retries must be >= 0 and timeout_s > 0")
-        self._ws = f"{base_url.rstrip('/')}/api/w/{quote(workspace, safe='')}"
-        self._token_source = token_source
+        self._ep = Endpoint(base_url, workspace, token_source, timeout_s, retries, backoff_s, sleep)
         self._audit = audit
-        self._timeout_s = timeout_s
-        self._retries = retries
-        self._backoff_s = backoff_s
         self._send = send
-        self._sleep = sleep
         self._clock = clock
 
     def _write(self, intent: WriteIntent, url: str, payload: object) -> None:
@@ -75,12 +63,8 @@ class WindmillWriter:
         self._audit.before(intent)
         error: EngineBlind | None = None
         try:
-            request(
-                lambda headers: self._send("POST", url, headers, body, self._timeout_s),
-                token_source=self._token_source,
-                retries=self._retries,
-                backoff_s=self._backoff_s,
-                sleep=self._sleep,
+            self._ep.call(
+                lambda headers: self._send("POST", url, headers, body, self._ep.timeout_s),
                 headers={"Content-Type": "application/json"},
             )
         except EngineBlind as e:
@@ -95,4 +79,4 @@ class WindmillWriter:
         if not path:
             raise ValueError("path must be named")
         intent = WriteIntent("set_variable", path, self._clock(), value_digest(value))
-        self._write(intent, f"{self._ws}/variables/update/{quote(path, safe='/')}", {"value": value})
+        self._write(intent, f"{self._ep.ws}/variables/update/{quote(path, safe='/')}", {"value": value})

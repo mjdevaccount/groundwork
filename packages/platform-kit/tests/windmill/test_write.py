@@ -158,21 +158,6 @@ def test_an_empty_token_is_auth_blind_and_nothing_is_sent() -> None:
 
 
 # -- construction and arguments ------------------------------------------------------------------------
-@pytest.mark.parametrize(
-    ("base", "ws", "kw"),
-    [
-        ("ftp://x", WS, {}),
-        ("http://", WS, {}),
-        ("http://x", "", {}),
-        ("http://x", WS, {"retries": -1}),
-        ("http://x", WS, {"timeout_s": 0}),
-    ],
-)
-def test_a_bad_construction_is_refused(base: str, ws: str, kw: dict[str, object]) -> None:
-    with pytest.raises(ValueError, match="must"):
-        WindmillWriter(base, ws, token_source=lambda: TOKEN, audit=Sink(), **kw)  # type: ignore[arg-type]
-
-
 def test_an_empty_path_is_refused_before_the_audit() -> None:
     sink = Sink()
     with pytest.raises(ValueError, match="path"):

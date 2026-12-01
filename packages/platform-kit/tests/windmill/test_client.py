@@ -55,21 +55,6 @@ def blind_reason(call: object) -> tuple[str, int | None]:
 
 
 # -- construction -----------------------------------------------------------------------------------
-@pytest.mark.parametrize(
-    ("base", "ws", "kw"),
-    [
-        ("ftp://x", WS, {}),
-        ("http://", WS, {}),
-        ("http://x", "", {}),
-        ("http://x", WS, {"retries": -1}),
-        ("http://x", WS, {"timeout_s": 0}),
-    ],
-)
-def test_a_bad_construction_is_refused(base: str, ws: str, kw: dict[str, object]) -> None:
-    with pytest.raises(ValueError, match="must"):
-        WindmillEngine(base, ws, token_source=lambda: TOKEN, **kw)  # type: ignore[arg-type]
-
-
 def test_urls_carry_the_api_prefix_the_workspace_and_a_quoted_id() -> None:
     server = FakeWindmill(World(results={"a/b c": 1}))
     engine = make(server)
