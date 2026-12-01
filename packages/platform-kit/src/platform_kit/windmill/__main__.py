@@ -137,7 +137,7 @@ def _diff_signs() -> int:
         print(f"platform_kit.windmill: BLIND stdin: {e}", file=sys.stderr)
         return 2
     lines = text.split("\n")  # "\n" only, as a line-by-line read splits; a "\r" stays in its line
-    if lines and lines[-1] == "":
+    if lines[-1] == "":  # str.split always returns at least one element
         lines.pop()
     for line in push_plan.diff_signs(lines):
         print(line)

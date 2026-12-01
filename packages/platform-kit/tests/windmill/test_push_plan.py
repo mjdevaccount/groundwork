@@ -8,12 +8,12 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import sys
 from pathlib import Path
 
 import pytest
 
-from platform_kit.windmill import push_plan as push_plan_module
 from platform_kit.windmill.push_plan import Change, Plan, PlanUnreadable, Row, classify, diff_signs, parse
 
 from .cli_harness import run
@@ -299,7 +299,7 @@ def test_cli_push_plan_unlistable_dir_is_blind_and_silent(
     def denied(path: object) -> list[str]:
         raise PermissionError(13, "denied", str(path))
 
-    monkeypatch.setattr(push_plan_module.os, "listdir", denied)
+    monkeypatch.setattr(os, "listdir", denied)
     rc, out, err = run(capsys, "push-plan", f, "--tree", str(t))
     assert (rc, out) == (2, "")
     assert "BLIND" in err
@@ -320,3 +320,12 @@ def test_cli_diff_signs_keeps_a_carriage_return_in_its_line(
 ) -> None:
     monkeypatch.setattr(sys, "stdin", io.StringIO("a" + chr(13) + "b" + chr(10)))
     assert run(capsys, "diff-signs") == (0, "  a" + chr(13) + "b" + chr(10), "")
+
+
+def test_cli_diff_signs_last_line_without_newline_and_empty_input(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(sys, "stdin", io.StringIO("ctx"))
+    assert run(capsys, "diff-signs") == (0, "  ctx" + chr(10), "")
+    monkeypatch.setattr(sys, "stdin", io.StringIO(""))
+    assert run(capsys, "diff-signs") == (0, "", "")
