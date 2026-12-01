@@ -10,6 +10,8 @@ verdict (rebase, log, refuse a thin re-fetch) is its own policy, not this module
   far back the vendor serves that interval (`Fetcher.reach`, read with `reach_for`).
 - `check_basis` compares stored and fetched closes over the overlap and returns one of four
   verdicts. `not_comparable` (nothing to compare) is a verdict, never a pass.
+- `pending_actions` picks the corporate actions the store has not been proven re-based for, the
+  `actions` argument `check_basis` expects.
 
     fetcher = provider.has[Capability.BARS_INTRADAY]
     window = plan_window(newest=cursor, now=now, overlap=dt.timedelta(days=1),
@@ -29,7 +31,17 @@ from typing import Literal
 
 from market_ports.models import CorporateAction
 
-__all__ = ["BasisCheck", "FetchWindow", "Key", "Reach", "Verdict", "check_basis", "plan_window", "reach_for"]
+__all__ = [
+    "BasisCheck",
+    "FetchWindow",
+    "Key",
+    "Reach",
+    "Verdict",
+    "check_basis",
+    "pending_actions",
+    "plan_window",
+    "reach_for",
+]
 
 #: One stored or fetched bar: (canonical symbol, `ts_event`).
 type Key = tuple[str, dt.datetime]
@@ -147,6 +159,33 @@ def _newest_per_symbol(keys: Sequence[Key]) -> set[Key]:
 def _explains(action: CorporateAction, stored: Mapping[Key, Decimal]) -> bool:
     """An action is a basis change for the store when a stored bar of its symbol predates its ex-date."""
     return any(sym == action.symbol and ts.date() < action.ex_date for sym, ts in stored)
+
+
+def pending_actions(
+    actions: Sequence[CorporateAction], *, basis_asof: dt.date | None, window_start: dt.datetime | None
+) -> list[CorporateAction]:
+    """The actions the stored series has NOT been proven re-based for, in their given order.
+
+    With a recorded basis date (the day of the consumer's last re-base), every action with an
+    ex-date ON or after it. ON, not only after: a re-base on day D may have re-fetched before the
+    vendor posted D's action, so it stays pending one more run. That costs at most one extra,
+    idempotent re-base (which records a later basis date and retires the action) instead of
+    leaving the step to a full backstop. With no basis date yet, only the actions inside the
+    fetched window (ex-date on or after `window_start`'s date); with no window start either (a
+    full fetch from the vendor's earliest), none: a full fetch replaces the history it covers.
+
+    Args:
+        actions: the corporate actions the vendor reports for the symbol.
+        basis_asof: the date the stored series was last re-based or proven consistent; None when
+            the consumer has never recorded one.
+        window_start: the planned window's start (`FetchWindow.start`).
+    """
+    if basis_asof is not None:
+        return [a for a in actions if a.ex_date >= basis_asof]
+    if window_start is None:
+        return []
+    _aware("window_start", window_start)
+    return [a for a in actions if a.ex_date >= window_start.date()]
 
 
 def check_basis(
