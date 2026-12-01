@@ -5,6 +5,8 @@
                 `python -m platform_kit.daemon.heartbeat PATH MAX_AGE_S`, the staleness check (stdlib)
     requeue     requeue_failed: put a failed write batch back for the next flush, bounded, oldest
                 dropped first and counted (stdlib)
+    lock        single_daemon_lock: one process per role on a session advisory lock over the caller's
+                direct connection; LockHeld names the holder, a dead or silent connection is LockLost (stdlib)
     loop        run_forever: a work loop behind an injected open/closed gate, capped exponential
                 backoff, a failure ceiling that RAISES (extra `[daemon]`, tenacity)
     contention  retry_contention: a bounded full-jitter retry of a write on the lock/serialization

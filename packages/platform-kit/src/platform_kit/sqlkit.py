@@ -8,6 +8,7 @@
     sqlstate(exc)           the SQLSTATE an error carries, directly or through a wrapper's driver error.
     is_contention(exc)      the lock / serialization / deadlock SQLSTATEs a new attempt can clear.
     is_wire_desync(exc)     libpq's protocol desync, which carries no SQLSTATE.
+    worklist_check(...)     the verdict on one pass over a horizon work-list (JAMMED / FILLING / healthy).
 
 The classifiers read the exception by duck typing (`.sqlstate` on it, its `.orig` or its
 `__cause__`; the text), so they need no driver and a test drives them with a stub;
@@ -22,10 +23,15 @@ from __future__ import annotations
 import datetime as dt
 import decimal
 import json
+import logging
 import math
 import re
 import uuid
-from typing import Any
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, Protocol
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 _QUALIFIED = re.compile(r"^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$")
 
@@ -143,3 +149,127 @@ def is_wire_desync(exc: BaseException) -> bool:
         return False
     text = str(exc)
     return any(m in text for m in WIRE_DESYNC_MARKERS)
+
+
+# -- the horizon work-list -------------------------------------------------------------------------
+#
+# A grader that walks "rows with no watermark past their horizon, oldest first, LIMIT n" has one
+# failure mode: if the oldest n rows can never be graded (a data gap, a bind bug), they sit at the
+# head of that ORDER BY forever. Each run re-scans them, grades nothing behind them, and returns a
+# plausible `graded: 0`. A blocked work-list and a quiet one produce IDENTICAL output, so the jam is
+# what makes the bug invisible. `worklist_check` names it, in two tiers:
+#
+#   JAMMED   a FULL scan (`scanned >= limit`) that graded nothing: work is unreachable, not quiet.
+#   FILLING  un-gradeable residue already occupies half the cap: the head is silting up.
+#
+# `blocked` is a STATE, not an absence: a pass that says `graded: 0` without saying whether it was
+# quiet or blocked has not reported an outcome. The healthy verdict gets a WORD (`HEALTHY`) where it
+# is written down, so an absent note keeps meaning "no pass ran".
+
+WORKLIST_JAMMED = "jammed"
+WORKLIST_FILLING = "filling"
+WORKLIST_HEALTHY = "healthy"
+
+
+@dataclass(frozen=True)
+class WorklistHealth:
+    """The verdict on one pass over a work-list; `status` is None when healthy."""
+
+    status: str | None
+    scanned: int
+    graded: int
+    blocked: int
+    limit: int
+
+    @property
+    def ok(self) -> bool:
+        return self.status is None
+
+    @property
+    def word(self) -> str:
+        """The status as a durable word: `HEALTHY` instead of None."""
+        return self.status or WORKLIST_HEALTHY
+
+    def as_dict(self) -> dict[str, Any]:
+        """The one shape a pass folds into its own return value: the state and the boolean readers branch on."""
+        return {
+            "worklist_status": self.status,
+            "pending_scanned": self.scanned,
+            "blocked": self.blocked,
+            "worklist_jammed": self.status == WORKLIST_JAMMED,
+        }
+
+
+class EventLog(Protocol):
+    """A structured logger: an event name and keyword fields (a structlog logger fits)."""
+
+    def error(self, event: str, /, **kw: Any) -> Any: ...
+
+    def warning(self, event: str, /, **kw: Any) -> Any: ...
+
+
+class _StdlibEvents:
+    """`EventLog` over a stdlib logger: the event first, the fields after it, sorted."""
+
+    def __init__(self, logger: logging.Logger) -> None:
+        self._logger = logger
+
+    @staticmethod
+    def _line(event: str, kw: dict[str, Any]) -> str:
+        return " ".join([event, *(f"{k}={kw[k]!r}" for k in sorted(kw))])
+
+    def error(self, event: str, /, **kw: Any) -> None:
+        self._logger.error(self._line(event, kw))
+
+    def warning(self, event: str, /, **kw: Any) -> None:
+        self._logger.warning(self._line(event, kw))
+
+
+_EVENTS = _StdlibEvents(logging.getLogger(__name__))
+
+
+def worklist_assess(*, scanned: int, graded: int, blocked: int, limit: int) -> WorklistHealth:
+    """The pure verdict. `blocked` counts rows the pass looked at and could not grade for a reason
+    expected to persist (no data, no plan), never transient errors. A full scan that graded nothing
+    is jammed even when `blocked` is 0: whatever the reason, the head of the queue is not moving."""
+    if graded == 0 and scanned >= limit > 0:
+        return WorklistHealth(WORKLIST_JAMMED, scanned, graded, blocked, limit)
+    if limit > 0 and blocked * 2 >= limit:
+        return WorklistHealth(WORKLIST_FILLING, scanned, graded, blocked, limit)
+    return WorklistHealth(None, scanned, graded, blocked, limit)
+
+
+def worklist_report(
+    name: str, health: WorklistHealth, *, log: EventLog | None = None, **context: Any
+) -> WorklistHealth:
+    """Log the verdict at its tier and hand it back: JAMMED is an error (`<name>_worklist_jammed`),
+    FILLING a warning (`<name>_worklist_filling`), healthy logs nothing."""
+    events = log or _EVENTS
+    fields = {"scanned": health.scanned, "limit": health.limit, "blocked": health.blocked, **context}
+    if health.status == WORKLIST_JAMMED:
+        events.error(f"{name}_worklist_jammed", **fields)
+    elif health.status == WORKLIST_FILLING:
+        events.warning(f"{name}_worklist_filling", **fields)
+    return health
+
+
+def worklist_check(
+    name: str,
+    *,
+    scanned: int,
+    graded: int,
+    blocked: int,
+    limit: int,
+    log: EventLog | None = None,
+    note: Callable[[str, WorklistHealth], object] | None = None,
+    **context: Any,
+) -> WorklistHealth:
+    """Assess, report, then hand the verdict to `note` (the caller's durable record of it: a row
+    attribute a watchdog reads). `note` is called for EVERY verdict, healthy included, because a
+    durable record that only notes trouble cannot tell a healthy plane from one that never ran."""
+    health = worklist_report(
+        name, worklist_assess(scanned=scanned, graded=graded, blocked=blocked, limit=limit), log=log, **context
+    )
+    if note is not None:
+        note(name, health)
+    return health
