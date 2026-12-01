@@ -6,6 +6,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.11.0]
+
+### Added
+
+- `platform_kit.jobs.AuditSink` and `WriteIntent`: the write half of the job-engine port. A writer
+  calls `audit.before(intent)` before it sends anything (a sink that raises stops the write) and
+  `audit.after(intent, error)` once the engine answered; the record lands in the CONSUMER's own
+  append-only store. An intent carries the verb, the target path, a timezone-aware `at` and the new
+  value's `value_digest` (12 hex digits of its sha256), never the value. `WRITE_VERBS` is closed:
+  a verb joins when a consumer needs it.
+- `platform_kit.windmill.write.WindmillWriter.set_variable(path, value)`: an audited
+  `variables/update/{path}` carrying the value only, so a secret variable stays secret and is
+  re-encrypted by the server; a missing variable is `not_found`, never created. Every failure is
+  one `EngineBlind` reason, recorded in `after` and then raised; a 429/502/503/504 is retried
+  (the write is idempotent).
+
+### Changed
+
+- `platform_kit.windmill._http`: the token, retry, no-redirect and classification path is one
+  module shared by the reader and the writer. `client` re-exports `RETRY_STATUSES`, `Transport`
+  and `urllib_transport` unchanged.
+
 ## [0.10.0]
 
 ### Added

@@ -9,6 +9,8 @@ same conformance suite as the real adapter (`platform_kit.windmill.client.Windmi
     LiveSchedule   a spec as the engine holds it now, with its next queued firing and any pause
     Run            one finished top-level (or child) run, in a closed state list
     EngineBlind    the engine could not be read: unreachable, refused, not found, or answered junk
+    WriteIntent    one change about to be made to the engine's live state: verb, target, value digest
+    AuditSink      where a writer records each intent BEFORE it writes, and the outcome after
 
 Rules: unknown is `None`, never a default (`ScheduleSpec.args` is `None` when the engine did not
 say, which is not `{}`); every datetime carries a timezone (a naive one raises); values are
@@ -18,6 +20,7 @@ frozen. The pure judges over these types (drift against a declared tree, silent 
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
@@ -27,6 +30,8 @@ from typing import Literal, Protocol, runtime_checkable
 __all__ = [
     "BLIND_REASONS",
     "RUN_STATES",
+    "WRITE_VERBS",
+    "AuditSink",
     "BlindReason",
     "Engine",
     "EngineBlind",
@@ -35,7 +40,10 @@ __all__ = [
     "RunState",
     "Runnable",
     "ScheduleSpec",
+    "WriteIntent",
+    "WriteVerb",
     "exact_path",
+    "value_digest",
 ]
 
 RunState = Literal["success", "failure", "canceled", "skipped"]
@@ -197,3 +205,49 @@ class Engine(Protocol):
     def result(self, run_id: str) -> object: ...
 
     def version(self) -> str: ...
+
+
+#: the changes a writer makes: today one, a workspace variable's value. A verb joins when a
+#: consumer needs it (a verb no caller invokes is a guard nothing fires).
+WriteVerb = Literal["set_variable"]
+WRITE_VERBS: tuple[WriteVerb, ...] = ("set_variable",)
+
+
+def value_digest(value: str) -> str:
+    """The first 12 hex digits of the value's sha256: enough to tell two values apart in an audit
+    row, never enough to recover a secret. The value itself is never recorded."""
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()[:12]
+
+
+@dataclass(frozen=True)
+class WriteIntent:
+    """One change about to be made: `verb` on `target` (a path), the new value's `digest`
+    (`value_digest`; None: the verb carries no value), decided at `at`."""
+
+    verb: WriteVerb
+    target: str
+    at: datetime
+    digest: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.verb not in WRITE_VERBS:
+            raise ValueError(f"write verb {self.verb!r} is not one of {', '.join(WRITE_VERBS)}")
+        if not self.target:
+            raise ValueError("a write needs a target")
+        if self.at.utcoffset() is None:
+            raise ValueError(f"at must carry a timezone, got naive {self.at.isoformat()}")
+
+
+@runtime_checkable
+class AuditSink(Protocol):
+    """Where a writer records what it does to the engine, in the CONSUMER's own append-only store.
+
+    `before(intent)` is called before the request is sent; if it raises, nothing is sent (no row,
+    no write). `after(intent, error)` is called once the engine has answered: `error` is None when
+    the write landed, the `EngineBlind` when it did not. If `after` raises, the write has already
+    happened: the writer re-raises, so the caller knows the record is incomplete.
+    """
+
+    def before(self, intent: WriteIntent) -> None: ...
+
+    def after(self, intent: WriteIntent, error: EngineBlind | None) -> None: ...
