@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.16.0]
+
+### Added
+
+- `market_ports.incremental.pending_actions(actions, *, basis_asof, window_start)`: the corporate
+  actions a stored series has not been proven re-based for, the `actions` that `check_basis`
+  expects. With a basis date, those with an ex-date on or after it (ON: the vendor may post a
+  day-D action after a day-D re-base, so it stays pending one more run). With none, those inside
+  the fetched window. With no window start either (a full fetch), none. `window_start` must be aware.
+
 ## [0.15.0]
 
 ### Added
