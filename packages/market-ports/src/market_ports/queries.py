@@ -38,6 +38,7 @@ __all__ = [
     "FundamentalsQuery",
     "InstrumentsQuery",
     "QuotesQuery",
+    "ReleaseDatesQuery",
     "SeriesId",
     "SeriesQuery",
     "Symbol",
@@ -252,6 +253,26 @@ class VintagesQuery(_DateRange):
     series_ids: tuple[SeriesId, ...] = Field(min_length=1, max_length=100)
 
 
+class ReleaseDatesQuery(_DateRange):
+    """`RELEASE_DATES`: the publication dates of one or more releases, `start <= release_date < end`.
+
+    A release is a vendor's scheduled publication (a statistics agency's monthly report), named by
+    the vendor's identifier. A range reaching past today asks for the published schedule.
+
+    Attributes:
+        release_ids: the vendor's release identifiers.
+        start: first release date (inclusive).
+        end: first release date NOT wanted (exclusive).
+    """
+
+    release_ids: tuple[SeriesId, ...] = Field(min_length=1, max_length=100)
+
+    @field_validator("release_ids")
+    @classmethod
+    def _dedupe(cls, v: tuple[str, ...]) -> tuple[str, ...]:
+        return tuple(dict.fromkeys(v))
+
+
 class WeightsQuery(_Query):
     """`INDEX_WEIGHTS`: the latest published holdings of one fund.
 
@@ -285,6 +306,7 @@ QUERY_FOR: Mapping[Capability, type[BaseModel]] = MappingProxyType(
         Capability.INSTRUMENTS: InstrumentsQuery,
         Capability.SERIES: SeriesQuery,
         Capability.SERIES_VINTAGES: VintagesQuery,
+        Capability.RELEASE_DATES: ReleaseDatesQuery,
         Capability.INDEX_WEIGHTS: WeightsQuery,
         Capability.ECON_CALENDAR: CalendarQuery,
         Capability.FUNDAMENTALS: FundamentalsQuery,

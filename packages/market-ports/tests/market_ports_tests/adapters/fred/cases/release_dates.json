@@ -1,0 +1,221 @@
+{
+ "cases": [
+  {
+   "name": "release dates past and scheduled, two releases",
+   "params": {
+    "release_ids": [
+     "10",
+     "50"
+    ],
+    "start": "2026-11-01",
+    "end": "2027-03-01"
+   },
+   "source": "fred",
+   "received_at": "2026-12-01T23:30:00Z",
+   "payload": {
+    "releases": [
+     {
+      "release_id": "10",
+      "body": {
+       "realtime_start": "2026-11-01",
+       "realtime_end": "2027-02-28",
+       "order_by": "release_date",
+       "sort_order": "asc",
+       "count": 2,
+       "offset": 0,
+       "limit": 10000,
+       "release_dates": [
+        {
+         "release_id": 10,
+         "date": "2026-11-10"
+        },
+        {
+         "release_id": 10,
+         "date": "2026-12-10"
+        }
+       ]
+      }
+     },
+     {
+      "release_id": "50",
+      "body": {
+       "realtime_start": "2026-11-01",
+       "realtime_end": "2027-02-28",
+       "order_by": "release_date",
+       "sort_order": "asc",
+       "count": 2,
+       "offset": 0,
+       "limit": 10000,
+       "release_dates": [
+        {
+         "release_id": 50,
+         "date": "2026-11-06"
+        },
+        {
+         "release_id": 50,
+         "date": "2026-12-04"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "expect": [
+    {
+     "release_id": "10",
+     "release_date": "2026-11-10"
+    },
+    {
+     "release_id": "10",
+     "release_date": "2026-12-10"
+    },
+    {
+     "release_id": "50",
+     "release_date": "2026-11-06"
+    },
+    {
+     "release_id": "50",
+     "release_date": "2026-12-04"
+    }
+   ]
+  },
+  {
+   "name": "drift: a release date without a date",
+   "params": {
+    "release_ids": [
+     "10",
+     "50"
+    ],
+    "start": "2026-11-01",
+    "end": "2027-03-01"
+   },
+   "source": "fred",
+   "received_at": "2026-12-01T23:30:00Z",
+   "why": "the two-release case, first date removed",
+   "payload": {
+    "releases": [
+     {
+      "release_id": "10",
+      "body": {
+       "realtime_start": "2026-11-01",
+       "realtime_end": "2027-02-28",
+       "order_by": "release_date",
+       "sort_order": "asc",
+       "count": 2,
+       "offset": 0,
+       "limit": 10000,
+       "release_dates": [
+        {
+         "release_id": 10
+        },
+        {
+         "release_id": 10,
+         "date": "2026-12-10"
+        }
+       ]
+      }
+     },
+     {
+      "release_id": "50",
+      "body": {
+       "realtime_start": "2026-11-01",
+       "realtime_end": "2027-02-28",
+       "order_by": "release_date",
+       "sort_order": "asc",
+       "count": 2,
+       "offset": 0,
+       "limit": 10000,
+       "release_dates": [
+        {
+         "release_id": 50,
+         "date": "2026-11-06"
+        },
+        {
+         "release_id": 50,
+         "date": "2026-12-04"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "expect_violation": "date"
+  },
+  {
+   "name": "boundary: the date AT start is in, the one AT end is out (half-open)",
+   "params": {
+    "release_ids": [
+     "10",
+     "50"
+    ],
+    "start": "2026-11-06",
+    "end": "2026-12-10"
+   },
+   "source": "fred",
+   "received_at": "2026-12-01T23:30:00Z",
+   "why": "the two-release case, range narrowed to its own dates",
+   "payload": {
+    "releases": [
+     {
+      "release_id": "10",
+      "body": {
+       "realtime_start": "2026-11-01",
+       "realtime_end": "2027-02-28",
+       "order_by": "release_date",
+       "sort_order": "asc",
+       "count": 2,
+       "offset": 0,
+       "limit": 10000,
+       "release_dates": [
+        {
+         "release_id": 10,
+         "date": "2026-11-10"
+        },
+        {
+         "release_id": 10,
+         "date": "2026-12-10"
+        }
+       ]
+      }
+     },
+     {
+      "release_id": "50",
+      "body": {
+       "realtime_start": "2026-11-01",
+       "realtime_end": "2027-02-28",
+       "order_by": "release_date",
+       "sort_order": "asc",
+       "count": 2,
+       "offset": 0,
+       "limit": 10000,
+       "release_dates": [
+        {
+         "release_id": 50,
+         "date": "2026-11-06"
+        },
+        {
+         "release_id": 50,
+         "date": "2026-12-04"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "expect": [
+    {
+     "release_id": "10",
+     "release_date": "2026-11-10"
+    },
+    {
+     "release_id": "50",
+     "release_date": "2026-11-06"
+    },
+    {
+     "release_id": "50",
+     "release_date": "2026-12-04"
+    }
+   ]
+  }
+ ]
+}

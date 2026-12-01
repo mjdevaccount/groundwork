@@ -31,6 +31,7 @@ from market_ports import (
     Observation,
     Provider,
     Quote,
+    ReleaseDate,
     SeriesVintage,
 )
 from market_ports.adapters import cboe, forexfactory, fred, ssga, tradier, yahoo
@@ -81,6 +82,10 @@ async def test_fred_observations_and_vintages() -> None:
     q = {"series_ids": ["CPIAUCSL"], "start": dt.date(2026, 1, 1), "end": TODAY}
     vint = await _fetch(fred.FRED, Capability.SERIES_VINTAGES, q, api_key=key)
     assert vint and all(isinstance(r, SeriesVintage) for r in vint)
+    q = {"release_ids": ["10"], "start": TODAY - dt.timedelta(days=60), "end": TODAY + dt.timedelta(days=60)}
+    rel = await _fetch(fred.FRED, Capability.RELEASE_DATES, q, api_key=key)
+    assert rel and all(isinstance(r, ReleaseDate) and r.release_id == "10" for r in rel)
+    assert any(r.release_date >= TODAY for r in rel)  # the schedule ahead is included
 
 
 async def test_fred_graph_csv() -> None:
