@@ -78,16 +78,22 @@ def parse(result: object) -> Plan:
         raise PlanUnreadable("total is not an int, or changes is not a list")
     if len(changes) != total:
         raise PlanUnreadable(f"total {total} disagrees with {len(changes)} change(s)")
-    if not all(isinstance(c, Mapping) for c in changes):
-        raise PlanUnreadable("a change is not an object")
-    return Plan(total, tuple(Change(str(c.get("type", "?")), str(c.get("path", "?"))) for c in changes))
+    if not all(
+        isinstance(c, Mapping) and isinstance(c.get("type"), str) and isinstance(c.get("path"), str) for c in changes
+    ):
+        raise PlanUnreadable("a change is not an object with a string type and path")
+    return Plan(total, tuple(Change(c["type"], c["path"]) for c in changes))
 
 
 def _lister(tree: Path) -> Callable[[str], Sequence[str]]:
+    """Lists a tree directory. ABSENT (no such directory) is an empty listing: the item is gone.
+    Any other OSError (permission, I/O) propagates: a directory that could not be read must never
+    read as "gone from the tree", which is what an archive decides from."""
+
     def names(directory: str) -> Sequence[str]:
         try:
             return os.listdir(tree / directory)
-        except OSError:
+        except (FileNotFoundError, NotADirectoryError):
             return ()
 
     return names
@@ -96,7 +102,8 @@ def _lister(tree: Path) -> Callable[[str], Sequence[str]]:
 def classify(plan: Plan, tree: Path, *, listdir: Callable[[str], Sequence[str]] | None = None) -> list[Row]:
     """One `Row` per add/edit (`change`, in plan order), then one per deleted file of an in-tree item
     (`file`) or live-only item (`flow`/`script`/`schedule`/`trigger`), first-seen order, deduplicated.
-    `tree` is the checkout's Windmill tree; `listdir(relative_dir)` lists it (injected for a test)."""
+    `tree` is the checkout's Windmill tree; `listdir(relative_dir)` lists it (injected for a test).
+    A directory that exists but cannot be listed raises its OSError: never read as "gone"."""
     ls = listdir or _lister(tree)
 
     def in_tree(stem: str, flow: bool) -> bool:

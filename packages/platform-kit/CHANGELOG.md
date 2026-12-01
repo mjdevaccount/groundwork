@@ -18,9 +18,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   item's own files folded into its one row. `diff_signs()` turns `--show-diffs` colour into a
   leading `+ ` / `- ` sign, the colour carried across lines as a terminal does.
 - `python -m platform_kit.windmill push-plan PLAN_JSON [--tree DIR]` (the total, or one row per
-  item) and `diff-signs` (a stdin filter). An unreadable plan or a tree that is not a directory is
-  blind (2) with nothing on stdout: a deleted file classified against a missing tree would read as
-  a live-only item to archive.
+  item) and `diff-signs` (a stdin filter). Blind (2), with nothing on stdout: a plan that is not
+  the CLI's result (a change without a string `type` and `path` included), a tree that is not a
+  directory, a tree directory that exists but cannot be listed (only an ABSENT directory means
+  the item is gone: a delete classified against a tree nobody could read would read as a
+  live-only item to archive), or `diff-signs` input that does not decode.
 
 ## [0.11.0]
 

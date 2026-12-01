@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from platform_kit.windmill import push_plan as push_plan_module
 from platform_kit.windmill.push_plan import Change, Plan, PlanUnreadable, Row, classify, diff_signs, parse
 
 from .cli_harness import run
@@ -41,6 +42,12 @@ def test_parse_empty_plan_is_total_zero() -> None:
     assert parse(plan()) == Plan(0, ())
 
 
+def test_parse_tolerates_extra_keys() -> None:
+    result = {**plan(("edited", "a.py")), "warning": "w"}
+    result["changes"][0]["extra"] = 1  # type: ignore[index]
+    assert parse(result) == Plan(1, (Change("edited", "a.py"),))
+
+
 @pytest.mark.parametrize(
     "bad",
     [
@@ -53,6 +60,9 @@ def test_parse_empty_plan_is_total_zero() -> None:
         {"success": True, "total": 0, "changes": {}},
         {"success": True, "total": 2, "changes": [{"type": "edited", "path": "a"}]},
         {"success": True, "total": 1, "changes": ["a"]},
+        {"success": True, "total": 1, "changes": [{"type": "deleted", "path": None}]},
+        {"success": True, "total": 1, "changes": [{"type": 3, "path": "a"}]},
+        {"success": True, "total": 1, "changes": [{"path": "a"}]},
     ],
 )
 def test_parse_refuses_anything_else(bad: object) -> None:
@@ -92,8 +102,15 @@ def test_step_dropped_from_an_in_tree_flow_is_a_file_not_the_flow(tmp_path: Path
     ]
 
 
-def test_flow_yaml_deleted_while_the_flow_dir_is_in_the_tree_is_a_file(tmp_path: Path) -> None:
-    t = tree(tmp_path, "u/a/kept.flow/step.py")
+@pytest.mark.parametrize("suffix", [".flow", "__flow"])
+def test_flow_yaml_deleted_while_the_flow_dir_is_in_the_tree_is_a_file(tmp_path: Path, suffix: str) -> None:
+    t = tree(tmp_path, f"u/a/kept{suffix}/step.py")
+    p = parse(plan(("deleted", f"u/a/kept{suffix}/flow.yaml")))
+    assert classify(p, t) == [Row("file", f"u/a/kept{suffix}/flow.yaml")]
+
+
+def test_flow_dir_in_the_tree_in_the_other_form_still_keeps_the_flow(tmp_path: Path) -> None:
+    t = tree(tmp_path, "u/a/kept__flow/flow.yaml")
     p = parse(plan(("deleted", "u/a/kept.flow/flow.yaml")))
     assert classify(p, t) == [Row("file", "u/a/kept.flow/flow.yaml")]
 
@@ -113,6 +130,12 @@ def test_script_yaml_deleted_while_its_code_is_in_the_tree_is_a_file(tmp_path: P
     t = tree(tmp_path, "u/a/probe.py")
     p = parse(plan(("deleted", "u/a/probe.script.yaml")))
     assert classify(p, t) == [Row("file", "u/a/probe.script.yaml")]
+
+
+def test_script_language_change_is_a_file(tmp_path: Path) -> None:
+    t = tree(tmp_path, "u/a/lang.ts", "u/a/lang.script.yaml")
+    p = parse(plan(("added", "u/a/lang.ts"), ("deleted", "u/a/lang.py")))
+    assert classify(p, t) == [Row("change", "u/a/lang.ts", "added"), Row("file", "u/a/lang.py")]
 
 
 def test_schedule_and_trigger_are_items(tmp_path: Path) -> None:
@@ -157,22 +180,37 @@ def test_listdir_is_injectable() -> None:
     assert seen == ["u/a"]
 
 
+def test_an_unreadable_directory_raises_never_reads_as_gone() -> None:
+    p = parse(plan(("deleted", "u/a/kept.flow/flow.yaml")))
+
+    def ls(d: str) -> list[str]:
+        raise PermissionError(13, "denied", d)
+
+    with pytest.raises(PermissionError):
+        classify(p, Path("/t"), listdir=ls)
+
+
+def test_a_missing_directory_is_gone(tmp_path: Path) -> None:
+    p = parse(plan(("deleted", "u/a/x.flow/flow.yaml"), ("deleted", "u/b/y.script.yaml")))
+    assert classify(p, tree(tmp_path, "u/a/z.py")) == [Row("flow", "u/a/x"), Row("script", "u/b/y")]
+
+
 # --- diff_signs ------------------------------------------------------------------------------------
 
 
 def test_diff_signs_colour_to_sign_and_carry_across_lines() -> None:
     lines = [
-        "~ flow u/a/churn.flow/flow.yaml\n",
-        "          multiplier: 30\n",
-        "\x1b[0m\x1b[32m          random_factor: null\n",
+        "~ flow u/a/demo.flow/flow.yaml\n",
+        "          count: 30\n",
+        "\x1b[0m\x1b[32m          jitter: null\n",
         "          still green\n",
         "\x1b[0m\x1b[31m          gone: 1\n",
         "\x1b[0m\x1b[37m          seconds: 2\n",
     ]
     assert list(diff_signs(lines)) == [
-        "  ~ flow u/a/churn.flow/flow.yaml",
-        "            multiplier: 30",
-        "+           random_factor: null",
+        "  ~ flow u/a/demo.flow/flow.yaml",
+        "            count: 30",
+        "+           jitter: null",
         "+           still green",
         "-           gone: 1",
         "            seconds: 2",
@@ -250,3 +288,35 @@ def test_cli_push_plan_missing_tree_is_blind_not_live_only(tmp_path: Path, capsy
 def test_cli_diff_signs_filters_stdin(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     monkeypatch.setattr(sys, "stdin", io.StringIO("ctx\n\x1b[32mnew\n\x1b[0mback\n"))
     assert run(capsys, "diff-signs") == (0, "  ctx\n+ new\n  back\n", "")
+
+
+def test_cli_push_plan_unlistable_dir_is_blind_and_silent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    t = tree(tmp_path / "wm", "u/a/kept.flow/flow.yaml")
+    f = write(tmp_path, plan(("edited", "u/b/x.py"), ("deleted", "u/a/kept.flow/flow.yaml")))
+
+    def denied(path: object) -> list[str]:
+        raise PermissionError(13, "denied", str(path))
+
+    monkeypatch.setattr(push_plan_module.os, "listdir", denied)
+    rc, out, err = run(capsys, "push-plan", f, "--tree", str(t))
+    assert (rc, out) == (2, "")
+    assert "BLIND" in err
+
+
+def test_cli_diff_signs_undecodable_stdin_is_blind_and_silent(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    raw = io.TextIOWrapper(io.BytesIO(b"fine" + bytes([10, 0xFF, 10])), encoding="utf-8")
+    monkeypatch.setattr(sys, "stdin", raw)
+    rc, out, err = run(capsys, "diff-signs")
+    assert (rc, out) == (2, "")
+    assert "BLIND" in err
+
+
+def test_cli_diff_signs_keeps_a_carriage_return_in_its_line(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(sys, "stdin", io.StringIO("a" + chr(13) + "b" + chr(10)))
+    assert run(capsys, "diff-signs") == (0, "  a" + chr(13) + "b" + chr(10), "")

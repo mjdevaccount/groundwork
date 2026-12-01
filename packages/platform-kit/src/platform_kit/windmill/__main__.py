@@ -128,14 +128,28 @@ def _push_plan_args(sub: argparse._SubParsersAction[argparse.ArgumentParser]) ->
     sub.add_parser("diff-signs", help="`sync push --dry-run --show-diffs` on stdin, its colour turned into + / -")
 
 
+def _diff_signs() -> int:
+    """`diff-signs`: stdin read whole first, so an undecodable byte midway is blind (2) with nothing
+    printed, then each line with its colour turned into a sign."""
+    try:
+        text = sys.stdin.read()
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"platform_kit.windmill: BLIND stdin: {e}", file=sys.stderr)
+        return 2
+    lines = text.split("\n")  # "\n" only, as a line-by-line read splits; a "\r" stays in its line
+    if lines and lines[-1] == "":
+        lines.pop()
+    for line in push_plan.diff_signs(lines):
+        print(line)
+    return 0
+
+
 def _push_plan(a: argparse.Namespace) -> int:
-    """`diff-signs` (a filter), or `push-plan`: the plan's total, or with --tree its rows. A plan
-    that is not the CLI's result object, or a tree that is not a directory, is BLIND (2): a deleted
-    file classified against a missing tree would read as a live-only item to archive."""
+    """`push-plan`: the plan's total, or with --tree its rows. A plan that is not the CLI's result
+    object, or a tree that is not a directory or cannot be listed, is BLIND (2): a deleted file
+    classified against a tree nobody could read would read as a live-only item to archive."""
     if a.cmd == "diff-signs":
-        for line in push_plan.diff_signs(sys.stdin):
-            print(line)
-        return 0
+        return _diff_signs()
     try:
         plan = push_plan.parse(json.loads(Path(a.plan).read_text(encoding="utf-8")))
     except (OSError, UnicodeDecodeError, ValueError) as e:  # PlanUnreadable and JSONDecodeError are ValueError
@@ -147,7 +161,12 @@ def _push_plan(a: argparse.Namespace) -> int:
     if not Path(a.tree).is_dir():
         print(f"platform_kit.windmill: BLIND {a.tree}: the tree is not a directory", file=sys.stderr)
         return 2
-    for row in push_plan.classify(plan, Path(a.tree)):
+    try:  # classify fully before printing: a tree directory that could not be listed is blind
+        rows = push_plan.classify(plan, Path(a.tree))
+    except OSError as e:
+        print(f"platform_kit.windmill: BLIND {a.tree}: {e}", file=sys.stderr)
+        return 2
+    for row in rows:
         print(" ".join(x for x in (row.kind, row.detail, row.path) if x))
     return 0
 
