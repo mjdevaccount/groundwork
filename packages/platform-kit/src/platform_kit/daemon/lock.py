@@ -30,7 +30,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import hashlib
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol, cast
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Awaitable, Callable
@@ -115,7 +115,8 @@ async def single_daemon_lock(
     try:
         if not await try_lock(conn, key):
             raise LockHeld(name, await holders(conn, key))
-        body = asyncio.current_task()
+        # always a task: an `async with` runs inside one
+        body = cast("asyncio.Task[Any]", asyncio.current_task())
         lost: list[BaseException] = []
 
         async def _keepalive() -> None:
@@ -125,8 +126,7 @@ async def single_daemon_lock(
                     await ping(conn, ping_timeout_s)
                 except Exception as exc:
                     lost.append(exc)
-                    if body is not None:
-                        body.cancel()
+                    body.cancel()
                     return
 
         watch = asyncio.create_task(_keepalive(), name=f"daemon-lock-keepalive:{name}")
@@ -135,8 +135,7 @@ async def single_daemon_lock(
         except asyncio.CancelledError:
             if not lost:
                 raise
-            if body is not None:
-                body.uncancel()
+            body.uncancel()
             raise LockLost(f"single-daemon lock {name!r} lost: {lost[0]!r}") from lost[0]
         finally:
             watch.cancel()
