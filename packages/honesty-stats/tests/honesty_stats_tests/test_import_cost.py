@@ -42,6 +42,8 @@ LIGHT = (
     "honesty_stats.sequential",
     "honesty_stats.proportions",
     "honesty_stats.separation",
+    "honesty_stats.investing",
+    "honesty_stats.verdict",
 )
 
 

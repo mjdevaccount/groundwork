@@ -114,3 +114,21 @@ def test_non_finite_inputs_are_unknown() -> None:
     assert rank.expected_max_corr(10, nan) is None
     assert rank.two_sided_p(nan, 30) is None
     assert rank.two_sided_p(2.0, math.inf) is None
+
+
+def test_sign_rank_agreement_counts_signs_and_ranks_paired_items() -> None:
+    got = rank.sign_rank_agreement([1.0, -1.0, 2.0, None, 0.5], [2.0, 1.0, 3.0, 4.0, 0.1])
+    assert got is not None
+    assert (got.n, got.n_sign_agree) == (4, 3)
+    assert got.sign_agree == 0.75
+    assert got.spearman == pytest.approx(stats.spearmanr([1.0, -1.0, 2.0, 0.5], [2.0, 1.0, 3.0, 0.1]).statistic)
+
+
+def test_sign_rank_agreement_unknowns_and_degenerate_cases() -> None:
+    assert rank.sign_rank_agreement([1.0, None], [None, 1.0]) is None
+    two = rank.sign_rank_agreement([1.0, -1.0], [1.0, 1.0])
+    assert two is not None and two.spearman is None
+    flat = rank.sign_rank_agreement([1.0, 2.0, 3.0], [5.0, 5.0, 5.0])
+    assert flat is not None and flat.spearman is None
+    with pytest.raises(ValueError):
+        rank.sign_rank_agreement([1.0], [1.0, 2.0])

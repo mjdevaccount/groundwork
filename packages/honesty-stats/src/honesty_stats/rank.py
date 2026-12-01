@@ -8,6 +8,8 @@
 - `expected_max_corr`: the null's expected MAXIMUM |correlation| over N trials (the False Strategy
   Theorem bar a correlation chosen from a search must clear).
 - `fisher_z_test`: is the difference of two independent correlations real?
+- `sign_rank_agreement`: do two estimates of the same items (a proxy and a full grade) agree in
+  sign and in rank?
 - `walk_forward_ic`: is the correlation STABLE across time? Per-fold correlations over contiguous,
   purged time folds, their information ratio (mean / sd), sign consistency and the latest fold as a
   locked holdout.
@@ -206,6 +208,50 @@ def fisher_z_test(
 
     z = (math.atanh(r_a) - math.atanh(r_b)) / math.sqrt(1.0 / (n_a - 3.0) + 1.0 / (n_b - 3.0))
     return z, float(2.0 * stats.norm.sf(abs(z)))
+
+
+@dataclass(frozen=True)
+class SignRankAgreement:
+    """How far two estimates of the same items agree in sign and in rank (`sign_rank_agreement`).
+
+    Attributes:
+        n: Items that carry both estimates.
+        n_sign_agree: Items whose two estimates fall on the same side of zero (0 counts as not
+            positive).
+        sign_agree: `n_sign_agree / n`.
+        spearman: The rank correlation of the paired estimates; None below 3 items or on a constant
+            series.
+    """
+
+    n: int
+    n_sign_agree: int
+    sign_agree: float
+    spearman: float | None
+
+
+def sign_rank_agreement(xs: Sequence[float | None], ys: Sequence[float | None]) -> SignRankAgreement | None:
+    """Return the sign and rank agreement of two estimates of the same items.
+
+    A cheap estimate (a proxy) and an expensive one (a full replay) of the same candidates should
+    order them alike; this is the number that says whether the proxy can stand in.
+
+    Args:
+        xs: The first estimate per item; None where it is unknown.
+        ys: The second estimate per item, aligned with `xs`.
+
+    Returns:
+        The agreement over the items that carry both estimates; None when fewer than 2 do.
+
+    Raises:
+        ValueError: `xs` and `ys` differ in length.
+    """
+    pairs = [(float(a), float(b)) for a, b in zip(xs, ys, strict=True) if a is not None and b is not None]
+    n = len(pairs)
+    if n < 2:
+        return None
+    n_sign = sum(1 for a, b in pairs if (a > 0) == (b > 0))
+    rho = spearman([a for a, _ in pairs], [b for _, b in pairs]) if n >= 3 else None
+    return SignRankAgreement(n=n, n_sign_agree=n_sign, sign_agree=n_sign / n, spearman=rho)
 
 
 @dataclass(frozen=True)
