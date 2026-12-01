@@ -1,11 +1,13 @@
-"""FRED / ALFRED adapter: reference series (latest or one vintage) and vintage dates.
+"""FRED / ALFRED adapter: reference series (latest or one vintage), vintage dates, release dates.
 
 Two providers, both serving the common `SeriesQuery` (`[start, end)` by observation date):
 
 - `fred` (credential `api_key`): the FRED API. `SERIES` reads `series/observations` per series;
   `as_of=D` asks ALFRED for the values as published on D (`realtime_start = realtime_end = D`),
   the point-in-time view, and stamps each row's `vintage_date`. `SERIES_VINTAGES` reads
-  `series/vintagedates`. FRED's server-side `units` transform is a BIND-TIME choice
+  `series/vintagedates`. `RELEASE_DATES` reads `release/dates` per release: every publication
+  date in the range, the published schedule ahead included (`include_release_dates_with_no_data`),
+  so a range reaching past today answers "when is the next print". FRED's server-side `units` transform is a BIND-TIME choice
   (`fred_provider(units="pch")`): one provider, one unit, stated once.
 - `fred_graph` (no credential): the public graph CSV (`fredgraph.csv?id=`), latest vintage only,
   levels only. A query with `as_of` is refused (a `ValidationError`, reason QUERY), never
@@ -45,15 +47,16 @@ from market_ports.credentials import QueryCredential
 from market_ports.errors import PaginationDrift
 from market_ports.fetcher import Fetcher, Receipt
 from market_ports.http import FetchContext, RetryPolicy
-from market_ports.models import Observation, SeriesVintage
+from market_ports.models import Observation, ReleaseDate, SeriesVintage
 from market_ports.provider import Provider
-from market_ports.queries import SeriesQuery, VintagesQuery
+from market_ports.queries import ReleaseDatesQuery, SeriesQuery, VintagesQuery
 from market_ports.registry import hookimpl
 
 __all__ = [
     "API_HOST",
     "FRED",
     "FRED_GRAPH",
+    "FredReleaseDates",
     "FredSeries",
     "FredVintages",
     "GraphSeries",
@@ -68,6 +71,7 @@ GRAPH_HOST = "fred.stlouisfed.org"
 GRAPH_CSV = f"https://{GRAPH_HOST}/graph/fredgraph.csv"
 _OBS_PAGE = 100_000
 _VINTAGE_PAGE = 10_000
+_RELEASE_PAGE = 10_000
 _ONE_DAY = dt.timedelta(days=1)
 
 #: FRED's server-side transforms: `lin` levels, `chg` change, `ch1` change from a year ago, `pch`
@@ -251,6 +255,78 @@ class FredVintages(Fetcher[VintagesQuery, SeriesVintage]):
         return rows
 
 
+class _ReleaseDate(BaseModel):
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="ignore")
+
+    date: dt.date
+
+
+class _ReleaseBody(BaseModel):
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="ignore")
+
+    release_dates: list[_ReleaseDate]
+
+
+class _OneRelease(BaseModel):
+    release_id: str
+    body: dict[str, Any]
+
+
+class _ReleasePayload(BaseModel):
+    releases: list[_OneRelease]
+
+
+class FredReleaseDates(Fetcher[ReleaseDatesQuery, ReleaseDate]):
+    """`release/dates` (`RELEASE_DATES`): when each release is published, scheduled dates included.
+
+    FRED filters release dates by the real-time period, so the range is sent as `realtime_start`
+    / `realtime_end` (inclusive; the query's end is exclusive). A date FRED repeats is one row.
+    """
+
+    query_model: ClassVar[type[BaseModel]] = ReleaseDatesQuery
+
+    def __init__(self, *, max_pages: int = 20) -> None:
+        self.max_pages = max_pages
+
+    @override
+    async def extract(self, query: ReleaseDatesQuery, ctx: FetchContext) -> Any:
+        out = []
+        for rid in query.release_ids:
+            params = {
+                "release_id": rid,
+                "realtime_start": _iso(query.start),
+                "realtime_end": _iso(query.end - _ONE_DAY),
+                "include_release_dates_with_no_data": "true",
+                "sort_order": "asc",
+            }
+            body = await _pages(
+                ctx,
+                "release/dates",
+                params,
+                "release_dates",
+                page=_RELEASE_PAGE,
+                max_pages=self.max_pages,
+                cap=Capability.RELEASE_DATES,
+            )
+            out.append({"release_id": rid, "body": body})
+        return {"releases": out}
+
+    @override
+    def transform(self, query: ReleaseDatesQuery, data: Any, receipt: Receipt) -> Sequence[ReleaseDate]:
+        rows: list[ReleaseDate] = []
+        for one in _ReleasePayload.model_validate(data).releases:
+            days = sorted(
+                {d.date for d in _ReleaseBody.model_validate(one.body).release_dates if query.contains(d.date)}
+            )
+            rows += [
+                ReleaseDate(
+                    release_id=one.release_id, release_date=d, source=receipt.source, ts_recv=receipt.received_at
+                )
+                for d in days
+            ]
+        return rows
+
+
 class _LatestOnly(SeriesQuery):
     @model_validator(mode="after")
     def _no_vintage(self) -> Self:
@@ -325,10 +401,11 @@ def fred_provider(*, units: Units = "lin", max_pages: int = 20) -> Provider:
         has={
             Capability.SERIES: FredSeries(units=units, max_pages=max_pages),
             Capability.SERIES_VINTAGES: FredVintages(max_pages=max_pages),
+            Capability.RELEASE_DATES: FredReleaseDates(max_pages=max_pages),
         },
         # 120 requests a minute per key; back-to-back bursts draw 429s, so also 2 a second.
         rates=(Rate(2, Duration.SECOND), Rate(120, Duration.MINUTE)),
-        description=f"FRED / ALFRED API: series ({units}) at the latest or one vintage, vintage dates",
+        description=f"FRED / ALFRED API: series ({units}) at the latest or one vintage, vintage dates, release dates",
     )
 
 

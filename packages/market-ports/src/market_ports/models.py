@@ -44,6 +44,7 @@ __all__ = [
     "OptionQuote",
     "OptionRight",
     "Quote",
+    "ReleaseDate",
     "Row",
     "SeriesVintage",
     "Trade",
@@ -478,6 +479,19 @@ class SeriesVintage(Row):
 
     series_id: str = Field(min_length=1)
     vintage_date: dt.date
+
+
+class ReleaseDate(Row):
+    """One date on which a release is published (past) or scheduled to be (future).
+
+    Attributes:
+        release_id: the vendor's release identifier.
+        release_date: the publication date, in the vendor's own calendar (no time of day: a vendor
+            that publishes the time states it elsewhere).
+    """
+
+    release_id: str = Field(min_length=1)
+    release_date: dt.date
 
 
 class FundHolding(Row):
