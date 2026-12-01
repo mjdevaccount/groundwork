@@ -44,23 +44,20 @@ no firing. A token whose role cannot write code gets a `scripts/list` of plain s
 
 from __future__ import annotations
 
-import http.client
 import json
 import time
-import urllib.error
-import urllib.request
-from collections.abc import Callable, Mapping
 from dataclasses import replace
 from datetime import UTC, datetime
-from typing import cast
-from urllib.parse import quote, urlencode, urlsplit
+from typing import TYPE_CHECKING, cast
+from urllib.parse import quote, urlencode
 
 from ..jobs import EngineBlind, LiveSchedule, Run, Runnable, RunState, ScheduleSpec, exact_path
+from ._http import RETRY_STATUSES, Endpoint, Transport, urllib_transport
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping
 
 __all__ = ["NOT_EXECUTIONS", "RETRY_STATUSES", "WHOLE", "Transport", "WindmillEngine", "urllib_transport"]
-
-#: statuses a new attempt can clear: rate limited, or a proxy in front of a restarting server
-RETRY_STATUSES = frozenset({429, 502, 503, 504})
 
 #: the most rows one Windmill listing answers (`MAX_PER_PAGE`, server 1.890 utils.rs)
 WHOLE = 10_000
@@ -69,33 +66,6 @@ WHOLE = 10_000
 #: (fired on deploy), an editor preview, a deploy hook (`JobKind`, server 1.890 windmill-types).
 #: `runs()` asks the server to leave them out, so a new execution kind is still counted.
 NOT_EXECUTIONS = ("preview", "flowpreview", "dependencies", "flowdependencies", "appdependencies", "deploymentcallback")
-
-#: (url, headers, timeout_s) -> (status, body). Raises OSError when there is no answer at all,
-#: `http.client.HTTPException` when the answer is not HTTP.
-Transport = Callable[[str, Mapping[str, str], float], tuple[int, bytes]]
-
-
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    """A 3xx is answered, never followed: urllib would resend `Authorization` to wherever it
-    points (another host, or https -> http), and a login page's 200 would read as an answer."""
-
-    def redirect_request(self, *_args: object, **_kw: object) -> None:
-        return None
-
-
-_OPENER = urllib.request.build_opener(_NoRedirect)
-
-
-def urllib_transport(url: str, headers: Mapping[str, str], timeout_s: float) -> tuple[int, bytes]:
-    """The default transport: one GET through `urllib`; a non-2xx answer (a 3xx included) is
-    returned, not raised, and no redirect is followed."""
-    req = urllib.request.Request(url, headers=dict(headers), method="GET")
-    try:
-        with _OPENER.open(req, timeout=timeout_s) as resp:
-            return int(resp.status), bytes(resp.read())
-    except urllib.error.HTTPError as e:
-        with e:
-            return int(e.code), bytes(e.read())
 
 
 def _when(raw: object, name: str) -> datetime | None:
@@ -197,45 +167,14 @@ class WindmillEngine:
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
-        parts = urlsplit(base_url)
-        if parts.scheme not in ("http", "https") or not parts.netloc:
-            raise ValueError(f"base_url {base_url!r} must be an http(s) URL with a host")
-        if not workspace:
-            raise ValueError("workspace must be named")
-        if retries < 0 or timeout_s <= 0:
-            raise ValueError("retries must be >= 0 and timeout_s > 0")
-        self._api = base_url.rstrip("/") + "/api"
-        self._ws = f"{self._api}/w/{quote(workspace, safe='')}"
-        self._token_source = token_source
-        self._timeout_s = timeout_s
-        self._retries = retries
-        self._backoff_s = backoff_s
+        self._ep = Endpoint(base_url, workspace, token_source, timeout_s, retries, backoff_s, sleep)
+        self._api, self._ws = self._ep.api, self._ep.ws
         self._transport = transport
-        self._sleep = sleep
         self._clock = clock
 
     # -- transport -------------------------------------------------------------------------------
     def _get(self, url: str) -> bytes:
-        token = self._token_source()
-        if not token:
-            raise EngineBlind("auth", "the token source returned an empty token")
-        headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
-        for attempt in range(self._retries + 1):
-            try:
-                status, body = self._transport(url, headers, self._timeout_s)
-            except OSError as e:  # URLError, a refused connection and a timeout are all OSError
-                raise EngineBlind("unreachable", type(e).__name__) from e
-            except http.client.HTTPException as e:  # a bad status line, a body cut short
-                raise EngineBlind("bad_response", type(e).__name__) from e
-            if 200 <= status < 300:
-                return body
-            if status in RETRY_STATUSES and attempt < self._retries:
-                self._sleep(self._backoff_s * 2**attempt)
-                continue
-            if status in (401, 403):
-                raise EngineBlind("auth", status=status)
-            raise EngineBlind("not_found" if status == 404 else "http", status=status)
-        raise AssertionError("unreachable")  # pragma: no cover - the loop returns or raises
+        return self._ep.call(lambda headers: self._transport(url, headers, self._ep.timeout_s))
 
     def _json(self, url: str) -> object:
         body = self._get(url)
