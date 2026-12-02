@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.16.0]
+
+### Added
+
+- `otel.tracing.trace_engine(engine, *, skip_dep_check=False)`: `True` lifts the instrumentor's
+  declared SQLAlchemy range, for a caller that has proved its SQLAlchemy works with it (a release
+  declaring `< 2.1` attaches and emits statement spans on 2.1; the attach test runs that way on the
+  workspace's lock). The default is unchanged: an out-of-range SQLAlchemy is refused, warned, `False`.
+
 ## [0.15.0]
 
 ### Added
