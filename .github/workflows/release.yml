@@ -1,14 +1,24 @@
 # Releasing ONE package. One trigger, one pipeline:
 #
 #   push of a `<package>-vX.Y.Z` tag   ci (the whole gate, reused) -> build that package
+#                                      -> attest it (SLSA build provenance, Sigstore)
 #                                      -> GitHub release with its sdist + wheel
+#                                      -> download the PUBLISHED assets and verify them
 #
 # A consumer pins a package by its tag and subdirectory (uv):
 #   primitives-kit = { git = "https://github.com/mjdevaccount/groundwork",
 #                      tag = "primitives-kit-v0.1.0", subdirectory = "packages/primitives-kit" }
 # A tag whose package directory does not exist, or whose version is not that package's pyproject
 # version, publishes nothing. A fix to one package bumps only that package's tag, so only its
-# pinners move. There is no package-index upload while the repository is private.
+# pinners move. There is no package-index upload.
+#
+# PROVENANCE: `actions/attest` signs a build-provenance attestation for every file in dist/ (the
+# public Sigstore instance; free on a public repository). `gh attestation verify <file> --repo
+# mjdevaccount/groundwork --signer-workflow mjdevaccount/groundwork/.github/workflows/release.yml`
+# then proves a wheel was built by THIS workflow from THIS repository; a byte changed fails it.
+# The release is immutable (repository setting, held on by the account's repo-settings audit), so
+# a published asset cannot be swapped afterwards either. The last job verifies what was actually
+# published, so an attestation that silently failed to land is a red release, not a quiet gap.
 name: release
 
 on:
@@ -32,6 +42,8 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+      id-token: write     # the Sigstore signing certificate for the attestation
+      attestations: write # store it on this repository
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,6 +69,10 @@ jobs:
           PACKAGE: ${{ steps.tag.outputs.package }}
       - name: twine check
         run: uv run --frozen --only-group lint twine check --strict dist/*
+      - name: attest build provenance (sdist + wheel)
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/*
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
@@ -84,3 +100,31 @@ jobs:
           # no --clobber fallback: a published wheel's bytes are what consumers locked a hash of
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "$GITHUB_REF_NAME" --generate-notes "${pre[@]}"
+
+  verify:
+    name: verify published assets
+    needs: github-release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      attestations: read
+    steps:
+      - name: every published asset verifies against this workflow's provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --dir published
+          n=0
+          for f in published/*; do
+            gh attestation verify "$f" --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
+              --source-ref "$GITHUB_REF" >/dev/null
+            echo "verified: ${f#published/}"
+            n=$((n + 1))
+          done
+          [ "$n" -ge 2 ] || { echo "::error::$n asset(s) published; a release carries an sdist and a wheel"; exit 1; }
+          # the release itself is immutable (a release attestation GitHub signs at publish)
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isImmutable --jq .isImmutable \
+            | grep -qx true || { echo "::error::release $GITHUB_REF_NAME is not immutable: the repository setting is off"; exit 1; }
