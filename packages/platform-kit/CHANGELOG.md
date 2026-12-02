@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.19.1]
+
+### Fixed
+
+- `notify.spool`: a digest line separates title and body with ` — ` (U+2014, `DIGEST_SEP`), the
+  bytes the shell writer of the same file already appends; 0.19.0's ASCII ` -- ` made one digest
+  hold two shapes.
+
 ## [0.19.0]
 
 ### Added
@@ -29,7 +37,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - Relative to the copy it was lifted from: the night spool's title and tags are made header-safe
   like the undelivered spool's (a flush puts them in a header too), the night spool is written
-  atomically, and a digest line separates title and body with ` -- ` (ASCII).
+  atomically, and a digest line separates title and body with ` -- ` (ASCII; reverted in 0.19.1).
 
 ## [0.18.0]
 

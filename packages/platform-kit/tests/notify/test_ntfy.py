@@ -112,7 +112,7 @@ async def test_p3_is_a_digest_line_and_posts_nothing(tmp_path: Path) -> None:
     s = Server()
     assert await make(s, tmp_path).publish(title="T", body="line\nmore", severity="fyi") == (Outcome.DIGEST, None)
     assert s.posts == []
-    assert (tmp_path / P.digest_file).read_text(encoding="utf-8") == "12:00 T -- line\n"
+    assert (tmp_path / P.digest_file).read_text(encoding="utf-8") == f"12:00 T{spool.DIGEST_SEP}line\n"
 
 
 async def test_p3_without_a_state_dir_posts_low(tmp_path: Path) -> None:
