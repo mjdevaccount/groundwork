@@ -12,10 +12,11 @@ TWO HALVES:
   of stalls (a lag of at least `stall_s`) and the stalled seconds summed. `snapshot()` reads them;
   `LagSnapshot.gauges(prefix)` turns them into `daemon.gauges` readings.
 - the WATCHER, a daemon thread (`watch=True`, the default): every `check_s` it asks whether the
-  sampler is overdue by `stall_s`, and when it is it captures, WHILE THE LOOP IS STILL HELD, the
-  loop thread's stack and the work in flight (`track()`, `LagTrackingMiddleware`). By the time the
-  sampler wakes the code that held the loop has usually returned, so this capture is the only place
-  the culprit is named. The sampler hands it to `on_stall` with the lag it measured.
+  sampler is about to be a stall (overdue by `stall_s - check_s`, so a hold that ends inside the
+  last check is not missed), and then it captures, WHILE THE LOOP IS STILL HELD, the loop thread's
+  stack and the work in flight (`track()`, `LagTrackingMiddleware`). By the time the sampler wakes
+  the code that held the loop has usually returned, so this capture is the only place the culprit
+  is named. The sampler hands it to `on_stall` with the lag it measured.
 
 WHAT A NUMBER MEANS. A hold of H seconds is seen as a lag between H - interval_s and H. The rolling
 maximum is what a scraper should alert on: an exposition served on the same loop cannot answer
@@ -294,7 +295,10 @@ class LoopLagMonitor:
             with self._lock:
                 due, seq = self._due, self._seq
                 taken = self._capture is not None and self._capture[0] == seq
-            if due is None or taken or self._clock() - due < self._stall:
+            # capture one check EARLY: the watcher looks every check_s, so waiting for the full
+            # stall_s could miss a hold that ends inside the last check; the sampler reports the
+            # capture only if the lag it measures is a stall
+            if due is None or taken or self._clock() - due < self._stall - self._check:
                 continue
             capture = _Capture(frames=self._loop_frames(), in_flight=self.in_flight())
             with self._lock:
