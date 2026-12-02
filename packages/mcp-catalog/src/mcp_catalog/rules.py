@@ -1,0 +1,206 @@
+"""The repository checks: charters, hook scripts, C# tool sources and the catalog's own conventions.
+
+Each returns a list of `Finding`s; an input that cannot be read is `Blind`.
+"""
+
+from __future__ import annotations
+
+import json
+import pathlib
+import re
+
+from mcp_catalog.agents import Charters
+from mcp_catalog.catalog import AGENT, MCP_REF, Index, Json, clients_of, ref_findings, ref_problem, tools_of
+from mcp_catalog.errors import Blind, Finding
+from mcp_catalog.layout import Layout
+
+#: An owned tool's name: `<domain>_<verb>_<noun>`, lower snake case, three segments or more.
+NEW_NAME = re.compile(r"^[a-z][a-z0-9]*(?:_[a-z0-9]+){2,}$")
+#: The C# MCP SDK's tool attribute, optionally with arguments (`Name = "..."`).
+TOOL_ATTR = re.compile(r"\[McpServerTool\b(?!Type)(?:\s*\(([^)]*)\))?")
+TOOL_METHOD = re.compile(r"public\s+(?:static\s+)?(?:async\s+)?[\w<>\[\],.?\s]+?\s+(\w+)\s*\(")
+ATTR_NAME = re.compile(r'Name\s*=\s*"([^"]+)"')
+CS_STRING = re.compile(
+    r"'(?:\\[^'\n]+|[^'\\\n])'|" r'"""[\s\S]*?"""|@"(?:[^"]|"")*"|"(?:\\.|[^"\\\n])*"|//[^\n]*|/\*[\s\S]*?\*/'
+)
+
+
+def loads_in_claude_code(srv: Json) -> bool:
+    """A server a charter names must reach a Claude Code session.
+
+    That is a claude_code launch (user or project scope), a claude.ai connector, a client built-in,
+    or an agent-inline server (its launch lives in the charter itself).
+    """
+    return "claude_code" in clients_of(srv) or str(srv.get("scope") or "") in ("connector", "builtin", AGENT)
+
+
+def charter_findings(idx: Index, charters: Charters) -> list[Finding]:
+    """Every MCP name a charter writes resolves, loads in Claude Code and is not parked; and each
+    tool's `profiles` is EXACTLY the set of charters naming it in `tools:`."""
+    out: list[Finding] = []
+    named: dict[tuple[str, str], set[str]] = {}
+    for cname, ch in charters.items():
+        for field in ("tools", "disallowed"):
+            for ref in ch[field]:
+                m = MCP_REF.fullmatch(ref)
+                if not m:
+                    out.append(Finding(f"charter-unparsed {cname} {ref}", f"CHARTER {ch['file']}: cannot parse '{ref}'"))
+                    continue
+                prob = ref_problem(idx, m.group(1), m.group(2))
+                if prob:
+                    out.append(Finding(f"charter-unknown {cname} {ref}", f"CHARTER {ch['file']} names {ref}: {prob}"))
+                    continue
+                kind, server, td = idx.resolve(m.group(1), m.group(2))
+                if field != "tools" or kind != "ok" or server is None or td is None:
+                    continue
+                named.setdefault((server, m.group(2)), set()).add(cname)
+                srv = idx.servers[server]
+                if not loads_in_claude_code(srv):
+                    msg = (
+                        f"CHARTER {ch['file']} names {ref}, but server '{server}' has no claude_code launch "
+                        f"(scope {srv.get('scope')}): the agent never receives it"
+                    )
+                    out.append(Finding(f"charter-unloadable {cname} {ref}", msg))
+                if td.get("tier") == "parked":
+                    msg = f"CHARTER {ch['file']} names {ref}, which is PARKED (its toolset is off by default)"
+                    out.append(Finding(f"charter-parked {cname} {ref}", msg))
+    for server, srv in idx.servers.items():
+        for tool, td in tools_of(srv).items():
+            want = set((td or {}).get("profiles") or [])
+            have = named.get((server, tool), set())
+            ref = idx.ref(server, tool)
+            for c in sorted(want - set(charters)):
+                msg = f"CATALOG {server}/{tool}: profile '{c}' is no charter in the manifest"
+                out.append(Finding(f"profile-unknown {ref} {c}", msg))
+            for c in sorted((want & set(charters)) - have):
+                msg = f"CATALOG {server}/{tool} lists profile '{c}' but {charters[c]['file']} `tools:` does not name {ref}"
+                out.append(Finding(f"profile-unrendered {ref} {c}", msg))
+            for c in sorted(have - want):
+                msg = f"CHARTER {charters[c]['file']} names {ref} but the catalog's profiles for it omit '{c}'"
+                out.append(Finding(f"charter-profile {c} {ref}", msg))
+    return out
+
+
+def hook_findings(idx: Index, layout: Layout) -> list[Finding]:
+    """Every literal `mcp__` name in the layout's hook files resolves. Globs that match nothing are `Blind`."""
+    if not layout.hooks:
+        return []
+    files = sorted({p for g in layout.hooks for p in layout.root.glob(g) if p.is_file()})
+    if not files:
+        raise Blind(f"no hook files under {layout.root} ({', '.join(layout.hooks)})")
+    out: list[Finding] = []
+    for path in files:
+        rel = layout.rel(path)
+        text = path.read_text(encoding="utf-8", errors="replace")
+        out += ref_findings(idx, text, f"hook-unknown {rel}", f"HOOK {rel}")
+    return out
+
+
+def snake(name: str) -> str:
+    """`PascalCase` -> `snake_case`, as the C# MCP SDK names a tool method."""
+    return re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "_", name).lower()
+
+
+def blank_strings(text: str) -> str:
+    """C# char and string literals and comments overwritten with spaces, newlines kept.
+
+    Offsets are unchanged, so a match in the blanked text indexes the original, but prose inside a
+    `Description("...")` can no longer look like a method signature.
+    """
+    return CS_STRING.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)
+
+
+def csharp_tools(src_root: pathlib.Path) -> dict[str, str]:
+    """{tool name: toolset} for every `[McpServerTool]` method under `src_root`.
+
+    The toolset is the first directory under `src_root` (the project), lower-cased, after its last
+    `.` (`Servers.Files` -> `files`); a file directly under `src_root` takes `src_root`'s own name.
+    """
+    if not src_root.is_dir():
+        raise Blind(f"source path {src_root} is not a directory")
+    out: dict[str, str] = {}
+    for cs in sorted(src_root.rglob("*.cs")):
+        parts = cs.relative_to(src_root).parts
+        if any(part in ("bin", "obj") for part in parts):
+            continue
+        proj = parts[0] if len(parts) > 1 else src_root.name
+        toolset = proj.rsplit(".", 1)[-1].lower()
+        text = cs.read_text(encoding="utf-8", errors="replace")
+        code = blank_strings(text)
+        for m in TOOL_ATTR.finditer(code):
+            explicit = ATTR_NAME.search(text[m.start(1) : m.end(1)] if m.group(1) is not None else "")
+            meth = TOOL_METHOD.search(code, m.end())
+            if explicit:
+                out[explicit.group(1)] = toolset
+            elif meth:
+                out[snake(meth.group(1))] = toolset
+    return out
+
+
+def source_findings(idx: Index, root: pathlib.Path) -> list[Finding]:
+    """A server with a `source:` serves exactly its catalog tools, each in its declared toolset."""
+    out: list[Finding] = []
+    for server, srv in idx.servers.items():
+        src = srv.get("source")
+        if not src:
+            continue
+        code = csharp_tools(root / src["path"])
+        if not code:
+            raise Blind(f"no [McpServerTool] methods under {src['path']} for server {server}")
+        cat = tools_of(srv)
+        for tool in sorted(set(code) - set(cat)):
+            msg = f"SOURCE {src['path']} serves '{tool}' (toolset {code[tool]}) but catalog server {server} lacks it"
+            out.append(Finding(f"source-uncatalogued {server}/{tool}", msg))
+        for tool, td in sorted(cat.items()):
+            retired = td.get("tier") == "retired"
+            if tool not in code and not retired:
+                msg = f"CATALOG {server}/{tool} is not served by {src['path']} (mark it retired)"
+                out.append(Finding(f"source-missing {server}/{tool}", msg))
+            elif tool in code and retired:
+                msg = f"CATALOG {server}/{tool} is retired but {src['path']} still serves it"
+                out.append(Finding(f"source-retired {server}/{tool}", msg))
+            elif tool in code and td.get("toolset") != code[tool]:
+                msg = f"CATALOG {server}/{tool} toolset {td.get('toolset')!r} != source project {code[tool]!r}"
+                out.append(Finding(f"source-toolset {server}/{tool}", msg))
+    return out
+
+
+def launch_key(spec: Json) -> str:
+    """A launch's identity for the one-launcher rule: type, command, args, url; slashes and case folded."""
+    keep = {k: spec.get(k) for k in ("type", "command", "args", "url")}
+    return json.dumps(keep, sort_keys=True).replace("\\\\", "/").casefold()
+
+
+def convention_findings(idx: Index) -> list[Finding]:
+    """One launcher per server unless `launch_differs` says why; owned tools named and annotated."""
+    out: list[Finding] = []
+    for server, srv in idx.servers.items():
+        clients = clients_of(srv)
+        differs = len({launch_key(s) for s in clients.values()}) > 1
+        if differs and not srv.get("launch_differs"):
+            msg = (
+                f"CONVENTION {server}: launched differently per client ({', '.join(clients)}) -- one launcher "
+                "per server, or a `launch_differs: <reason>` when the split is by design"
+            )
+            out.append(Finding(f"dup-launcher {server}", msg))
+        elif srv.get("launch_differs") and not differs:
+            msg = f"CATALOG {server}: launch_differs is set but its clients launch identically -- delete the exemption"
+            out.append(Finding(f"launch-differs-unused {server}", msg))
+        tools = tools_of(srv)
+        for tool, td in tools.items():
+            for old in td.get("renamed_from") or []:
+                if old in tools:
+                    msg = f"CATALOG {server}/{tool} renamed_from '{old}', which is still a tool"
+                    out.append(Finding(f"renamed-collision {server}/{old}", msg))
+            if not srv.get("owned") or td.get("tier") == "retired":
+                continue
+            if not NEW_NAME.match(tool):
+                msg = f"CONVENTION {server}/{tool}: not <domain>_<verb>_<noun>"
+                out.append(Finding(f"convention-name {server}/{tool}", msg))
+            if "read_only" not in td:
+                msg = f"CONVENTION {server}/{tool}: read_only undeclared"
+                out.append(Finding(f"convention-annotation {server}/{tool} read_only", msg))
+            elif td["read_only"] is False and "destructive" not in td:
+                msg = f"CONVENTION {server}/{tool}: not read-only and destructive undeclared"
+                out.append(Finding(f"convention-annotation {server}/{tool} destructive", msg))
+    return out
