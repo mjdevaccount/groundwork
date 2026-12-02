@@ -27,6 +27,8 @@ first-party `primitives-kit` and `pack-contracts`, which require 3.12. CI runs t
 | `notify` | `Notifier.notify(Notice) -> Delivery`: dedup, budget, publish, record, never raises; `LocalLedger` holds the same rules in memory when the ledger is down | none |
 | `notify.ledger` | `SqlLedger` over the consumer's three tables, with `ddl()` and `outcome_series()` | `sql` |
 | `notify.policy` | `NtfyPolicy`, THE reader of a push-quota policy file: validation, `decide()` (cap, night defer, reserve), the send-ledger path, `sent_today()`, the sha256 pin a shared cases file holds, `shell_lines()` for a shell library | none |
+| `notify.spool` | the spool file contract a push lands in when it does not post now (night spool, undelivered spool, digest line, send ledger), `read_msg()` its reference reader, `header_safe()` | none |
+| `notify.ntfy` | `NtfyTransport`, the pipeline's `Transport` over an ntfy server: tiers through the policy, night defer, cap and reserve holds to the digest, a network-down push spooled for a drain, every request counted, its own degraded paths in `render_lines()` | `http` |
 | `notify.publishers` | `Sender`, the declared sender registry, checked against the policy's exemptions | none |
 | `notify.alertmanager` | `am_night_findings()`: an Alertmanager config's night mute vs the policy's night, minute by minute, with synthetic alerts routed through the tree | `alertmanager` |
 | `notify.cli` | `platform-kit-notify shell\|rows\|check-pin\|check-copy\|am-night\|senders` (also `python -m platform_kit.notify.cli`): 0 clean, 1 findings, 2 blind | none (`am-night`: `alertmanager`) |

@@ -6,6 +6,31 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.19.0]
+
+### Added
+
+- `notify.spool` (stdlib): the spool contract, documented in the module as a file format. The night
+  spool and the undelivered spool (`<ns>.msg`: title, priority, tags, fired HH:MM, and in the
+  undelivered spool the topic, then the body; written to a dot-temp name and renamed), the digest
+  line and the send-ledger line. `write_msg` / `read_msg` (the reference reader every writer is
+  tested against), `append_digest`, `ledger_count` (None when blind, never 0) / `ledger_add`, and
+  `header_safe()` (ASCII for an HTTP header or a shell's `curl -H`, never empty). Every writer
+  returns False on an OSError and never raises.
+- `notify.ntfy` (the `[http]` extra): `NtfyTransport(NtfyConfig, NtfyPolicy, counter=, inner=,
+  now=)`, the pipeline's `Transport` over an ntfy server. p1 rides its own topic, p2 obeys the
+  policy (night defer, publisher cap, quota reserve, each hold landing as a digest line), p3 is a
+  digest line; a push the network refused or the server 5xx'd is spooled for a drain, except a
+  market push or one with action buttons, which fails and says why. Requests are counted through a
+  `platform_kit.http.RequestCounter`; the transport's own silent paths (`spool_write_failed`,
+  `ledger_write_failed`, `quota_probe_blind`) are in `stats` and `render_lines(metric)`.
+
+### Changed
+
+- Relative to the copy it was lifted from: the night spool's title and tags are made header-safe
+  like the undelivered spool's (a flush puts them in a header too), the night spool is written
+  atomically, and a digest line separates title and body with ` -- ` (ASCII).
+
 ## [0.18.0]
 
 ### Added
