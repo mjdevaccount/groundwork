@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.20.1]
+
+### Fixed
+
+- `service.auth.policy.DenialLedger.restore(rows)`: a consumer hands back the rows of a
+  `take_denials()` whose store write failed, and they rejoin the next drain. Without it a failed
+  flush dropped those denials for good and the next flush, with nothing new to write, read as a
+  clean one: the durable ledger under-counted and said it was complete.
+
 ## [0.20.0]
 
 ### Added
