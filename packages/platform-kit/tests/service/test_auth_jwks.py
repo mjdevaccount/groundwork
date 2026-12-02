@@ -26,7 +26,7 @@ _JWK = {**json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(_KEY.public_key())), "ki
 
 
 def _token(kid: str = "k1", **over: Any) -> str:
-    claims = {"email": "a@example.com", "aud": AUD, "iss": ISS, "exp": int(time.time()) + 60, **over}
+    claims = {"email": "a@example.test", "aud": AUD, "iss": ISS, "exp": int(time.time()) + 60, **over}
     return jwt.encode(claims, _KEY, algorithm="RS256", headers={"kid": kid})
 
 
@@ -48,7 +48,7 @@ async def test_a_valid_token_verifies_and_the_key_set_is_cached() -> None:
     v = _verifier(_client(calls=calls))
     assert isinstance(v, TokenVerifier) and v.configured
     claims = await v.verify(_token())
-    assert claims is not None and claims["email"] == "a@example.com"
+    assert claims is not None and claims["email"] == "a@example.test"
     assert await v.verify(_token()) is not None and len(calls) == 1
     assert await v.probe() == (True, "")
 

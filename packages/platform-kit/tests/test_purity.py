@@ -60,6 +60,10 @@ MODULE_EXTRA: dict[str, str] = {
     "watch/state": "sql",
     "config/": "config",
     "service/auth/jwks": "auth",
+    # under `service/`, so they sit beside it: "a+b" = a module that needs both extras installed
+    "service/auth/directory": "service+auth",
+    "service/auth/store": "service+sql",
+    "service/auth/key_usage": "service+sql",
     "service/": "service",
     "plugins": "plugins",
     "packs": "packs",
@@ -200,12 +204,17 @@ def _module_extra(target: str) -> str | None:
 def _may_use(source_extra: str | None, target_extra: str | None) -> bool:
     if target_extra is None or target_extra == source_extra:
         return True
-    return source_extra is not None and DECLARED[target_extra] <= DECLARED[source_extra]
+    return source_extra is not None and _declared(target_extra) <= _declared(source_extra)
+
+
+def _declared(extra: str) -> set[str]:
+    """The distributions an extra installs; "a+b" (a module needing both) is their union."""
+    return set().union(*(DECLARED[e] for e in extra.split("+")))
 
 
 def _roots_for(rel: str) -> frozenset[str]:
     extra = _extra_of(rel)
-    dists = DECLARED.get(extra, set()) if extra else set()
+    dists = _declared(extra) if extra else set()
     granted = {root for root, dist in ROOT_DIST.items() if dist in dists}
     return frozenset(granted | TEST_HELPER_ROOTS.get(rel, frozenset()))
 
@@ -299,5 +308,5 @@ def test_the_distribution_declares_exactly_these_dependencies() -> None:
 
 
 def test_every_granted_root_is_installed_by_its_extra() -> None:
-    assert set(MODULE_EXTRA.values()) <= {k for k in DECLARED if k}
+    assert {e for v in MODULE_EXTRA.values() for e in v.split("+")} <= {k for k in DECLARED if k}
     assert set(ROOT_DIST.values()) <= set().union(*DECLARED.values())

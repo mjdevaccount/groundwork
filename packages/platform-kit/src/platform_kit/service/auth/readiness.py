@@ -36,6 +36,18 @@ class Terms:
 TERMS = Terms()
 
 
+def denial_key(
+    *, path: str, method: str, permission: str, principal_kind: str, principal_id: str, client_ip: str, user_agent: str
+) -> str:
+    """THE identity of a would-be denial, built in ONE place: the in-memory ledger and a durable
+    read answer the same posture field, so their shapes are a contract and this string must not be
+    written twice."""
+    return (
+        f"{method or '?'} {path} | needs={permission} | "
+        f"had={principal_kind}:{principal_id} | from={client_ip or '?'} | ua={user_agent or '?'}"
+    )
+
+
 def plane_writes(paths: tuple[str, ...], prefixes: tuple[str, ...] = TERMS.plane_prefixes) -> tuple[str, ...]:
     """The machine-write paths that belong to the scheduled-writer plane. Other credentialed writes
     are real but are not the population the plane blocker protects: a synthetic probe that writes

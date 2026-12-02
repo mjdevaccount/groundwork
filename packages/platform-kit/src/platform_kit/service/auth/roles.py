@@ -74,7 +74,7 @@ def parse_permissions(raw: str) -> frozenset[Permission]:
 
 
 def parse_role_map(raw: str) -> dict[str, Role]:
-    """'me@example.com:owner, ops@example.com:operator' -> {email: Role}; an unknown role is
+    """'me@example.test:owner, ops@example.test:operator' -> {email: Role}; an unknown role is
     dropped LOUDLY, a part without ':' is ignored."""
     mapping: dict[str, Role] = {}
     for part in (raw or "").split(","):

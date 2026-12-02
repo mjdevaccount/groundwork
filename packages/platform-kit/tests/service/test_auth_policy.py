@@ -18,13 +18,13 @@ from platform_kit.service.auth.policy import (
     caller_hints,
     declared_fingerprint,
     declared_map,
-    denial_key,
     install,
     principal_of,
     requires,
     requires_identity,
 )
 from platform_kit.service.auth.principal import Permission, Principal, PrincipalKind, Role
+from platform_kit.service.auth.readiness import denial_key
 from platform_kit.service.auth.target import TargetPolicy
 
 if TYPE_CHECKING:
@@ -72,7 +72,7 @@ def _app(mode: AuthMode, *, anon: frozenset[Permission] = frozenset({R, W}), tar
     async def journal(p: Annotated[Principal, Depends(anon_watch.watches_anonymous("journal"))]) -> dict[str, Any]:
         return {"kind": p.kind.value}
 
-    return TestClient(app, client=("10.0.0.9", 5000))
+    return TestClient(app, client=("192.0.2.9", 5000))
 
 
 def test_report_allows_but_records_what_the_target_would_refuse(caplog) -> None:
@@ -82,10 +82,10 @@ def test_report_allows_but_records_what_the_target_would_refuse(caplog) -> None:
     assert "WOULD-DENY anonymous -> POST /admin/run/x" in caplog.text
     (row,) = LEDGER.top()
     assert (row["path"], row["method"], row["n"], row["client_ip"], row["user_agent"]) == (
-        "/admin/run/x", "POST", 1, "10.0.0.9", "ua/1")  # fmt: skip
+        "/admin/run/x", "POST", 1, "192.0.2.9", "ua/1")  # fmt: skip
     assert row["what"] == denial_key(path="/admin/run/x", method="POST", permission="write",
                                      principal_kind="anonymous", principal_id="anonymous",
-                                     client_ip="10.0.0.9", user_agent="ua/1")  # fmt: skip
+                                     client_ip="192.0.2.9", user_agent="ua/1")  # fmt: skip
     assert LEDGER.checks == LEDGER.attributed == 1 and LEDGER.total == 1
 
 
@@ -119,7 +119,7 @@ def test_requires_identity_refuses_a_human_without_the_permission() -> None:
 
     @app.middleware("http")
     async def _human(request: Request, call_next: Any) -> Any:
-        request.state.principal = Principal.human("v@example.com", Role.VIEWER, auth_method="jwt")
+        request.state.principal = Principal.human("v@example.test", Role.VIEWER, auth_method="jwt")
         return await call_next(request)
 
     @app.get("/x")
@@ -149,8 +149,8 @@ def test_caller_hints_reads_method_peer_and_agent() -> None:
         seen.append(caller_hints(request))
         return {}
 
-    TestClient(app, client=("1.2.3.4", 1)).get("/x", headers={"user-agent": "u"})
-    assert seen == [("GET", "1.2.3.4", "u")]
+    TestClient(app, client=("203.0.113.4", 1)).get("/x", headers={"user-agent": "u"})
+    assert seen == [("GET", "203.0.113.4", "u")]
 
 
 def test_declarations_are_keyed_by_the_callers_module_and_fingerprinted() -> None:
@@ -207,7 +207,7 @@ def test_note_counts_a_missing_principal() -> None:
 
 
 def test_present_masks_identities_for_anonymous_and_keeps_shape() -> None:
-    posture = {"bootstrap_owners": ["o@example.com"], "would_deny_top": [
+    posture = {"bootstrap_owners": ["o@example.test"], "would_deny_top": [
         {"path": "/x", "principal_id": "p", "client_ip": "", "user_agent": "u", "what": "w", "n": 2}]}  # fmt: skip
     anon_watch.ANON_READS["b"] += 1
     anon_watch.ANON_READS["a"] += 1
@@ -217,7 +217,7 @@ def test_present_masks_identities_for_anonymous_and_keeps_shape() -> None:
                                       "user_agent": "<redacted>", "what": "<redacted>", "n": 2}]  # fmt: skip
     assert list(out["anonymous_reads"]) == ["a", "b"]
     authed = anon_watch.present(posture, Principal.machine("m", auth_method="api_key"))
-    assert not authed["redacted"] and authed["bootstrap_owners"] == ["o@example.com"]
+    assert not authed["redacted"] and authed["bootstrap_owners"] == ["o@example.test"]
     assert anon_watch.present({}, Principal.anonymous(frozenset()))["would_deny_top"] == []
 
 

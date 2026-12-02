@@ -6,6 +6,63 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.20.0]
+
+### Added
+
+- `service.auth` grows from the API-key guard into an identity and permission model (the
+  `service` extra unless noted):
+  - `service.auth.principal`: `Principal` (who, by which kind of credential, holding which
+    permissions), `Role`, `Permission`, `PrincipalKind`; frozen value types.
+  - `service.auth.authenticators`: one authenticator per credential type: `ApiKeyAuthenticator`
+    (header, name and usage ledger injectable) and `JwtAuthenticator` (any verifier, a
+    `role_for_email` lookup); `authenticate()` walks a chain; `KeyUsage` / `KEY_USAGE` record
+    which key fingerprint was last presented and how often, in process, for a caller to fold
+    into its own ledger.
+  - `service.auth.roles`: `RoleResolver` (default role for an unmapped identity),
+    `parse_permissions()`, `parse_role_map()`, `owners()`.
+  - `service.auth.target`: `TargetPolicy` (the anonymous permission set a deployment is moving
+    toward) and `target_from()`.
+  - `service.auth.readiness`: the shadow-to-enforce check: `evaluate()` reads the observed
+    anonymous traffic against the target and names each blocker; `Terms` carries the
+    consumer's own setting, table and verifier names into the blocker text; `plane_writes()`.
+  - `service.auth.policy`: route-declared policy: `requires()` / `requires_identity()`
+    (declarations collected per module, `declared_map()` / `declared_fingerprint()`),
+    `install(app, chain=, anonymous=, mode=, target=)` with `AuthMode` (shadow or enforce),
+    `DenialLedger` / `LEDGER` (denials by route and plane, `denial_key()`), `principal_of()`,
+    `caller_hints()`.
+  - `service.auth.anon_watch`: anonymous reads counted per surface (`watches_anonymous()` as a
+    route dependency, `note()` for a transport outside the router; neither refuses), and
+    `present()`, the posture an unauthenticated reader may see with identities redacted.
+  - `service.auth.jwks` (the new `auth` extra, `pyjwt[crypto]` + `httpx`): `JwksVerifier(certs_url,
+    audience, issuer)`, the key set cached for a TTL, a failed fetch kept as `probe()`'s reason; `cloudflare_access()`,
+    one identity-proxy vendor as an adapter, with `CLOUDFLARE_ACCESS_HEADER`.
+
+  - `service.auth.users`: user administration over two layers, the sign-in directory
+    (`MemberDirectory`) and the role table (`UserStore`): `list_users()` (the joined view;
+    directory-only identities shown with the default role, an unreadable directory degraded to
+    read-only and logged), `add_user()`, `set_role()`, `remove_user()`; `GuardViolation` refuses
+    demoting or removing the last owner and revoking the actor's own sign-in; `DirectoryError`.
+  - `service.auth.directory` (`service` + `auth`): `AccessPolicyDirectory`, a `MemberDirectory`
+    over one Cloudflare Access allow-policy: read-modify-write (fields it does not manage are sent
+    back), an empty email list refused, several allow-policies refused, every request counted
+    through `platform_kit.http`, every failure a caller-safe `DirectoryError`.
+  - `service.auth.store` (`service` + `sql`): `AuthStore(session, denials=, roles=, observation=)`
+    over the consumer's tables: the denial ledger (`flush_denials` on its two partial unique
+    indexes, `denial_summary`, `top_denials` in the in-memory ledger's shape, `browser_refusals`),
+    the role table (a `UserStore`, plus `role_map()`), the observation window
+    (`bump_observation`, reset on a new rule set); `ddl()` one statement per item.
+  - `service.auth.key_usage` (`service` + `sql`): `KeyUsageStore(session, table)` (`merge` with
+    `last_seen_at` never moved backwards, `all` with database-clock `idle_seconds`), `ddl(table)`,
+    and `flush_once(usage, session_maker, table)`, one fold of a `KeyUsage` into the ledger.
+
+### Changed
+
+- `policy.denial_key` lives in `service.auth.readiness` (stdlib), so the SQL store shares it;
+  `policy` still imports it.
+- `service.auth` is a package. The API-key guard moved to `service.auth.guard` and is re-exported
+  from `service.auth`, so `from platform_kit.service.auth import ApiKeyGuard` is unchanged.
+
 ## [0.19.1]
 
 ### Fixed

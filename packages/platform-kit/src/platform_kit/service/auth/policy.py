@@ -28,22 +28,10 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 
 from .authenticators import Authenticator, authenticate
 from .principal import Permission, Principal, PrincipalKind
-from .readiness import TERMS, plane_writes
+from .readiness import TERMS, denial_key, plane_writes
 from .target import TargetPolicy
 
 log: logging.Logger = logging.getLogger(__name__)
-
-
-def denial_key(
-    *, path: str, method: str, permission: str, principal_kind: str, principal_id: str, client_ip: str, user_agent: str
-) -> str:
-    """THE identity of a would-be denial, built in ONE place: the in-memory ledger and a durable
-    read answer the same posture field, so their shapes are a contract and this string must not be
-    written twice."""
-    return (
-        f"{method or '?'} {path} | needs={permission} | "
-        f"had={principal_kind}:{principal_id} | from={client_ip or '?'} | ua={user_agent or '?'}"
-    )
 
 
 class AuthMode(enum.StrEnum):
@@ -120,7 +108,7 @@ class DenialLedger:
         user_agent: str = "",
     ) -> None:
         """One request the TARGET policy would refuse, keyed by caller as well as route ("POST /x from
-        10.0.0.7 (python-httpx), 412 times" names the caller to credential). Bounded by `cap`."""
+        192.0.2.7 (python-httpx), 412 times" names the caller to credential). Bounded by `cap`."""
         ua = (user_agent or "")[: self.UA_MAX]
         key = denial_key(
             path=path,

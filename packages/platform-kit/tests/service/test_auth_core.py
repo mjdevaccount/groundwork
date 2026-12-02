@@ -36,8 +36,8 @@ def test_principal_constructors_and_labels() -> None:
     anon = Principal.anonymous(frozenset({R}))
     assert anon.kind is PrincipalKind.ANONYMOUS and not anon.is_authenticated and anon.label == "anonymous"
     assert anon.can(R) and not anon.can(W)
-    human = Principal.human("a@example.com", Role.VIEWER, auth_method="jwt")
-    assert human.is_authenticated and human.label == "a@example.com" and human.role is Role.VIEWER
+    human = Principal.human("a@example.test", Role.VIEWER, auth_method="jwt")
+    assert human.is_authenticated and human.label == "a@example.test" and human.role is Role.VIEWER
     machine = Principal.machine("cron", auth_method="api_key")
     assert machine.role is Role.SERVICE and machine.can(W) and not machine.can(A)
     assert Principal.machine("cron", auth_method="api_key") == machine  # a value
@@ -95,19 +95,19 @@ class _Verifier:
 
 
 async def test_jwt_authenticator_maps_the_email_to_a_human(caplog) -> None:
-    v = _Verifier({"email": " A@Example.com "})
+    v = _Verifier({"email": " A@Example.test "})
     assert isinstance(v, TokenVerifier)
-    roles = {"a@example.com": Role.OWNER}
+    roles = {"a@example.test": Role.OWNER}
     auth = JwtAuthenticator(v, roles.get, header="Cf-Token", name="proxy")
     assert await auth.authenticate({}) is None
     p = await auth.authenticate({"cf-token": "t"})
-    assert p == Principal.human("a@example.com", Role.OWNER, auth_method="proxy")
+    assert p == Principal.human("a@example.test", Role.OWNER, auth_method="proxy")
     v.claims = None
     assert await auth.authenticate({"cf-token": "t"}) is None
     v.claims = {}
     with caplog.at_level(logging.WARNING):
         assert await auth.authenticate({"cf-token": "t"}) is None
-        v.claims = {"email": "b@example.com"}
+        v.claims = {"email": "b@example.test"}
         assert await auth.authenticate({"cf-token": "t"}) is None
     assert "no email claim" in caplog.text and "no role mapping" in caplog.text
 
@@ -129,28 +129,28 @@ async def test_chain_first_match_wins_a_raiser_is_skipped_and_none_is_anonymous(
 
 # -- roles -----------------------------------------------------------------------------------------
 def test_resolver_managed_over_bootstrap_over_floor(caplog) -> None:
-    r = RoleResolver({"boot@example.com": Role.OWNER, "both@example.com": Role.VIEWER})
+    r = RoleResolver({"boot@example.test": Role.OWNER, "both@example.test": Role.VIEWER})
     with caplog.at_level(logging.WARNING):
-        r.set_db_roles({"Both@example.com ": "OPERATOR", "bad@example.com": "wizard"})
+        r.set_db_roles({"Both@example.test ": "OPERATOR", "bad@example.test": "wizard"})
     assert "wizard" in caplog.text
-    assert r.role_for("both@example.com") is Role.OPERATOR
-    assert r.role_for("boot@example.com") is Role.OWNER
-    assert r.role_for("nobody@example.com") is DEFAULT_ROLE is Role.VIEWER
+    assert r.role_for("both@example.test") is Role.OPERATOR
+    assert r.role_for("boot@example.test") is Role.OWNER
+    assert r.role_for("nobody@example.test") is DEFAULT_ROLE is Role.VIEWER
     assert r.role_for("") is Role.VIEWER
-    assert r.known["both@example.com"] is Role.OPERATOR
+    assert r.known["both@example.test"] is Role.OPERATOR
     assert RoleResolver({}, default=Role.OPERATOR).role_for("x") is Role.OPERATOR
 
 
 def test_parsers_drop_unknown_names_loudly(caplog) -> None:
     with caplog.at_level(logging.WARNING):
         assert parse_permissions("read, WRITE,,bogus") == {R, W}
-        assert parse_role_map("a@x.io:owner, junk, b@x.io:emperor ,C@x.io:viewer") == {
-            "a@x.io": Role.OWNER,
-            "c@x.io": Role.VIEWER,
+        assert parse_role_map("a@x.test:owner, junk, b@x.test:emperor ,C@x.test:viewer") == {
+            "a@x.test": Role.OWNER,
+            "c@x.test": Role.VIEWER,
         }
     assert "bogus" in caplog.text and "emperor" in caplog.text
     assert parse_permissions("") == frozenset() and parse_role_map("") == {}
-    assert owners({"b@x.io": Role.OWNER, "a@x.io": Role.OWNER, "v@x.io": Role.VIEWER}) == ["a@x.io", "b@x.io"]
+    assert owners({"b@x.test": Role.OWNER, "a@x.test": Role.OWNER, "v@x.test": Role.VIEWER}) == ["a@x.test", "b@x.test"]
 
 
 # -- target ----------------------------------------------------------------------------------------
