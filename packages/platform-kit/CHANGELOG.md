@@ -13,6 +13,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `otel.tracing.private_provider()`: a `TracerProvider` that is never set global, for an
   OTel-native vendor SDK to own. Handed none, such an SDK attaches to the global provider, so the
   process's spans are offered to the vendor's exporter and the vendor's leak into the trace store.
+- `otel.tracing.trace_engine(engine, *, skip_dep_check=False)`: `True` lifts the instrumentor's
+  declared SQLAlchemy range, for a caller that has proved its SQLAlchemy works with it (a release
+  declaring `< 2.1` attaches and emits statement spans on 2.1; the attach test runs that way on the
+  workspace's lock). The default is unchanged: an out-of-range SQLAlchemy is refused, warned, `False`.
 
 ## [0.14.0]
 
