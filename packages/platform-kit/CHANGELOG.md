@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.15.0]
+
+### Added
+
+- `otel.tracing.private_provider()`: a `TracerProvider` that is never set global, for an
+  OTel-native vendor SDK to own. Handed none, such an SDK attaches to the global provider, so the
+  process's spans are offered to the vendor's exporter and the vendor's leak into the trace store.
+
 ## [0.14.0]
 
 ### Added
