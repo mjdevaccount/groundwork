@@ -198,3 +198,18 @@ def test_instrument_app_attaches_and_failure_is_a_warning(
     monkeypatch.setattr(FastAPIInstrumentor, "instrument_app", boom)
     tracing.instrument_app(FastAPI())
     assert "FastAPI instrumentation failed" in caplog.text
+
+
+def test_the_test_seams_restore_what_they_found() -> None:
+    from platform_kit.testing.otel import captured_spans, tracing_off
+
+    assert tracing.started() is False
+    with captured_spans("seam") as exporter:
+        assert tracing.started() is True
+        with tracing_off():
+            assert tracing.tracer() is None
+        assert tracing.started() is True
+        with tracing.unit_span("u"):
+            pass
+    assert [s.name for s in exporter.get_finished_spans()] == ["u"]
+    assert tracing.started() is False

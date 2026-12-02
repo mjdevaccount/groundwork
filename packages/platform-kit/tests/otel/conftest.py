@@ -3,15 +3,14 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import pytest
-from opentelemetry import trace as otel_trace
-from opentelemetry.sdk.trace import TracerProvider
-from opentelemetry.sdk.trace.export import SimpleSpanProcessor
-from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from platform_kit.otel import tracing
+from platform_kit.testing.otel import captured_spans
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 
 @pytest.fixture(autouse=True)
@@ -26,15 +25,6 @@ def _fresh_state() -> Iterator[None]:
 
 @pytest.fixture
 def spans() -> Iterator[InMemorySpanExporter]:
-    """A live provider exporting synchronously into memory, installed past the SDK's set-once guard."""
-    exporter = InMemorySpanExporter()
-    provider = TracerProvider()
-    provider.add_span_processor(SimpleSpanProcessor(exporter))
-    prev = otel_trace._TRACER_PROVIDER
-    otel_trace._TRACER_PROVIDER = provider
-    tracing._state.update(started=True, tracer_name="test.scope")
-    try:
+    """A live provider exporting synchronously into memory (the library's own test seam)."""
+    with captured_spans("test.scope") as exporter:
         yield exporter
-    finally:
-        otel_trace._TRACER_PROVIDER = prev
-        provider.shutdown()

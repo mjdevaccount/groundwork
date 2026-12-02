@@ -63,6 +63,7 @@ first-party `primitives-kit` and `pack-contracts`, which require 3.12. CI runs t
 | `testing.imports` | `walk_modules`, `loaded_vendors`: import a package's modules in a fresh interpreter and name the extra-only vendors that loaded | — |
 | `testing.plugin_conformance` | `PluginConformance`, the mixin a plugin loader runs to prove it keeps the loader contract | `plugins` |
 | `testing.jobs` | `FakeEngine` (an `Engine` answering from a `World`) and `EngineConformance`, the suite every engine adapter and the fake both run | — |
+| `testing.otel` | `captured_spans()` (an in-memory provider past the SDK's set-once guard, tracing marked started, both restored) and `tracing_off()`: the seams a consumer's tests use instead of module state | `otel` |
 
 The modules without an extra import the standard library only, so `import platform_kit.notify`
 loads no third-party module.

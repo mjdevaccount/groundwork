@@ -26,6 +26,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   - `otel.logs`: `add_trace_context`, `current_trace_id()`, `current_span_id()`,
     `shared_processors()` and `configure()` (structlog plus the stdlib bridge, root handlers
     replaced, exception frames without locals).
+  - `testing.otel`: `captured_spans()` and `tracing_off()`, the test seams (state restored on exit).
 
 ## [0.13.0]
 

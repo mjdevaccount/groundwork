@@ -70,6 +70,7 @@ MODULE_EXTRA: dict[str, str] = {
     "windmill/sql_yaml": "windmill",
     "windmill/cron": "windmill",
     "otel/": "otel",
+    "testing/otel": "otel",
 }
 
 #: import root -> the distribution that installs it (a declared dependency, or the one that pulls it in)
