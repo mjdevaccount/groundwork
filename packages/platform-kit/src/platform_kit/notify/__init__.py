@@ -10,6 +10,8 @@
     publishers Sender: the declared sender registry, checked against the policy -- stdlib
     alertmanager  am_night_findings: Alertmanager's night mute vs the policy's night -- extra
                `[alertmanager]` (PyYAML, imported only when a file is judged; not imported here)
+    spool      the spool file contract (night, undelivered, digest, send ledger) + header_safe -- stdlib
+    ntfy       NtfyTransport: the Transport over an ntfy server -- extra `[http]` (not imported here)
     cli        `platform-kit-notify` / `python -m platform_kit.notify.cli` -- stdlib
 
 The transport (who actually sends), the policy file, the sender registry and the table names are
