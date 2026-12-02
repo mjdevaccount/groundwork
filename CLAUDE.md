@@ -39,6 +39,10 @@ Operating rules for this workspace. The tour is `README.md`; history is each pac
 - **learn-kit FITS, over honesty-stats**: its core is the standard library and honesty-stats
   (the `learn` and `learn-core-is-light` import contracts, `test_core_imports.py`); every fitting
   library is an adapter under its own extra, and no package below it imports it.
+- **mcp-catalog stands ALONE**: PyYAML and jsonschema, no first-party package, and none imports it
+  (the `mcp-catalog-alone` / `mcp-catalog-unimported` contracts; `mcp-catalog-layers` inside it).
+  A check that cannot look exits 2, never 0; a change to a render is a change to the committed
+  golden files under `examples/`, made on purpose.
 - **No consumer knowledge** in any package: no application names, hostnames, addresses, schema
   names, symbol lists or a consumer's environment-variable names. Docstrings state the contract.
   `tests/test_no_consumer_knowledge.py` scans every package against one deny-list (sha256 digests).

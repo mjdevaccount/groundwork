@@ -115,7 +115,10 @@ def _render_desktop(layout: Layout, a: argparse.Namespace, stdin: str, out: Out)
     if read_json(cfg, "Claude Desktop config (re-read)") != new:
         raise Blind(f"POST-CHECK FAILED: {cfg} does not parse back as rendered")
     names = ", ".join(f"{n}[{len(s.get('env') or {})} env]" for n, s in new["mcpServers"].items())
-    out(f"desktop: {len(new['mcpServers'])} server(s): {names}" + (f" | removed: {', '.join(removed)}" if removed else ""))
+    out(
+        f"desktop: {len(new['mcpServers'])} server(s): {names}"
+        + (f" | removed: {', '.join(removed)}" if removed else "")
+    )
     return EXIT_CLEAN
 
 

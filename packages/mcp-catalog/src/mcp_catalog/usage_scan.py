@@ -30,7 +30,29 @@ from typing import Any, NamedTuple
 SHELL_TOOLS = frozenset({"Bash", "PowerShell", "BashOutput", "KillShell"})
 #: Shell keywords: control flow at the head of a command line, not the activity.
 KEYWORDS = frozenset(
-    {"for", "while", "until", "if", "case", "do", "done", "then", "fi", "esac", "{", "(", "[", "[[", "!", "time", "exec", "eval", "set", "export", "local"}
+    {
+        "for",
+        "while",
+        "until",
+        "if",
+        "case",
+        "do",
+        "done",
+        "then",
+        "fi",
+        "esac",
+        "{",
+        "(",
+        "[",
+        "[[",
+        "!",
+        "time",
+        "exec",
+        "eval",
+        "set",
+        "export",
+        "local",
+    }
 )
 #: Commands whose verb (first argument) is the activity.
 SUBCOMMANDS = frozenset({"git", "docker", "gh", "uv", "npm", "make", "systemctl", "kubectl"})

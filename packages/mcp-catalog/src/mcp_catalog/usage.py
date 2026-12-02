@@ -24,8 +24,8 @@ from collections.abc import Callable
 from typing import Any
 
 from mcp_catalog.catalog import Json, load_catalog
-from mcp_catalog.errors import EXIT_BLIND, EXIT_CLEAN, EXIT_FINDINGS, Blind
 from mcp_catalog.clients import desktop_config
+from mcp_catalog.errors import EXIT_BLIND, EXIT_CLEAN, EXIT_FINDINGS, Blind
 from mcp_catalog.usage_scan import SHELL_TOOLS, Scan, canon_server, scan, server_of
 
 #: Scopes whose servers load in every session (and so are paid for on every request).
@@ -57,7 +57,9 @@ def configured_servers(cfg_path: pathlib.Path, top_scope: str = "global") -> tup
     return out, None
 
 
-def read_configs(claude_cfg: pathlib.Path, desktop_cfg: pathlib.Path) -> tuple[dict[str, set[str]], dict[str, str], list[str]]:
+def read_configs(
+    claude_cfg: pathlib.Path, desktop_cfg: pathlib.Path
+) -> tuple[dict[str, set[str]], dict[str, str], list[str]]:
     """({canonical server: {scopes}}, {config: status}, [errors]) over both client configs.
 
     A missing desktop config is a fact (no desktop app), not an error; an unreadable one is.
@@ -127,15 +129,21 @@ def _server_findings(sc: Scan, roster: dict[str, set[str]], days: int) -> tuple[
     dead_project = [n for n in dead if not roster[n] & USER_SCOPES]
     if dead_user:
         named = ", ".join(f"{n} [{'+'.join(sorted(roster[n] & USER_SCOPES))}]" for n in dead_user)
-        out.append(f"{len(dead_user)} user-level MCP server(s) called ZERO times in {days}d: {named} -- each one's tool list is paid for on every request")
+        out.append(
+            f"{len(dead_user)} user-level MCP server(s) called ZERO times in {days}d: {named} -- each one's tool list is paid for on every request"
+        )
     if dead_project:
-        out.append(f"{len(dead_project)} project-scoped MCP server(s) called ZERO times in {days}d: {', '.join(dead_project)} -- these load only in their own directory, so they cost nothing here; clutter, not tax")
+        out.append(
+            f"{len(dead_project)} project-scoped MCP server(s) called ZERO times in {days}d: {', '.join(dead_project)} -- these load only in their own directory, so they cost nothing here; clutter, not tax"
+        )
     for srv in sorted(roster):
         ld = sc.load.get(srv)
         if ld and ld["sessions"] and ld["lacked"] >= LOAD_FAIL_MIN and ld["lacked"] / ld["sessions"] >= LOAD_FAIL_RATE:
             code = ld["codes"].most_common(1)[0][0] if ld["codes"] else "?"
             pct = 100 * ld["lacked"] / ld["sessions"]
-            out.append(f"{srv} did not load in {ld['lacked']}/{ld['sessions']} session(s) in {days}d ({pct:.0f}%, mostly {code}) -- its tools were missing there")
+            out.append(
+                f"{srv} did not load in {ld['lacked']}/{ld['sessions']} session(s) in {days}d ({pct:.0f}%, mostly {code}) -- its tools were missing there"
+            )
     return out, dead
 
 
@@ -163,7 +171,9 @@ def assess(
     if dead_core:
         per_srv = Counter(n.split("/", 1)[0] for n in dead_core)
         ranked = [f"{k} {v}" for k, v in sorted(per_srv.items(), key=lambda kv: (-kv[1], kv[0]))]
-        findings.append(f"{len(dead_core)} core tool(s) called 0 times in {tool_days}d: {_names(ranked)} -- demote them in the catalog")
+        findings.append(
+            f"{len(dead_core)} core tool(s) called 0 times in {tool_days}d: {_names(ranked)} -- demote them in the catalog"
+        )
     rows: list[Json] = []
     per: defaultdict[str, dict[str, Any]] = defaultdict(
         lambda: {"served": 0, "called": 0, "calls": 0, "err": 0, "last_call": None, "core": 0, "core_dead": 0}
@@ -183,14 +193,32 @@ def assess(
     for (srv, tool), tier in (tiers or {}).items():
         per[srv]["core"] += 1 if tier == "core" else 0
         if f"mcp__{srv}__{tool}" not in sc.tools:  # catalogued but never served: still a row
-            rows.append({"server": srv, "tool": tool, "calls": 0, "err": 0, "last_call": None, "last_served": None, "tier": tier})
+            rows.append(
+                {
+                    "server": srv,
+                    "tool": tool,
+                    "calls": 0,
+                    "err": 0,
+                    "last_call": None,
+                    "last_served": None,
+                    "tier": tier,
+                }
+            )
     for name in dead_core:
         per[name.split("/", 1)[0]]["core_dead"] += 1
     rows.sort(key=lambda x: (x["server"], -x["calls"], x["tool"]))
     coverage = []
     for srv in set(per) | set(roster) | set(sc.load):
         ld = sc.load.get(srv) or {"sessions": 0, "lacked": 0}
-        coverage.append({"server": srv, "scopes": sorted(roster.get(srv, ())), **per[srv], "load_sessions": ld["sessions"], "load_lacked": ld["lacked"]})
+        coverage.append(
+            {
+                "server": srv,
+                "scopes": sorted(roster.get(srv, ())),
+                **per[srv],
+                "load_sessions": ld["sessions"],
+                "load_lacked": ld["lacked"],
+            }
+        )
     coverage.sort(key=lambda c: (not c["scopes"], -c["calls"], c["server"]))
     by_calls = Counter({k: v["ok"] + v["err"] + v["unknown"] for k, v in sc.stats.items() if server_of(k)})
     by_server: Counter[str] = Counter()
@@ -201,7 +229,9 @@ def assess(
     return findings, report
 
 
-def print_report(sc: Scan, report: Json, findings: list[str], days: int, per_tool: bool, out: Callable[[str], None]) -> None:
+def print_report(
+    sc: Scan, report: Json, findings: list[str], days: int, per_tool: bool, out: Callable[[str], None]
+) -> None:
     """The human table: top tools, server coverage, optionally every tool, then the findings."""
     out(f"window {days}d   {sc.sessions} session(s) with tool calls, {sc.files} transcript file(s)\n")
     out(f"{'TOOL':<42} {'CALLS':>8} {'ERRORS':>8} {'RATE':>7}  NOTE")
@@ -213,10 +243,14 @@ def print_report(sc: Scan, report: Json, findings: list[str], days: int, per_too
         out(f"{name[:42]:<42} {sum(s.values()):>8} {s['err']:>8} {rate:>7}  {note}")
     out(f"\nMCP servers, {report['tool_window_days']}d tool window (configured first):")
     for c in report["server_coverage"]:
-        out(f"  {c['server'][:30]:<30} {('+'.join(c['scopes']) or '-')[:16]:<16} {c['called']}/{c['served']:<6} {c['calls']:>8} {c['last_call'] or '-':>11}")
+        out(
+            f"  {c['server'][:30]:<30} {('+'.join(c['scopes']) or '-')[:16]:<16} {c['called']}/{c['served']:<6} {c['calls']:>8} {c['last_call'] or '-':>11}"
+        )
     if per_tool:
         for r in report["tools"]:
-            out(f"    {r['server']}/{r['tool']:<44} {r['calls']:>7} {r['err']:>6} {r['last_call'] or 'never':>11} {r['tier'] or ''}")
+            out(
+                f"    {r['server']}/{r['tool']:<44} {r['calls']:>7} {r['err']:>6} {r['last_call'] or 'never':>11} {r['tier'] or ''}"
+            )
     for x in findings:
         out("FINDING: " + x)
 
@@ -226,7 +260,9 @@ def add_arguments(p: argparse.ArgumentParser) -> None:
     p.add_argument("--projects", type=pathlib.Path, default=pathlib.Path.home() / ".claude" / "projects")
     p.add_argument("--claude-config", type=pathlib.Path, default=pathlib.Path.home() / ".claude.json")
     p.add_argument("--desktop-config", type=pathlib.Path, default=desktop_config(pathlib.Path.home()))
-    p.add_argument("--catalog", type=pathlib.Path, help="the catalog file (no catalog: the core-tool check says it did not run)")
+    p.add_argument(
+        "--catalog", type=pathlib.Path, help="the catalog file (no catalog: the core-tool check says it did not run)"
+    )
     p.add_argument("--days", type=int, default=30)
     p.add_argument("--tool-days", type=int, default=90)
     p.add_argument("--per-tool", action="store_true")

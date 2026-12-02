@@ -100,7 +100,7 @@ def served_tools(config_text: str, route: str, where: str) -> set[str]:
     for rule in rules:
         m = RULE.match(str(rule))
         if not m:
-            raise Blind(f'{where}: route \'{route}\' rule is not `target == "t" && name in [...]`: {str(rule)[:120]!r}')
+            raise Blind(f"{where}: route '{route}' rule is not `target == \"t\" && name in [...]`: {str(rule)[:120]!r}")
         target = m.group(1)
         for n in (n for n in m.group(2).split(",") if n.strip()):
             nm = NAME.match(n)

@@ -38,7 +38,9 @@ def render(spec: Json, vars_: Vars) -> Json:
     return out
 
 
-def render_client(idx: Index, client: str, vars_: Vars, server: str | None = None, have: set[str] | None = None) -> Json:
+def render_client(
+    idx: Index, client: str, vars_: Vars, server: str | None = None, have: set[str] | None = None
+) -> Json:
     """{server: launch} for every server with a `client` launch (or just `server`).
 
     With `have` (the env names the caller holds values for), each launch's `env` becomes the required
@@ -85,7 +87,9 @@ def render_desktop(idx: Index, old: Json, values: dict[str, dict[str, str]], var
         r = render(srv["clients"]["claude_desktop"], vars_.copy())
         if r["type"] != "stdio":
             raise Refused(f"{name}: the Claude Desktop config takes stdio servers only (catalog renders {r['type']})")
-        have: dict[str, Any] = dict(values[name]) if name in values else dict((old_srv.get(name) or {}).get("env") or {})
+        have: dict[str, Any] = (
+            dict(values[name]) if name in values else dict((old_srv.get(name) or {}).get("env") or {})
+        )
         how = "supplied" if name in values else "carried from the old config"
         missing = [e for e in r["env"] if not have.get(e)]
         undeclared = sorted(set(have) - set(r["env"]) - set(r["env_optional"]))

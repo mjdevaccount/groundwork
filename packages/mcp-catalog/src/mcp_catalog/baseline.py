@@ -62,7 +62,10 @@ def baseline_growth(root: pathlib.Path, rel: str, ref: str) -> list[Finding]:
         return []
     old = set(_keys(shown.stdout))
     return [
-        Finding(f"baseline-grew {k}", f"BASELINE GREW since {ref}: '{k}' was added -- fix the finding, the baseline only shrinks")
+        Finding(
+            f"baseline-grew {k}",
+            f"BASELINE GREW since {ref}: '{k}' was added -- fix the finding, the baseline only shrinks",
+        )
         for k in read_baseline(root / rel)
         if k not in old
     ]

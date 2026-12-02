@@ -116,12 +116,16 @@ def plugin_findings(idx: Index, roots: dict[str, pathlib.Path]) -> list[Finding]
     out: list[Finding] = []
     for key, root in sorted(roots.items()):
         if not root.is_dir():
-            out.append(Finding(f"plugin-missing {key}", f"PLUGIN {key}: enabled, but its install path {root} does not exist"))
+            out.append(
+                Finding(f"plugin-missing {key}", f"PLUGIN {key}: enabled, but its install path {root} does not exist")
+            )
             continue
         for where, hooks in plugin_hook_configs(key, root):
             out += matchers(idx, hooks, f"plugin:{key} ", where)
         hdir = root / "hooks"
-        scripts = sorted({p for g in PLUGIN_HOOK_SCRIPTS for p in hdir.rglob(g) if p.is_file()}) if hdir.is_dir() else []
+        scripts = (
+            sorted({p for g in PLUGIN_HOOK_SCRIPTS for p in hdir.rglob(g) if p.is_file()}) if hdir.is_dir() else []
+        )
         for path in scripts:
             rel = path.relative_to(root).as_posix()
             text = path.read_text(encoding="utf-8", errors="replace")

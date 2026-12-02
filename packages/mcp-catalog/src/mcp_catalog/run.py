@@ -49,7 +49,9 @@ def live_inputs(home: pathlib.Path, probe: agents.Probe | None = None, platform:
     )
 
 
-def run(layout: Layout, live: Live | None = None, vars_: Vars | None = None, extra: Sequence[Check] = ()) -> list[Finding]:
+def run(
+    layout: Layout, live: Live | None = None, vars_: Vars | None = None, extra: Sequence[Check] = ()
+) -> list[Finding]:
     """Every finding, in check order. A schema violation stops the rest (they assume its shape)."""
     vars_ = vars_ if vars_ is not None else layout_vars(layout)
     cat = load_catalog(layout.catalog)

@@ -195,7 +195,9 @@ def installed_findings(
             continue
         if got != want:
             out.append(
-                Finding(f"installed-drift {cname}", f"AGENT {cname}: {dst} differs from the catalog render of {ch['file']}")
+                Finding(
+                    f"installed-drift {cname}", f"AGENT {cname}: {dst} differs from the catalog render of {ch['file']}"
+                )
             )
     return out
 
@@ -222,7 +224,9 @@ def probe_findings(idx: Index, charters: Charters, vars_: Vars, probe: Probe) ->
                 continue
             except ProbeFailed as exc:
                 why = " | ".join(TOKEN_SHAPE.sub("[REDACTED]", str(exc)).splitlines()[:4])
-                out.append(Finding(f"probe-failed {key}", f"PROBE {cname}/{server}: the inline server did not answer -- {why}"))
+                out.append(
+                    Finding(f"probe-failed {key}", f"PROBE {cname}/{server}: the inline server did not answer -- {why}")
+                )
                 continue
             for t in sorted(set(tools) - names):
                 msg = f"PROBE {cname}/{server}: does not serve '{t}' (the charter's profile names it)"

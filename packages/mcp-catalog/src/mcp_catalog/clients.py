@@ -100,7 +100,12 @@ def compare_servers(
                 out.append(Finding(f"client-uncatalogued {client} {name}", msg))
     for name, spec in sorted(expected.items()):
         if name not in live:
-            out.append(Finding(f"client-missing {client} {name}", f"CLIENT {client}: catalog server '{name}' is not configured ({where})"))
+            out.append(
+                Finding(
+                    f"client-missing {client} {name}",
+                    f"CLIENT {client}: catalog server '{name}' is not configured ({where})",
+                )
+            )
             continue
         for d in _diffs(render(spec, vars_.copy()), live[name]):
             out.append(Finding(f"client-drift {client} {name} {d.split(' ')[0]}", f"CLIENT {client} {name}: {d}"))
@@ -144,7 +149,8 @@ def _project_sources(code_cfg: Json, repos_root: str) -> list[tuple[str, str, Js
 
 def project_findings(idx: Index, code_cfg: Json, vars_: Vars) -> list[Finding]:
     """Each configured project server is a catalog server scoped `project:<repo>`, launched as rendered;
-    each catalog project server is configured for its repository somewhere."""
+    each catalog project server is configured for its repository somewhere.
+    """
     out: list[Finding] = []
     seen: set[tuple[str, str]] = set()
     for repo, where, servers in _project_sources(code_cfg, vars_.value("repos_root")):

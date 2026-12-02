@@ -36,7 +36,8 @@ def loads_in_claude_code(srv: Json) -> bool:
 
 def charter_findings(idx: Index, charters: Charters) -> list[Finding]:
     """Every MCP name a charter writes resolves, loads in Claude Code and is not parked; and each
-    tool's `profiles` is EXACTLY the set of charters naming it in `tools:`."""
+    tool's `profiles` is EXACTLY the set of charters naming it in `tools:`.
+    """
     out: list[Finding] = []
     named: dict[tuple[str, str], set[str]] = {}
     for cname, ch in charters.items():
@@ -44,7 +45,9 @@ def charter_findings(idx: Index, charters: Charters) -> list[Finding]:
             for ref in ch[field]:
                 m = MCP_REF.fullmatch(ref)
                 if not m:
-                    out.append(Finding(f"charter-unparsed {cname} {ref}", f"CHARTER {ch['file']}: cannot parse '{ref}'"))
+                    out.append(
+                        Finding(f"charter-unparsed {cname} {ref}", f"CHARTER {ch['file']}: cannot parse '{ref}'")
+                    )
                     continue
                 prob = ref_problem(idx, m.group(1), m.group(2))
                 if prob:
