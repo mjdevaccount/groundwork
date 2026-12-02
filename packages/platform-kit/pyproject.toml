@@ -5,7 +5,7 @@ description = "The general service platform: typed config knobs, a duplicate-gua
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
-keywords = ["config", "registry", "plugins", "packs", "notifications", "watchdog", "rate-limit", "fastapi", "ingest", "dlt", "daemon", "heartbeat", "retry", "windmill", "scheduler", "alertmanager"]
+keywords = ["config", "registry", "plugins", "packs", "notifications", "watchdog", "rate-limit", "fastapi", "ingest", "dlt", "daemon", "heartbeat", "retry", "http", "ssrf", "windmill", "scheduler", "alertmanager"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Framework :: FastAPI",
@@ -85,6 +85,11 @@ otel = [
     "opentelemetry-instrumentation-sqlalchemy>=0.65b0",
     "structlog>=24.4",
 ]
+
+# platform_kit.http: the one outbound client builder (a counting transport per client label, a
+# per-(client, outcome) counter rendered as Prometheus text, `bearer()`), and http.image: the guarded
+# fetch of an image URL the service did not write (address-class refusal, per-hop redirects, a cap).
+http = ["httpx>=0.28.1"]
 
 [project.scripts]
 platform-kit-notify = "platform_kit.notify.cli:main"

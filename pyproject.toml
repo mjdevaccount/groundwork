@@ -18,7 +18,7 @@ learn-kit = { workspace = true }
 [dependency-groups]
 dev = [
     "primitives-kit",
-    "platform-kit[alertmanager,config,daemon,dlt,otel,packs,plugins,service,sql,windmill]",
+    "platform-kit[alertmanager,config,daemon,dlt,http,otel,packs,plugins,service,sql,windmill]",
     "pack-contracts",
     "market-ports[all]",
     "content-data[all]",
@@ -42,7 +42,7 @@ lint = [
     "ruff>=0.14",
     "import-linter>=2.5",
     "primitives-kit",
-    "platform-kit[alertmanager,config,daemon,dlt,otel,packs,plugins,service,sql,windmill]",
+    "platform-kit[alertmanager,config,daemon,dlt,http,otel,packs,plugins,service,sql,windmill]",
     "pack-contracts",
     "market-ports[all]",
     "content-data[all]",
@@ -55,7 +55,7 @@ lint = [
 ]
 types = [
     "primitives-kit",
-    "platform-kit[alertmanager,config,daemon,dlt,otel,packs,plugins,service,sql,windmill]",
+    "platform-kit[alertmanager,config,daemon,dlt,http,otel,packs,plugins,service,sql,windmill]",
     "pack-contracts",
     "market-ports[all]",
     "content-data[all]",
