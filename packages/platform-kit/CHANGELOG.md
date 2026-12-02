@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.18.0]
+
+### Added
+
+- `daemon.gauges` (stdlib): the readings a worker writes into a shared row store. `Gauge` (a
+  point-in-time value, set) and `Total` (a counter: this process's running total since it started,
+  added), each refusing the other's name shape; `is_counter()`; `shape_error()` /
+  `split_renderable()` (why a row could not be rendered; one bad series never costs the rest);
+  `series_key()`; `LabelCounter` (a thread-safe counter per role and value over a closed value set);
+  `Increments` (running total -> increment, reserved before the write and given back by `undo()`
+  when it fails, `forget()` for a retired series), so a counter row summed over every process never
+  loses a restart.
+
 ## [0.17.0]
 
 ### Added
