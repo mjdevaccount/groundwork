@@ -1,4 +1,4 @@
-"""The shared-secret guard on state-changing requests (extra `[service]`).
+"""The shared-secret guard on state-changing requests (extra `[service]`, `platform_kit.service.auth`).
 
 Two services carried copies of this guard before it lived here. Opt-in: an
 EMPTY key leaves every route open, so callers keep working until the key is rolled out to them.
@@ -32,7 +32,7 @@ import json
 from collections.abc import Callable, Iterable
 from typing import Any
 
-from .envelope import api_error
+from ..envelope import api_error
 
 MUTATING = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 DETAIL = "invalid or missing API key"

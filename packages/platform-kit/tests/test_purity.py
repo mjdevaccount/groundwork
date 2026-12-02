@@ -41,6 +41,7 @@ DECLARED: dict[str | None, set[str]] = {
     "daemon": {"tenacity"},
     "windmill": {"pyyaml", "croniter"},
     "http": {"httpx"},
+    "auth": {"pyjwt", "httpx"},
     "otel": {
         "opentelemetry-api",
         "opentelemetry-sdk",
@@ -58,6 +59,11 @@ MODULE_EXTRA: dict[str, str] = {
     "notify/ledger": "sql",
     "watch/state": "sql",
     "config/": "config",
+    "service/auth/jwks": "auth",
+    # under `service/`, so they sit beside it: "a+b" = a module that needs both extras installed
+    "service/auth/directory": "service+auth",
+    "service/auth/store": "service+sql",
+    "service/auth/key_usage": "service+sql",
     "service/": "service",
     "plugins": "plugins",
     "packs": "packs",
@@ -92,6 +98,7 @@ ROOT_DIST: dict[str, str] = {
     "yaml": "pyyaml",
     "tenacity": "tenacity",
     "httpx": "httpx",
+    "jwt": "pyjwt",
     "croniter": "croniter",
     # A namespace root shared by every OpenTelemetry distribution: granted through the API, which
     # each of [otel]'s distributions installs (the metadata test pins the exact set).
@@ -197,12 +204,17 @@ def _module_extra(target: str) -> str | None:
 def _may_use(source_extra: str | None, target_extra: str | None) -> bool:
     if target_extra is None or target_extra == source_extra:
         return True
-    return source_extra is not None and DECLARED[target_extra] <= DECLARED[source_extra]
+    return source_extra is not None and _declared(target_extra) <= _declared(source_extra)
+
+
+def _declared(extra: str) -> set[str]:
+    """The distributions an extra installs; "a+b" (a module needing both) is their union."""
+    return set().union(*(DECLARED[e] for e in extra.split("+")))
 
 
 def _roots_for(rel: str) -> frozenset[str]:
     extra = _extra_of(rel)
-    dists = DECLARED.get(extra, set()) if extra else set()
+    dists = _declared(extra) if extra else set()
     granted = {root for root, dist in ROOT_DIST.items() if dist in dists}
     return frozenset(granted | TEST_HELPER_ROOTS.get(rel, frozenset()))
 
@@ -257,6 +269,11 @@ def test_the_import_checks_fire(tmp_path: pathlib.Path) -> None:
     assert not _may_use(None, _module_extra("budget")) and not _may_use(None, _module_extra("service/db"))
     assert _may_use(None, _module_extra("sqlkit")) and _may_use("service", _module_extra("sqlkit"))
     assert not _may_use("service", "sql")  # service does not install primitives-kit
+    # an "a+b" module needs BOTH: neither half alone may import it, the union may
+    assert not _may_use("service", _module_extra("service/auth/store"))
+    assert not _may_use("sql", _module_extra("service/auth/store"))
+    assert not _may_use("service", _module_extra("service/auth/directory"))
+    assert _may_use("service+sql", _module_extra("service/auth/store"))
     assert "sqlalchemy" not in _roots_for("registry") and "sqlalchemy" in _roots_for("service/db")
     assert "pytest" in _roots_for("testing/plugin_conformance") and "pytest" not in _roots_for("plugins")
     # notify.ledger, not budget: an [sql] module that loads without primitives-kit, so this check
@@ -296,5 +313,5 @@ def test_the_distribution_declares_exactly_these_dependencies() -> None:
 
 
 def test_every_granted_root_is_installed_by_its_extra() -> None:
-    assert set(MODULE_EXTRA.values()) <= {k for k in DECLARED if k}
+    assert {e for v in MODULE_EXTRA.values() for e in v.split("+")} <= {k for k in DECLARED if k}
     assert set(ROOT_DIST.values()) <= set().union(*DECLARED.values())

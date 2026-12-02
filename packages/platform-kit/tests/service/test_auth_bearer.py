@@ -10,8 +10,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from platform_kit.service import auth
-from platform_kit.service.auth import install_api_key_guard
+from platform_kit.service.auth import guard, install_api_key_guard
 
 KEY = "s3cret"
 
@@ -84,7 +83,7 @@ def test_every_candidate_is_compared_constant_time(monkeypatch: pytest.MonkeyPat
         calls.append((a, b))
         return real(a, b)
 
-    monkeypatch.setattr(auth.hmac, "compare_digest", recorder)  # type: ignore[attr-defined]
+    monkeypatch.setattr(guard.hmac, "compare_digest", recorder)  # type: ignore[attr-defined]
     # the FIRST candidate matches; the bearer slot is still compared, so timing does not say which
     assert _client(**OPS).post("/ops/kill", headers={"X-Ops-Token": KEY}).status_code == 404
     assert len(calls) == 2 and all(w == KEY.encode() for _, w in calls)
