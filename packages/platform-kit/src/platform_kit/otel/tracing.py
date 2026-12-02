@@ -34,6 +34,8 @@ from platform_kit.otel.sampling import DEFAULT_CAP, BoundedTraceSampler, env_sam
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Mapping
 
+    from opentelemetry.sdk.trace import TracerProvider
+
 log: logging.Logger = logging.getLogger(__name__)
 
 #: The standard endpoint variable; its absence is the off switch.
@@ -54,6 +56,7 @@ __all__ = [
     "SERVICE_NAME_ENV",
     "enabled",
     "instrument_app",
+    "private_provider",
     "record_failure",
     "setup",
     "started",
@@ -141,6 +144,20 @@ def _instrument(label: str, fn: Callable[[], None]) -> None:
         fn()
     except Exception as exc:
         log.warning("instrumentation for %s failed, continuing: %s: %s", label, type(exc).__name__, exc)
+
+
+def private_provider() -> TracerProvider:
+    """A provider that is NEVER set global, for an OTel-native vendor SDK to own.
+
+    Such an SDK (an LLM-trace client, say), handed no provider, attaches its span processor to the
+    GLOBAL one `setup()` installs: every span this process emits is then offered to the vendor's
+    exporter too, and the vendor's spans leak into this process's trace store. Hand it this
+    instead. No sampler, resource or exporter is set: the vendor configures its own. Building one
+    starts nothing and needs no endpoint.
+    """
+    from opentelemetry.sdk.trace import TracerProvider
+
+    return TracerProvider()
 
 
 def trace_engine(engine: object) -> bool:

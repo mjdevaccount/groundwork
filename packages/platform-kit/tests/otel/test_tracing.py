@@ -228,3 +228,17 @@ def test_httpx_absent_attaches_nothing_and_logs_no_error(
         tracing._httpx()
     assert "httpx is not installed" in caplog.text
     assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
+
+
+def test_private_provider_is_never_the_global_one(spans: InMemorySpanExporter) -> None:
+    from opentelemetry.sdk.trace import TracerProvider
+
+    before = otel_trace.get_tracer_provider()
+    mine = tracing.private_provider()
+    assert isinstance(mine, TracerProvider)
+    assert mine is not before and mine is not tracing.private_provider()
+    assert otel_trace.get_tracer_provider() is before
+    with mine.get_tracer("vendor").start_as_current_span("vendor-span"):
+        pass
+    assert spans.get_finished_spans() == (), "a vendor span reached the process's exporter"
+    mine.shutdown()
