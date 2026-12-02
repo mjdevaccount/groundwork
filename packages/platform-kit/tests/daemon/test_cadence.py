@@ -17,23 +17,14 @@ import pytest
 
 from platform_kit.daemon.cadence import Next, WakeFanout, coalesced, every
 
+from ._log import RecordingLog as _Log
+
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
 
 class _Done(BaseException):
     """Ends a loop under test. BaseException on purpose: `every` must not swallow it."""
-
-
-class _Log:
-    def __init__(self) -> None:
-        self.rows: list[tuple[str, dict[str, Any]]] = []
-
-    def info(self, event: str, /, **kw: Any) -> None:
-        self.rows.append((event, kw))
-
-    warning = info
-    error = info
 
 
 def _recorder() -> tuple[list[Any], Callable[[float], Awaitable[None]]]:

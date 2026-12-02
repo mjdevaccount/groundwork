@@ -11,16 +11,7 @@ import pytest
 
 from platform_kit.daemon.producers import ProducerStats, SharedProducers
 
-
-class _Log:
-    def __init__(self) -> None:
-        self.rows: list[tuple[str, dict[str, Any]]] = []
-
-    def info(self, event: str, /, **kw: Any) -> None:
-        self.rows.append((event, kw))
-
-    warning = info
-    error = info
+from ._log import RecordingLog as _Log
 
 
 def _producers(log: _Log, **kw: Any) -> SharedProducers[tuple[str, str], int]:

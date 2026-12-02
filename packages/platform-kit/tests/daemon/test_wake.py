@@ -16,16 +16,7 @@ import pytest
 from platform_kit.daemon import wake
 from platform_kit.daemon.cadence import WakeFanout
 
-
-class _Log:
-    def __init__(self) -> None:
-        self.events: list[tuple[str, dict[str, Any]]] = []
-
-    def info(self, event: str, /, **kw: Any) -> None:
-        self.events.append((event, kw))
-
-    warning = info
-    error = info
+from ._log import RecordingLog as _Log
 
 
 class _Conn:
@@ -75,7 +66,7 @@ async def test_a_drop_reconnects_closes_and_reports_state() -> None:
             event_prefix="x", log=log, on_state=states.append, keepalive_s=0.0, retry_s=0.0,
             log_fields={"app": "a1"},
         )  # fmt: skip
-    assert log.events == [
+    assert log.rows == [
         ("x_reconnect", {"err": "down"}),
         ("x_connected", {"channel": "chan", "app": "a1"}),
         ("x_reconnect", {"err": "socket dropped"}),
@@ -140,7 +131,7 @@ async def test_nats_wakes_the_last_token_and_reconnects_on_a_half_open_link() ->
             log=log, keepalive_s=0.0, retry_s=0.0, log_fields={"url": "nats://bus"},
         )  # fmt: skip
     assert keys == ["k1"] and nc.subs == ["events.k.>"]
-    assert log.events == [
+    assert log.rows == [
         ("n_reconnect", {"err": "no server"}),
         ("n_connected", {"url": "nats://bus"}),
         ("n_reconnect", {"err": "half-open"}),
