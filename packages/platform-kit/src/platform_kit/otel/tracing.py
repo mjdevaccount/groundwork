@@ -20,6 +20,7 @@ warns), so spans would vanish into a provider nothing exports from.
 
 from __future__ import annotations
 
+import importlib.util
 import logging
 import os
 from contextlib import contextmanager
@@ -124,7 +125,11 @@ def setup(
 
 def _httpx() -> None:
     # The outbound edge: explains "slow because the upstream was", and PROPAGATES `traceparent`
-    # so a trace survives a service boundary instead of each side starting its own.
+    # so a trace survives a service boundary instead of each side starting its own. A process
+    # without httpx has no outbound edge to trace: nothing to attach, and not a failure.
+    if importlib.util.find_spec("httpx") is None:
+        log.debug("httpx is not installed; no outbound spans to attach")
+        return
     from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
 
     HTTPXClientInstrumentor().instrument()

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -89,6 +90,7 @@ def test_one_instrumentor_failing_costs_only_its_own_spans(
 
 
 def test_httpx_instrumentation_attaches_and_detaches() -> None:
+    pytest.importorskip("httpx")
     from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
 
     tracing._httpx()
@@ -213,3 +215,16 @@ def test_the_test_seams_restore_what_they_found() -> None:
             pass
     assert [s.name for s in exporter.get_finished_spans()] == ["u"]
     assert tracing.started() is False
+
+
+def test_httpx_absent_attaches_nothing_and_logs_no_error(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    import importlib.util
+
+    real = importlib.util.find_spec
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name, *a: None if name == "httpx" else real(name, *a))
+    with caplog.at_level(logging.DEBUG):
+        tracing._httpx()
+    assert "httpx is not installed" in caplog.text
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
