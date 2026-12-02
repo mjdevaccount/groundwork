@@ -22,7 +22,9 @@ Files, under the consumer's state directory (the sub-paths are the policy's, `no
     to `.<ns>.tmp` and renamed: a reader globbing ``*.msg`` never sees half a file.
 
 ``<digest_file>``
-    One appended line per digest entry: ``HH:MM <title> -- <first body line, cut at 160>``.
+    One appended line per digest entry: ``HH:MM <title> <EM DASH> <first body line, cut at 160>``,
+    the separator U+2014 with a space either side -- the shell writer's own bytes, so a digest
+    holds one shape whoever wrote the line.
 
 the send ledger, ``<ledger_dir>/<UTC YYYYMMDD>/<publisher>``
     One line per ACCEPTED push: ``HH:MM:SS <priority>`` (UTC). Counted by `NtfyPolicy.sent_today`.
@@ -49,6 +51,8 @@ if TYPE_CHECKING:
 #: Header lines before the body: the night spool, and the undelivered spool (which adds the topic).
 DEFERRED_HEADERS: Final = 4
 UNDELIVERED_HEADERS: Final = 5
+#: Between title and body in a digest line: an EM DASH with a space either side (U+2014).
+DIGEST_SEP: Final = f" {chr(0x2014)} "
 #: How much of the body's first line a digest entry keeps.
 DIGEST_BODY_CHARS: Final = 160
 
@@ -143,7 +147,7 @@ def append_digest(f: Path, *, fired: str, title: str, body: str) -> bool:
     try:
         f.parent.mkdir(exist_ok=True)
         with f.open("a", encoding="utf-8") as fh:
-            fh.write(f"{fired} {title} -- {first}\n")
+            fh.write(f"{fired} {title}{DIGEST_SEP}{first}\n")
     except OSError:
         return False
     return True

@@ -78,7 +78,8 @@ def test_append_digest_keeps_the_first_line_cut(tmp_path: Path) -> None:
     f = tmp_path / "digest" / "lines"
     assert spool.append_digest(f, fired="08:00", title="T", body="x" * 200 + "\nsecond")
     assert spool.append_digest(f, fired="08:01", title="U", body="")
-    assert f.read_text(encoding="utf-8").splitlines() == [f"08:00 T -- {'x' * 160}", "08:01 U -- "]
+    assert f.read_text(encoding="utf-8").splitlines() == [f"08:00 T{spool.DIGEST_SEP}{'x' * 160}", f"08:01 U{spool.DIGEST_SEP}"]
+    assert spool.DIGEST_SEP == " " + chr(0x2014) + " "
 
 
 def test_append_digest_is_false_on_oserror(tmp_path: Path) -> None:
