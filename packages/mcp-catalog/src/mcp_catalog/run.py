@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import dataclasses
 import pathlib
-import sys
 from collections.abc import Callable, Sequence
 
 from mcp_catalog import agents, baseline, clients, gateway, plugins, rules
@@ -34,7 +33,7 @@ class Live:
     gateway_read: gateway.Reader | None = None
 
 
-def live_inputs(home: pathlib.Path, probe: agents.Probe | None = None, platform: str = sys.platform) -> Live:
+def live_inputs(home: pathlib.Path, probe: agents.Probe | None = None, platform: str | None = None) -> Live:
     """The standard live inputs under `home` (the agents directory included)."""
     return Live(
         configs={

@@ -22,8 +22,9 @@ if TYPE_CHECKING:
     from mcp_catalog.layout import Vars
 
 
-def desktop_config(home: pathlib.Path, platform: str = sys.platform, appdata: str | None = None) -> pathlib.Path:
-    """Where Claude Desktop keeps its config on `platform`."""
+def desktop_config(home: pathlib.Path, platform: str | None = None, appdata: str | None = None) -> pathlib.Path:
+    """Where Claude Desktop keeps its config on `platform` (this one, read at call time, by default)."""
+    platform = platform or sys.platform
     if platform == "win32":
         base = pathlib.Path(appdata) if appdata else home / "AppData" / "Roaming"
     elif platform == "darwin":
@@ -33,7 +34,7 @@ def desktop_config(home: pathlib.Path, platform: str = sys.platform, appdata: st
     return base / "Claude" / "claude_desktop_config.json"
 
 
-def user_desktop_config(home: pathlib.Path, platform: str = sys.platform) -> pathlib.Path:
+def user_desktop_config(home: pathlib.Path, platform: str | None = None) -> pathlib.Path:
     """This user's Claude Desktop config: `desktop_config` with `%APPDATA%` from the environment."""
     return desktop_config(home, platform, os.environ.get("APPDATA"))
 
