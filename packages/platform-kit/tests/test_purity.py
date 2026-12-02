@@ -123,7 +123,8 @@ _CORE_PROBE = ["platform_kit", "platform_kit.registry", "platform_kit.stamp", "p
                "platform_kit.windmill.client", "platform_kit.windmill.__main__", "platform_kit.jobs",
                "platform_kit.jobs.judge", "platform_kit.testing.jobs",
                "platform_kit.daemon", "platform_kit.daemon.heartbeat", "platform_kit.daemon.requeue",
-               "platform_kit.daemon.lock", "platform_kit.io", "platform_kit.windmill.shed"]  # fmt: skip
+               "platform_kit.daemon.lock", "platform_kit.daemon.gauges", "platform_kit.io",
+               "platform_kit.windmill.shed"]  # fmt: skip
 
 
 # -- imports ---------------------------------------------------------------------------------------
