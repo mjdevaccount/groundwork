@@ -1375,7 +1375,7 @@ async = [
 
 [[package]]
 name = "honesty-stats"
-version = "0.4.0"
+version = "0.5.0"
 source = { editable = "packages/honesty-stats" }
 dependencies = [
     { name = "numpy" },

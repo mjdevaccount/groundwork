@@ -26,6 +26,9 @@ Each module answers one way a reported result can mislead:
 - `agreement`: chance-corrected agreement of two labellers.
 - `baseline`: a hit rate over the rate luck earns on the same items (an independence or a placebo
   baseline), with a cluster-bootstrap interval.
+- `investing`: alpha-investing, a session's error budget that every look spends and only a gated
+  discovery refills.
+- `verdict`: the fixed ladders a graded answer and a searched family may be called by.
 - `forecast`: proper scores of probability forecasts, skill over a reference, a time-ordered replay.
 - `basic`: the small-sample pieces under them (Wilson interval, Brier score, t interval, Sharpe ratio).
 
@@ -52,6 +55,7 @@ if TYPE_CHECKING:
         coverage,
         dependence,
         forecast,
+        investing,
         mcs,
         multitest,
         pbo,
@@ -64,6 +68,7 @@ if TYPE_CHECKING:
         sharpe,
         snooping,
         trials,
+        verdict,
     )
 
 #: The submodules, loaded on first access.
@@ -77,6 +82,7 @@ _SUBMODULES = frozenset(
         "coverage",
         "dependence",
         "forecast",
+        "investing",
         "mcs",
         "multitest",
         "pbo",
@@ -89,6 +95,7 @@ _SUBMODULES = frozenset(
         "sharpe",
         "snooping",
         "trials",
+        "verdict",
     }
 )
 
@@ -102,6 +109,7 @@ __all__ = [
     "coverage",
     "dependence",
     "forecast",
+    "investing",
     "mcs",
     "multitest",
     "pbo",
@@ -114,6 +122,7 @@ __all__ = [
     "sharpe",
     "snooping",
     "trials",
+    "verdict",
 ]
 
 __version__: str = version("honesty-stats")
