@@ -67,7 +67,7 @@ async def test_a_failed_refresh_serves_the_stale_set_and_probe_says_so(caplog) -
     v = _verifier(_client())
     assert await v.verify(_token()) is not None
     v._http = _client(status=404)
-    v._fetched_at = 0.0  # due
+    v._fetched_at = time.monotonic() - v._ttl_s - 1  # due (0.0 is not: a fresh host's clock is near 0)
     with caplog.at_level(logging.ERROR):
         assert await v.verify(_token()) is not None  # stale keys still verify
     ok, why = await v.probe()

@@ -28,7 +28,18 @@ from platform_kit.service.auth.readiness import denial_key
 from platform_kit.service.auth.target import TargetPolicy
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Iterator, MutableMapping
+
+
+def _client(app: Any, peer: tuple[str, int]) -> TestClient:
+    """A TestClient whose requests arrive from `peer`. Set in the ASGI scope rather than through
+    `TestClient(client=)`, which the lowest supported Starlette does not take."""
+
+    async def asgi(scope: MutableMapping[str, Any], receive: Any, send: Any) -> None:
+        await app({**scope, "client": peer} if scope["type"] == "http" else scope, receive, send)
+
+    return TestClient(asgi)
+
 
 R, W, A = Permission.READ, Permission.WRITE, Permission.ADMIN
 _ADMIN_IDENTITY = requires_identity(permission=A)  # module scope: route annotations resolve here
@@ -72,7 +83,7 @@ def _app(mode: AuthMode, *, anon: frozenset[Permission] = frozenset({R, W}), tar
     async def journal(p: Annotated[Principal, Depends(anon_watch.watches_anonymous("journal"))]) -> dict[str, Any]:
         return {"kind": p.kind.value}
 
-    return TestClient(app, client=("192.0.2.9", 5000))
+    return _client(app, ("192.0.2.9", 5000))
 
 
 def test_report_allows_but_records_what_the_target_would_refuse(caplog) -> None:
@@ -150,7 +161,7 @@ def test_caller_hints_reads_method_peer_and_agent() -> None:
         seen.append(caller_hints(request))
         return {}
 
-    TestClient(app, client=("203.0.113.4", 1)).get("/x", headers={"user-agent": "u"})
+    _client(app, ("203.0.113.4", 1)).get("/x", headers={"user-agent": "u"})
     assert seen == [("GET", "203.0.113.4", "u")]
 
 
