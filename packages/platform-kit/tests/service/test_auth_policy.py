@@ -84,8 +84,9 @@ def test_report_allows_but_records_what_the_target_would_refuse(caplog) -> None:
     assert (row["path"], row["method"], row["n"], row["client_ip"], row["user_agent"]) == (
         "/admin/run/x", "POST", 1, "192.0.2.9", "ua/1")  # fmt: skip
     assert row["what"] == denial_key(path="/admin/run/x", method="POST", permission="write",
-                                     principal_kind="anonymous", principal_id="anonymous",
+                                     principal_kind="anonymous", principal_id="",
                                      client_ip="192.0.2.9", user_agent="ua/1")  # fmt: skip
+    assert "| had=anonymous: |" in row["what"]  # the durable store's form: one shape, either source
     assert LEDGER.checks == LEDGER.attributed == 1 and LEDGER.total == 1
 
 
@@ -172,7 +173,11 @@ def test_ledger_caps_keys_but_never_drops_the_plane_and_drains() -> None:
     led.record(path="/a", permission=W, principal=anon, user_agent="x" * 200)
     led.record(path="/b", permission=W, principal=anon)
     led.record(path="/a", permission=W, principal=anon, user_agent="x" * 200)
-    assert [r["n"] for r in led.pending_rows()] == [2] and len(led.top()[0]["user_agent"]) == led.UA_MAX
+    assert [r["n"] for r in led.take_denials()] == [2] and len(led.top()[0]["user_agent"]) == led.UA_MAX
+    # a drain is a DELTA: the running total stays, the next drain carries only what is new
+    assert led.take_denials() == [] and led.total == 2
+    led.record(path="/a", permission=W, principal=anon, user_agent="x" * 200)
+    assert [r["n"] for r in led.take_denials()] == [1] and led.total == 3
     led.PATHS_MAX = 1
     for p in ("/w1", "/w2", "/admin/run/z"):
         led.note_machine_write(p)

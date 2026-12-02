@@ -104,6 +104,10 @@ async def test_every_vendor_failure_is_a_caller_safe_directory_error() -> None:
     with pytest.raises(DirectoryError, match=r"non-JSON|could not read"):
         await _dir(lambda r: httpx.Response(200, json=["not", "a", "dict"])).list_members()
 
+    malformed = {**_policy([]), "include": [{"email": {}}]}  # a rule without its address
+    with pytest.raises(DirectoryError, match="unreadable email rule in the allow-policy: KeyError"):
+        await _dir(Api([malformed])).list_members()
+
     def down(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("refused", request=request)
 

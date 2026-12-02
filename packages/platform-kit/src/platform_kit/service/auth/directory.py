@@ -103,9 +103,16 @@ class AccessPolicyDirectory:
 
     @staticmethod
     def _emails(policy: dict[str, Any]) -> list[str]:
-        return [
-            normalize(i["email"]["email"]) for i in policy.get("include", []) if isinstance(i, dict) and "email" in i
-        ]
+        """The email include rules. A rule this reader cannot parse is a DirectoryError, never a
+        KeyError: callers degrade on DirectoryError, and a crash would read as an outage."""
+        try:
+            return [
+                normalize(i["email"]["email"])
+                for i in policy.get("include", [])
+                if isinstance(i, dict) and "email" in i
+            ]
+        except (KeyError, TypeError, AttributeError) as e:
+            raise DirectoryError(f"unreadable email rule in the allow-policy: {type(e).__name__}") from None
 
     async def _write_emails(self, client: httpx.AsyncClient, policy: dict[str, Any], emails: list[str]) -> list[str]:
         if not emails:

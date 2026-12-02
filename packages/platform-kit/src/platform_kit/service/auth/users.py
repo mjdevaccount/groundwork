@@ -120,6 +120,15 @@ async def list_users(
     }
 
 
+def _role(role: str) -> str:
+    """The role's canonical value, or ValueError naming the known ones: a typo stored in the role
+    table would be read back as no known role and fall to the default -- a silent demotion."""
+    try:
+        return Role(role.strip().lower()).value
+    except ValueError:
+        raise ValueError(f"unknown role {role!r}; known: {', '.join(r.value for r in Role)}") from None
+
+
 async def _assert_not_last_owner(store: UserStore, email: str) -> None:
     current = {u["email"]: u["role"] for u in await store.list_users()}
     if current.get(email) == Role.OWNER.value and await store.count_owners() <= 1:
@@ -129,8 +138,11 @@ async def _assert_not_last_owner(store: UserStore, email: str) -> None:
 async def add_user(
     store: UserStore, directory: MemberDirectory | None, *, email: str, role: str, note: str | None, actor: str | None
 ) -> dict[str, Any]:
-    """Grant BOTH layers in one action: let them in, and say what they may do."""
-    email = normalize(email)
+    """Grant BOTH layers in one action: let them in, and say what they may do. An upsert: on an
+    existing row it changes the role, so it refuses to demote the last owner exactly as `set_role`."""
+    email, role = normalize(email), _role(role)
+    if role != Role.OWNER.value:
+        await _assert_not_last_owner(store, email)
     await store.upsert_user(email=email, role=role, note=note, granted_by=actor)
     signed_in = False
     if directory is not None and directory.configured:
@@ -141,7 +153,7 @@ async def add_user(
 
 async def set_role(store: UserStore, *, email: str, role: str, actor: str | None) -> dict[str, Any]:
     """Change what someone may do. Refuses to demote the last owner."""
-    email = normalize(email)
+    email, role = normalize(email), _role(role)
     if role != Role.OWNER.value:
         await _assert_not_last_owner(store, email)
     await store.upsert_user(email=email, role=role, note=None, granted_by=actor)

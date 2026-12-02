@@ -54,7 +54,9 @@ class DenialLedger:
     Readiness needs evidence of having WATCHED: a minimum window, a minimum number of evaluated
     checks, an empty denial set, and a seen credentialed write on the scheduled-writer plane. A
     process-local ledger resets on every deploy, so a consumer drains it (`take_checks`,
-    `take_machine_writes`, `pending_rows`) into a durable store and judges THAT.
+    `take_machine_writes`, `take_denials`) into a durable store and judges THAT. Every drain is a
+    DELTA since the last one: a store ADDS it, so a restart (which zeroes this process) can never
+    make a caller who is still being refused look quiet.
     """
 
     #: conservative: scheduled machine callers do not appear in a ten-minute window
@@ -66,6 +68,7 @@ class DenialLedger:
 
     def __init__(self, cap: int = 200, *, plane_prefixes: tuple[str, ...] = TERMS.plane_prefixes) -> None:
         self._counts: Counter[str] = Counter()
+        self._unflushed: Counter[str] = Counter()
         self._detail: dict[str, dict[str, Any]] = {}
         self._cap = cap
         self.plane_prefixes = plane_prefixes
@@ -115,12 +118,13 @@ class DenialLedger:
             method=method,
             permission=str(permission),
             principal_kind=str(principal.kind),
-            principal_id=principal.label,
+            principal_id=principal.id or "",  # the durable form: `had=anonymous:`
             client_ip=client_ip,
             user_agent=ua,
         )
         if len(self._counts) < self._cap or key in self._counts:
             self._counts[key] += 1
+            self._unflushed[key] += 1
             self._detail[key] = {
                 "path": path,
                 "method": method or "",
@@ -152,9 +156,15 @@ class DenialLedger:
         a consumer serving whichever is available cannot be broken by the fallback."""
         return [{**self._detail.get(k, {}), "n": c, "what": k, "count": c} for k, c in self._counts.most_common(n)]
 
-    def pending_rows(self) -> list[dict[str, Any]]:
-        """The caller columns plus `n`, one row per denial key, for a durable upsert."""
-        return [{**self._detail[k], "n": c} for k, c in self._counts.items() if k in self._detail]
+    def take_denials(self) -> list[dict[str, Any]]:
+        """Drain: the caller columns plus `n` = denials SINCE THE LAST DRAIN, one row per key, for a
+        store that ADDS them. A running total would have to be SET (GREATEST), and a restart resets
+        the running total to zero, so a caller still being refused would count up from 0 under the
+        stored figure and never look recent again. Drained here, not after a successful write: a
+        lost flush costs those counts, and a caller still being refused is counted again next time."""
+        out = [{**self._detail[k], "n": c} for k, c in self._unflushed.items() if k in self._detail]
+        self._unflushed.clear()
+        return out
 
     def watched_enough(self) -> bool:
         return self.observed_seconds >= self.MIN_OBSERVE_SECONDS and self._checks >= self.MIN_CHECKS
@@ -167,6 +177,7 @@ class DenialLedger:
 
     def clear(self) -> None:
         self._counts.clear()
+        self._unflushed.clear()
         self._detail.clear()
         self._machine_writes.clear()
         self._started = time.monotonic()

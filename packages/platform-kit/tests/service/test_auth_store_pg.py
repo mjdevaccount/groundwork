@@ -14,6 +14,8 @@ from sqlalchemy import text
 from platform_kit.service.auth.authenticators import KeyUsage
 from platform_kit.service.auth.key_usage import KeyUsageStore, flush_once
 from platform_kit.service.auth.key_usage import ddl as key_ddl
+from platform_kit.service.auth.policy import DenialLedger
+from platform_kit.service.auth.principal import Permission, Principal
 from platform_kit.service.auth.store import AuthStore, ddl
 from platform_kit.service.auth.users import set_role
 
@@ -49,11 +51,15 @@ async def test_denials_upsert_on_both_partial_indexes_and_summarize_in_the_windo
             )
             await s.commit()
             summary = await st.denial_summary(config_hash="h", window_seconds=3600)
-            assert (summary["total"], summary["distinct_kinds"], summary["all_time"]) == (7, 2, 7)
+            assert (summary["total"], summary["distinct_kinds"], summary["all_time"]) == (
+                9,
+                2,
+                9,
+            )  # deltas ADD: 1+5 and 2+1
             assert (await st.denial_summary(config_hash="other", window_seconds=0))["total"] == 0
 
             top = await st.top_denials(config_hash="h", window_seconds=3600)
-            assert [r["count"] for r in top] == [5, 2] and all(r["in_window"] for r in top)
+            assert [r["count"] for r in top] == [6, 3] and all(r["in_window"] for r in top)
             assert top[0]["what"] == "POST /x | needs=write | had=anonymous: | from=192.0.2.1 | ua=Mozilla/5.0"
 
             refused = await st.browser_refusals(path="/x", window_seconds=3600)
@@ -61,17 +67,29 @@ async def test_denials_upsert_on_both_partial_indexes_and_summarize_in_the_windo
             assert (await st.browser_refusals(path="/nope", window_seconds=3600))["callers"] == 0
 
 
-async def test_last_seen_advances_only_when_n_grew() -> None:
+async def test_flushes_add_deltas_so_a_restart_mid_denial_still_counts() -> None:
+    """A caller refused 500 times, then the process restarts and the same caller keeps being refused.
+    The ledger drains DELTAS, so each flush must ADD and re-stamp `last_seen`; a store that SET the
+    running total (GREATEST) would hold n=500 and read zero in the window while the denials go on."""
     async with scratch_schema() as (maker, schema):
         _, names = await _store(maker, schema)
         async with maker() as s:
             st = AuthStore(s, **names)
-            await st.flush_denials([_row(n=3)], config_hash="h")
+            await st.flush_denials([_row(n=500)], config_hash="h")
             await s.execute(text(f"UPDATE {names['denials']} SET last_seen = now() - interval '1 day'"))
-            await st.flush_denials([_row(n=3)], config_hash="h")  # the same running total, re-flushed
+            await s.commit()
             assert (await st.denial_summary(config_hash="h", window_seconds=3600))["total"] == 0
-            await st.flush_denials([_row(n=4)], config_hash="h")
-            assert (await st.denial_summary(config_hash="h", window_seconds=3600))["total"] == 4
+        led = DenialLedger()  # the restarted process: its own tally starts at zero
+        for _ in range(10):
+            led.record(path="/x", permission=Permission.WRITE, principal=Principal.anonymous(frozenset()),
+                       method="POST", client_ip="192.0.2.1", user_agent="Mozilla/5.0")  # fmt: skip
+        async with maker() as s:
+            st = AuthStore(s, **names)
+            await st.flush_denials(led.take_denials(), config_hash="h")
+            await st.flush_denials(led.take_denials(), config_hash="h")  # nothing new: a no-op
+            await s.commit()
+            summary = await st.denial_summary(config_hash="h", window_seconds=3600)
+            assert (summary["total"], summary["all_time"]) == (510, 510)
 
 
 async def test_the_role_table_satisfies_the_user_store_and_its_guard() -> None:
@@ -92,20 +110,25 @@ async def test_the_role_table_satisfies_the_user_store_and_its_guard() -> None:
 
 
 async def test_the_observation_window_accumulates_and_resets_on_a_new_rule_set() -> None:
+    """Each bump is its OWN transaction, as in a deployed flush loop: `now()` is the transaction's
+    start, so bumps sharing one transaction would make a kept and a reset `window_started_at`
+    indistinguishable."""
     async with scratch_schema() as (maker, schema):
         _, names = await _store(maker, schema)
-        async with maker() as s:
-            st = AuthStore(s, **names)
-            a = await st.bump_observation(
-                checks_delta=3, attributed_delta=1, config_hash="h1", machine_write_paths=["/w"]
-            )
-            b = await st.bump_observation(
-                checks_delta=2, attributed_delta=-5, config_hash="h1", machine_write_paths=["/v", "/w"]
-            )
-            assert (b["checks_total"], b["attributed_total"], sorted(b["machine_write_paths"])) == (5, 1, ["/v", "/w"])
-            assert b["window_started_at"] == a["window_started_at"]
-            c = await st.bump_observation(checks_delta=1, attributed_delta=0, config_hash="h2")
-            assert (c["checks_total"], c["machine_write_paths"], c["config_hash"]) == (1, [], "h2")
+
+        async def bump(**kw: Any) -> dict[str, Any]:
+            async with maker() as s:
+                out = await AuthStore(s, **names).bump_observation(**kw)
+                await s.commit()
+                return out
+
+        a = await bump(checks_delta=3, attributed_delta=1, config_hash="h1", machine_write_paths=["/w"])
+        b = await bump(checks_delta=2, attributed_delta=-5, config_hash="h1", machine_write_paths=["/v", "/w"])
+        assert (b["checks_total"], b["attributed_total"], sorted(b["machine_write_paths"])) == (5, 1, ["/v", "/w"])
+        assert b["window_started_at"] == a["window_started_at"]  # the same rule set keeps its window
+        c = await bump(checks_delta=1, attributed_delta=0, config_hash="h2")
+        assert (c["checks_total"], c["machine_write_paths"], c["config_hash"]) == (1, [], "h2")
+        assert c["window_started_at"] > b["window_started_at"]  # a new rule set starts a new one
 
 
 async def test_key_usage_folds_and_never_moves_last_seen_backwards() -> None:

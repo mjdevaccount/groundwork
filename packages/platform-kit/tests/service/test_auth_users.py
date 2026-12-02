@@ -133,3 +133,24 @@ async def test_add_grants_both_layers_and_normalizes_the_email() -> None:
     assert (await add_user(store, None, email="b@example.test", role="viewer", note=None, actor=None))[
         "can_sign_in"
     ] is False
+
+
+async def test_add_is_an_upsert_so_it_cannot_demote_the_last_owner_either() -> None:
+    store = Store([OWNER])
+    with pytest.raises(GuardViolation, match="last owner"):
+        await add_user(store, None, email=" BOSS@example.test", role="viewer", note=None, actor=None)
+    assert store.rows["boss@example.test"]["role"] == "owner"  # refused before the upsert
+    assert (await add_user(store, None, email="boss@example.test", role="OWNER", note=None, actor=None))[
+        "role"
+    ] == "owner"  # re-granting the same role is not a demotion; the spelling is canonical
+
+
+async def test_an_unknown_role_is_refused_before_it_reaches_the_table() -> None:
+    store = Store([OWNER])
+    for call in (
+        add_user(store, None, email="x@example.test", role="admin", note=None, actor=None),
+        set_role(store, email="boss@example.test", role="ownr", actor=None),
+    ):
+        with pytest.raises(ValueError, match=r"unknown role .*known: owner, operator"):
+            await call
+    assert list(store.rows) == ["boss@example.test"]

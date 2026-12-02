@@ -4,7 +4,7 @@ managed role table, and the rollout gate's observation window.
 THE TABLES ARE THE CONSUMER'S: each schema-qualified name is passed in (validated -- it is
 interpolated), and `ddl()` returns the shapes this store expects, for a consumer's migration or a
 test. Nothing here decides policy: it stores and returns rows; `policy` and `readiness` decide what
-they mean. Postgres only (partial unique indexes, `GREATEST`, arrays).
+they mean. Postgres only (partial unique indexes, arrays).
 
 THE DENIAL LEDGER IS KEYED BY TWO PARTIAL UNIQUE INDEXES (`principal_id IS NOT NULL` and `IS NULL`),
 so a flush is TWO statements: Postgres infers a partial index only when ON CONFLICT repeats its
@@ -75,12 +75,13 @@ class AuthStore:
     # ---- the would-be-denial ledger (the rollout gate's durable memory) ----
 
     async def flush_denials(self, rows: list[dict[str, Any]], *, config_hash: str) -> None:
-        """Upsert the in-memory tallies, each stamped with the config hash it was JUDGED UNDER.
+        """Add per-process DELTAS (`policy.DenialLedger.take_denials`), each stamped with the config
+        hash it was JUDGED UNDER.
 
-        Counts are SET (GREATEST), not added: the in-memory ledger holds this process's running
-        total, so adding would double-count every flush. `last_seen` advances only when `n` grew:
-        the same running total is re-flushed every cycle, and restamping it would make a denial that
-        stopped long ago look seconds old."""
+        Counts are ADDED, and `last_seen` advances whenever a flush carries a new denial. Never SET a
+        running total here: a restart zeroes the process's total, so a caller still being refused
+        would count up from 0 under the stored figure, `n` would never grow and `last_seen` would
+        never move -- the readiness window would read zero while the denials go on."""
         if not rows:
             return
         stamped = [{**r, "config_hash": config_hash} for r in rows]
@@ -97,8 +98,8 @@ class AuthStore:
                 VALUES (:path, :method, :permission, :principal_kind, :principal_id,
                         :client_ip, :user_agent, :config_hash, :n, now())
                 ON CONFLICT ({key}) WHERE {predicate} DO UPDATE
-                   SET n = GREATEST({self.denials}.n, EXCLUDED.n),
-                       last_seen = CASE WHEN EXCLUDED.n > {self.denials}.n
+                   SET n = {self.denials}.n + EXCLUDED.n,
+                       last_seen = CASE WHEN EXCLUDED.n > 0
                                         THEN now() ELSE {self.denials}.last_seen END
                 """),
                 batch,

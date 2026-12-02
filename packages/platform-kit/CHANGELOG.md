@@ -29,8 +29,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   - `service.auth.policy`: route-declared policy: `requires()` / `requires_identity()`
     (declarations collected per module, `declared_map()` / `declared_fingerprint()`),
     `install(app, chain=, anonymous=, mode=, target=)` with `AuthMode` (shadow or enforce),
-    `DenialLedger` / `LEDGER` (denials by route and plane, `denial_key()`), `principal_of()`,
-    `caller_hints()`.
+    `DenialLedger` / `LEDGER` (denials by route and plane, `denial_key()`; `take_denials()`,
+    `take_checks()` and `take_machine_writes()` drain DELTAS since the last drain), `principal_of()`,
+    `caller_hints()`. An anonymous caller's key reads `had=anonymous:` in memory and in the store.
   - `service.auth.anon_watch`: anonymous reads counted per surface (`watches_anonymous()` as a
     route dependency, `note()` for a transport outside the router; neither refuses), and
     `present()`, the posture an unauthenticated reader may see with identities redacted.
@@ -42,14 +43,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
     (`MemberDirectory`) and the role table (`UserStore`): `list_users()` (the joined view;
     directory-only identities shown with the default role, an unreadable directory degraded to
     read-only and logged), `add_user()`, `set_role()`, `remove_user()`; `GuardViolation` refuses
-    demoting or removing the last owner and revoking the actor's own sign-in; `DirectoryError`.
+    demoting or removing the last owner (through `add_user` too: it is an upsert) and revoking the
+    actor's own sign-in; an unknown role is a `ValueError` before it reaches the table;
+    `DirectoryError`.
   - `service.auth.directory` (`service` + `auth`): `AccessPolicyDirectory`, a `MemberDirectory`
     over one Cloudflare Access allow-policy: read-modify-write (fields it does not manage are sent
     back), an empty email list refused, several allow-policies refused, every request counted
-    through `platform_kit.http`, every failure a caller-safe `DirectoryError`.
+    through `platform_kit.http`, every failure (an unparseable email rule included) a caller-safe
+    `DirectoryError`.
   - `service.auth.store` (`service` + `sql`): `AuthStore(session, denials=, roles=, observation=)`
-    over the consumer's tables: the denial ledger (`flush_denials` on its two partial unique
-    indexes, `denial_summary`, `top_denials` in the in-memory ledger's shape, `browser_refusals`),
+    over the consumer's tables: the denial ledger (`flush_denials` ADDS a drain's deltas on its
+    two partial unique indexes and re-stamps `last_seen` whenever a flush carries a denial: a store
+    that SET a process's running total with `GREATEST` read zero in the window after a restart while
+    the same caller was still refused, `denial_summary`, `top_denials` in the in-memory ledger's shape, `browser_refusals`),
     the role table (a `UserStore`, plus `role_map()`), the observation window
     (`bump_observation`, reset on a new rule set); `ddl()` one statement per item.
   - `service.auth.key_usage` (`service` + `sql`): `KeyUsageStore(session, table)` (`merge` with

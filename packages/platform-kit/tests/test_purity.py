@@ -269,6 +269,11 @@ def test_the_import_checks_fire(tmp_path: pathlib.Path) -> None:
     assert not _may_use(None, _module_extra("budget")) and not _may_use(None, _module_extra("service/db"))
     assert _may_use(None, _module_extra("sqlkit")) and _may_use("service", _module_extra("sqlkit"))
     assert not _may_use("service", "sql")  # service does not install primitives-kit
+    # an "a+b" module needs BOTH: neither half alone may import it, the union may
+    assert not _may_use("service", _module_extra("service/auth/store"))
+    assert not _may_use("sql", _module_extra("service/auth/store"))
+    assert not _may_use("service", _module_extra("service/auth/directory"))
+    assert _may_use("service+sql", _module_extra("service/auth/store"))
     assert "sqlalchemy" not in _roots_for("registry") and "sqlalchemy" in _roots_for("service/db")
     assert "pytest" in _roots_for("testing/plugin_conformance") and "pytest" not in _roots_for("plugins")
     # notify.ledger, not budget: an [sql] module that loads without primitives-kit, so this check
