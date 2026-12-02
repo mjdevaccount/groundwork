@@ -97,8 +97,11 @@ minor release may change the public API; read the package's `CHANGELOG.md` befor
 
 A release is the tag `<package>-vX.Y.Z`, for example `platform-kit-v0.5.2`. Pushing it runs
 [`release.yml`](.github/workflows/release.yml): the full CI gate runs again, the tag is checked
-against the package's `version`, and that package's sdist and wheel are attached to a GitHub
-release. A package that depends on another from this repository names it by a direct reference to
+against the package's `version`, and that package's sdist and wheel are attested (SLSA build
+provenance, signed through Sigstore) and attached to an immutable GitHub release. Check a
+downloaded file with
+`gh attestation verify <file> --repo mjdevaccount/groundwork --signer-workflow mjdevaccount/groundwork/.github/workflows/release.yml`;
+a file whose bytes changed fails it. A package that depends on another from this repository names it by a direct reference to
 that package's release tag, so a published wheel never asks an index for a sibling.
 
 ## Using a package
