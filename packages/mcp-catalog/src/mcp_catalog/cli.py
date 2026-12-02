@@ -248,3 +248,7 @@ def guarded(fn: Callable[[], int], name: str = "mcp-catalog") -> int:
 def entry() -> None:  # pragma: no cover - the console script
     """The `mcp-catalog` console script."""
     sys.exit(guarded(main))
+
+
+if __name__ == "__main__":
+    entry()
