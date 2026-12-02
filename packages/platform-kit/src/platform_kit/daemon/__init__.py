@@ -15,6 +15,9 @@
                 loop), EventLog (stdlib)
     producers   SharedProducers: a compute-once cache of live values, one self-retiring background
                 task per key, build failures and empty builds counted (stdlib)
+    loop_lag    LoopLagMonitor: how late the event loop runs callbacks (last, rolling max, stalls counted)
+                and a watcher thread that captures the loop's stack while it is held; LagSnapshot,
+                Stall, LagTrackingMiddleware (pure ASGI, names the request in flight) (stdlib)
     wake        pg_listen_forever / nats_wake_forever: a reconnecting LISTEN or NATS subscription
                 whose only job is to wake something; the connection factory is the caller's (extra
                 `[daemon]`, tenacity)
