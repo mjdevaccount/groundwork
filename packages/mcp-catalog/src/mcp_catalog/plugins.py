@@ -58,7 +58,10 @@ def plugin_roots(home: pathlib.Path, settings: Json) -> tuple[dict[str, pathlib.
             if paths:
                 roots[key] = pathlib.Path(paths[-1])
             else:
-                msg = f"PLUGIN {key}: enabled in settings.json but installed_plugins.json has no user-scope install for it"
+                msg = (
+                    f"PLUGIN {key}: enabled in settings.json but installed_plugins.json "
+                    "has no user-scope install for it"
+                )
                 out.append(Finding(f"plugin-unresolved {key}", msg))
     # the manifest is optional (a plugin's hooks are found from its folder), so every directory counts
     for d in sorted(base.glob("synced/*/*")):

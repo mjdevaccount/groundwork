@@ -11,11 +11,14 @@ from __future__ import annotations
 import json
 import pathlib
 import sys
+from typing import TYPE_CHECKING
 
 from mcp_catalog.catalog import Index, Json, clients_of
 from mcp_catalog.errors import Blind, Finding
-from mcp_catalog.layout import Vars
 from mcp_catalog.render import render
+
+if TYPE_CHECKING:
+    from mcp_catalog.layout import Vars
 
 
 def desktop_config(home: pathlib.Path, platform: str = sys.platform, appdata: str | None = None) -> pathlib.Path:
@@ -85,7 +88,7 @@ def _diffs(want: Json, got: Json) -> list[str]:
 
 
 def compare_servers(
-    idx: Index, client: str, live: Json, expected: Json, where: str, vars_: Vars, uncatalogued: bool = True
+    idx: Index, client: str, live: Json, expected: Json, *, where: str, vars_: Vars, uncatalogued: bool = True
 ) -> list[Finding]:
     """One client's configured servers (`live`) against the servers the catalog expects there."""
     out: list[Finding] = []
@@ -93,7 +96,10 @@ def compare_servers(
         for name in sorted(set(live) - set(expected)):
             srv = idx.servers.get(name)
             if srv is not None:
-                msg = f"CLIENT {client}: server '{name}' is configured user-wide ({where}) but the catalog scopes it {srv.get('scope')}"
+                msg = (
+                    f"CLIENT {client}: server '{name}' is configured user-wide ({where}) "
+                    f"but the catalog scopes it {srv.get('scope')}"
+                )
                 out.append(Finding(f"client-scope {client} {name}", msg))
             else:
                 msg = f"CLIENT {client}: server '{name}' is configured but not in the catalog"
@@ -122,7 +128,7 @@ def client_findings(idx: Index, configs: dict[str, pathlib.Path], vars_: Vars) -
             for s, srv in idx.servers.items()
             if client in clients_of(srv) and srv.get("scope") == "user"
         }
-        out += compare_servers(idx, client, data.get("mcpServers") or {}, expected, str(path), vars_)
+        out += compare_servers(idx, client, data.get("mcpServers") or {}, expected, where=str(path), vars_=vars_)
         if client == "claude_code":
             out += project_findings(idx, data, vars_)
     return out
@@ -148,7 +154,9 @@ def _project_sources(code_cfg: Json, repos_root: str) -> list[tuple[str, str, Js
 
 
 def project_findings(idx: Index, code_cfg: Json, vars_: Vars) -> list[Finding]:
-    """Each configured project server is a catalog server scoped `project:<repo>`, launched as rendered;
+    """Project-scope servers against the catalog, both ways.
+
+    Each configured project server is a catalog server scoped `project:<repo>`, launched as rendered;
     each catalog project server is configured for its repository somewhere.
     """
     out: list[Finding] = []
@@ -166,15 +174,21 @@ def project_findings(idx: Index, code_cfg: Json, vars_: Vars) -> list[Finding]:
                 msg = f"CLIENT {label}: server '{name}' is configured ({where}) but not in the catalog"
                 out.append(Finding(f"client-uncatalogued {label} {name}", msg))
             else:
-                msg = f"CLIENT {label}: server '{name}' is configured for project {repo} ({where}) but the catalog scopes it {srv.get('scope')}"
+                msg = (
+                    f"CLIENT {label}: server '{name}' is configured for project {repo} ({where}) "
+                    f"but the catalog scopes it {srv.get('scope')}"
+                )
                 out.append(Finding(f"client-scope {label} {name}", msg))
         present = {n: s for n, s in expected.items() if n in servers}
         seen |= {(repo, n) for n in present}
-        out += compare_servers(idx, label, servers, present, where, vars_, uncatalogued=False)
+        out += compare_servers(idx, label, servers, present, where=where, vars_=vars_, uncatalogued=False)
     for s, srv in sorted(idx.servers.items()):
         scope = str(srv.get("scope") or "")
         repo = scope.removeprefix("project:")
         if scope.startswith("project:") and "claude_code" in clients_of(srv) and (repo, s) not in seen:
-            msg = f"CLIENT claude_code@{repo}: catalog server '{s}' is configured in no ~/.claude.json project or .mcp.json for {repo}"
+            msg = (
+                f"CLIENT claude_code@{repo}: catalog server '{s}' is configured in no "
+                f"~/.claude.json project or .mcp.json for {repo}"
+            )
             out.append(Finding(f"client-missing claude_code@{repo} {s}", msg))
     return out

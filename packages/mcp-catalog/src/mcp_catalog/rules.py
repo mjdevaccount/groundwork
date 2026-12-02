@@ -6,13 +6,17 @@ Each returns a list of `Finding`s; an input that cannot be read is `Blind`.
 from __future__ import annotations
 
 import json
-import pathlib
 import re
+from typing import TYPE_CHECKING, Any
 
-from mcp_catalog.agents import Charters
 from mcp_catalog.catalog import AGENT, MCP_REF, Index, Json, clients_of, ref_findings, ref_problem, tools_of
 from mcp_catalog.errors import Blind, Finding
-from mcp_catalog.layout import Layout
+
+if TYPE_CHECKING:
+    import pathlib
+
+    from mcp_catalog.agents import Charters
+    from mcp_catalog.layout import Layout
 
 #: An owned tool's name: `<domain>_<verb>_<noun>`, lower snake case, three segments or more.
 NEW_NAME = re.compile(r"^[a-z][a-z0-9]*(?:_[a-z0-9]+){2,}$")
@@ -34,8 +38,42 @@ def loads_in_claude_code(srv: Json) -> bool:
     return "claude_code" in clients_of(srv) or str(srv.get("scope") or "") in ("connector", "builtin", AGENT)
 
 
+def _charter_ref(
+    idx: Index, cname: str, ch: dict[str, Any], ref: str, named: dict[tuple[str, str], set[str]] | None
+) -> list[Finding]:
+    """One name a charter writes: it parses, resolves, loads in Claude Code and is not parked.
+
+    `named` is given for a `tools:` name (None for `disallowedTools:`): a resolved one is recorded
+    there for the profile comparison and checked for loading and parking.
+    """
+    m = MCP_REF.fullmatch(ref)
+    if not m:
+        return [Finding(f"charter-unparsed {cname} {ref}", f"CHARTER {ch['file']}: cannot parse '{ref}'")]
+    prob = ref_problem(idx, m.group(1), m.group(2))
+    if prob:
+        return [Finding(f"charter-unknown {cname} {ref}", f"CHARTER {ch['file']} names {ref}: {prob}")]
+    kind, server, td = idx.resolve(m.group(1), m.group(2))
+    if named is None or kind != "ok" or server is None or td is None:
+        return []
+    named.setdefault((server, m.group(2)), set()).add(cname)
+    out: list[Finding] = []
+    srv = idx.servers[server]
+    if not loads_in_claude_code(srv):
+        msg = (
+            f"CHARTER {ch['file']} names {ref}, but server '{server}' has no claude_code launch "
+            f"(scope {srv.get('scope')}): the agent never receives it"
+        )
+        out.append(Finding(f"charter-unloadable {cname} {ref}", msg))
+    if td.get("tier") == "parked":
+        msg = f"CHARTER {ch['file']} names {ref}, which is PARKED (its toolset is off by default)"
+        out.append(Finding(f"charter-parked {cname} {ref}", msg))
+    return out
+
+
 def charter_findings(idx: Index, charters: Charters) -> list[Finding]:
-    """Every MCP name a charter writes resolves, loads in Claude Code and is not parked; and each
+    """Charters against the catalog, both ways.
+
+    Every MCP name a charter writes resolves, loads in Claude Code and is not parked; and each
     tool's `profiles` is EXACTLY the set of charters naming it in `tools:`.
     """
     out: list[Finding] = []
@@ -43,30 +81,7 @@ def charter_findings(idx: Index, charters: Charters) -> list[Finding]:
     for cname, ch in charters.items():
         for field in ("tools", "disallowed"):
             for ref in ch[field]:
-                m = MCP_REF.fullmatch(ref)
-                if not m:
-                    out.append(
-                        Finding(f"charter-unparsed {cname} {ref}", f"CHARTER {ch['file']}: cannot parse '{ref}'")
-                    )
-                    continue
-                prob = ref_problem(idx, m.group(1), m.group(2))
-                if prob:
-                    out.append(Finding(f"charter-unknown {cname} {ref}", f"CHARTER {ch['file']} names {ref}: {prob}"))
-                    continue
-                kind, server, td = idx.resolve(m.group(1), m.group(2))
-                if field != "tools" or kind != "ok" or server is None or td is None:
-                    continue
-                named.setdefault((server, m.group(2)), set()).add(cname)
-                srv = idx.servers[server]
-                if not loads_in_claude_code(srv):
-                    msg = (
-                        f"CHARTER {ch['file']} names {ref}, but server '{server}' has no claude_code launch "
-                        f"(scope {srv.get('scope')}): the agent never receives it"
-                    )
-                    out.append(Finding(f"charter-unloadable {cname} {ref}", msg))
-                if td.get("tier") == "parked":
-                    msg = f"CHARTER {ch['file']} names {ref}, which is PARKED (its toolset is off by default)"
-                    out.append(Finding(f"charter-parked {cname} {ref}", msg))
+                out += _charter_ref(idx, cname, ch, ref, named if field == "tools" else None)
     for server, srv in idx.servers.items():
         for tool, td in tools_of(srv).items():
             want = set((td or {}).get("profiles") or [])
@@ -76,7 +91,10 @@ def charter_findings(idx: Index, charters: Charters) -> list[Finding]:
                 msg = f"CATALOG {server}/{tool}: profile '{c}' is no charter in the manifest"
                 out.append(Finding(f"profile-unknown {ref} {c}", msg))
             for c in sorted((want & set(charters)) - have):
-                msg = f"CATALOG {server}/{tool} lists profile '{c}' but {charters[c]['file']} `tools:` does not name {ref}"
+                msg = (
+                    f"CATALOG {server}/{tool} lists profile '{c}' but {charters[c]['file']} "
+                    f"`tools:` does not name {ref}"
+                )
                 out.append(Finding(f"profile-unrendered {ref} {c}", msg))
             for c in sorted(have - want):
                 msg = f"CHARTER {charters[c]['file']} names {ref} but the catalog's profiles for it omit '{c}'"

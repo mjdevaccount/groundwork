@@ -9,10 +9,13 @@ ratchet itself are never baselined: such a line matches nothing, so it reads as 
 
 from __future__ import annotations
 
-import pathlib
 import subprocess
+from typing import TYPE_CHECKING
 
 from mcp_catalog.errors import Blind, Finding
+
+if TYPE_CHECKING:
+    import pathlib
 
 #: Finding key prefixes a baseline can never hold.
 UNBASELINED = ("client-", "matcher-", "plugin-", "baseline-", "installed-", "probe-", "gateway-")
@@ -50,7 +53,7 @@ def baseline_growth(root: pathlib.Path, rel: str, ref: str) -> list[Finding]:
     """
 
     def git(*a: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(["git", "-C", str(root), *a], capture_output=True, text=True, timeout=60)
+        return subprocess.run(["git", "-C", str(root), *a], capture_output=True, text=True, timeout=60, check=False)
 
     try:
         if git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}").returncode != 0:

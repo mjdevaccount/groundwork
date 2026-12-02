@@ -100,6 +100,7 @@ def check(
     layout: Layout,
     live: Live | None = None,
     opts: CheckOptions = CheckOptions(),
+    *,
     vars_: Vars | None = None,
     extra: Sequence[Check] = (),
     out: Callable[[str], None] = print,

@@ -124,7 +124,7 @@ class Vars(dict[str, str]):
         super().__init__(values)
         self.from_file: dict[str, str] = dict(from_file or {})
 
-    def copy(self) -> Vars:  # type: ignore[override]  # a Vars, not a plain dict
+    def copy(self) -> Vars:
         """A copy that keeps the file-backed entries."""
         return Vars(dict(self), self.from_file)
 

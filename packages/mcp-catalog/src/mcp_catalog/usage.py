@@ -15,18 +15,20 @@ A config or catalog that cannot be read is a finding ("UNKNOWN, not zero"), neve
 
 from __future__ import annotations
 
-import argparse
 import json
 import pathlib
 import sys
 from collections import Counter, defaultdict
-from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from mcp_catalog.catalog import Json, load_catalog
 from mcp_catalog.clients import desktop_config
 from mcp_catalog.errors import EXIT_BLIND, EXIT_CLEAN, EXIT_FINDINGS, Blind
 from mcp_catalog.usage_scan import SHELL_TOOLS, Scan, canon_server, scan, server_of
+
+if TYPE_CHECKING:
+    import argparse
+    from collections.abc import Callable
 
 #: Scopes whose servers load in every session (and so are paid for on every request).
 USER_SCOPES = frozenset({"global", "desktop"})
@@ -89,17 +91,27 @@ def catalog_tiers(cat: Json) -> tuple[Tiers, dict[str, list[str]]]:
     """({(server, tool): tier}, {connector key: [alias servers]}) from a catalog.
 
     A connector's tools are keyed by its connector id (how sessions see them) and also counted
-    under `claude_ai_<name>`, the other name a session may show it under.
+    under `claude_ai_<name>`, the other name a session may show it under. A catalog that yields no
+    tiered tool at all (a renamed key, an empty `servers`) is `Blind`: it must never read as
+    "ok, nothing is core", which would report every dead core tool as clean.
     """
+    servers = cat.get("servers")
+    if not isinstance(servers, dict):
+        raise Blind("no `servers` map")
     out: Tiers = {}
     aliases: dict[str, list[str]] = {}
-    for sname, s in (cat.get("servers") or {}).items():
+    for sname, s in servers.items():
+        if not isinstance(s, dict):
+            continue
         key = canon_server(s.get("connector_id") or sname)
         if s.get("connector_id"):
             aliases[key] = [canon_server(f"claude_ai_{sname}")]
-        for tname, t in (s.get("tools") or {}).items():
-            if (t or {}).get("tier"):
+        tools = s.get("tools")
+        for tname, t in tools.items() if isinstance(tools, dict) else ():
+            if isinstance(t, dict) and t.get("tier"):
                 out[(key, str(tname))] = str(t["tier"])
+    if not out:
+        raise Blind("no tool with a `tier` under `servers`")
     return out, aliases
 
 
@@ -130,11 +142,14 @@ def _server_findings(sc: Scan, roster: dict[str, set[str]], days: int) -> tuple[
     if dead_user:
         named = ", ".join(f"{n} [{'+'.join(sorted(roster[n] & USER_SCOPES))}]" for n in dead_user)
         out.append(
-            f"{len(dead_user)} user-level MCP server(s) called ZERO times in {days}d: {named} -- each one's tool list is paid for on every request"
+            f"{len(dead_user)} user-level MCP server(s) called ZERO times in {days}d: {named} "
+            "-- each one's tool list is paid for on every request"
         )
     if dead_project:
         out.append(
-            f"{len(dead_project)} project-scoped MCP server(s) called ZERO times in {days}d: {', '.join(dead_project)} -- these load only in their own directory, so they cost nothing here; clutter, not tax"
+            f"{len(dead_project)} project-scoped MCP server(s) called ZERO times in {days}d: "
+            f"{', '.join(dead_project)} -- these load only in their own directory, so they cost nothing here; "
+            "clutter, not tax"
         )
     for srv in sorted(roster):
         ld = sc.load.get(srv)
@@ -142,7 +157,8 @@ def _server_findings(sc: Scan, roster: dict[str, set[str]], days: int) -> tuple[
             code = ld["codes"].most_common(1)[0][0] if ld["codes"] else "?"
             pct = 100 * ld["lacked"] / ld["sessions"]
             out.append(
-                f"{srv} did not load in {ld['lacked']}/{ld['sessions']} session(s) in {days}d ({pct:.0f}%, mostly {code}) -- its tools were missing there"
+                f"{srv} did not load in {ld['lacked']}/{ld['sessions']} session(s) in {days}d "
+                f"({pct:.0f}%, mostly {code}) -- its tools were missing there"
             )
     return out, dead
 
@@ -153,6 +169,7 @@ def assess(
     cfg_errors: list[str],
     tiers: Tiers | None,
     catalog_status: str,
+    *,
     days: int,
     tool_days: int,
     aliases: dict[str, list[str]] | None = None,
@@ -165,14 +182,16 @@ def assess(
         findings.append(f"could not read the catalog ({catalog_status[7:]}) -- core-tool check UNKNOWN, not clean")
 
     def calls(srv: str, tool: str) -> int:
-        return sum(sc.tools.get(f"mcp__{s}__{tool}", {}).get("calls", 0) for s in [srv, *(aliases or {}).get(srv, [])])
+        names = [srv, *(aliases or {}).get(srv, [])]
+        return sum(sc.tools.get(f"mcp__{s}__{tool}", {}).get("calls", 0) for s in names)
 
     dead_core = sorted(f"{s}/{t}" for (s, t), tier in (tiers or {}).items() if tier == "core" and calls(s, t) == 0)
     if dead_core:
         per_srv = Counter(n.split("/", 1)[0] for n in dead_core)
         ranked = [f"{k} {v}" for k, v in sorted(per_srv.items(), key=lambda kv: (-kv[1], kv[0]))]
         findings.append(
-            f"{len(dead_core)} core tool(s) called 0 times in {tool_days}d: {_names(ranked)} -- demote them in the catalog"
+            f"{len(dead_core)} core tool(s) called 0 times in {tool_days}d: {_names(ranked)} "
+            "-- demote them in the catalog"
         )
     rows: list[Json] = []
     per: defaultdict[str, dict[str, Any]] = defaultdict(
@@ -180,9 +199,19 @@ def assess(
     )
     for name, r in sc.tools.items():
         srv = server_of(name) or ""
-        tool = name.split("__", 2)[2]
-        rows.append({"server": srv, "tool": tool, "calls": r["calls"], "err": r["err"], "last_call": (r["last_call"] or "")[:10] or None,
-                     "last_served": (r["last_served"] or "")[:10] or None, "tier": (tiers or {}).get((srv, tool))})  # fmt: skip
+        # a name with no tool segment (`mcp__x`) is its own tool, never a crash
+        tool = name.split("__", 2)[2] if name.count("__") >= 2 else name
+        rows.append(
+            {
+                "server": srv,
+                "tool": tool,
+                "calls": r["calls"],
+                "err": r["err"],
+                "last_call": (r["last_call"] or "")[:10] or None,
+                "last_served": (r["last_served"] or "")[:10] or None,
+                "tier": (tiers or {}).get((srv, tool)),
+            }
+        )
         a = per[srv]
         a["served"] += 1
         a["called"] += 1 if r["calls"] else 0
@@ -224,13 +253,20 @@ def assess(
     by_server: Counter[str] = Counter()
     for k, v in by_calls.items():
         by_server[server_of(k) or ""] += v
-    report: Json = {"servers": by_server.most_common(), "dead_servers": dead, "tool_window_days": tool_days, "catalog": catalog_status,
-                    "core_dead": dead_core, "server_coverage": coverage, "tools": rows}  # fmt: skip
+    report: Json = {
+        "servers": by_server.most_common(),
+        "dead_servers": dead,
+        "tool_window_days": tool_days,
+        "catalog": catalog_status,
+        "core_dead": dead_core,
+        "server_coverage": coverage,
+        "tools": rows,
+    }
     return findings, report
 
 
 def print_report(
-    sc: Scan, report: Json, findings: list[str], days: int, per_tool: bool, out: Callable[[str], None]
+    sc: Scan, report: Json, findings: list[str], *, days: int, per_tool: bool, out: Callable[[str], None]
 ) -> None:
     """The human table: top tools, server coverage, optionally every tool, then the findings."""
     out(f"window {days}d   {sc.sessions} session(s) with tool calls, {sc.files} transcript file(s)\n")
@@ -243,13 +279,16 @@ def print_report(
         out(f"{name[:42]:<42} {sum(s.values()):>8} {s['err']:>8} {rate:>7}  {note}")
     out(f"\nMCP servers, {report['tool_window_days']}d tool window (configured first):")
     for c in report["server_coverage"]:
+        scopes = ("+".join(c["scopes"]) or "-")[:16]
         out(
-            f"  {c['server'][:30]:<30} {('+'.join(c['scopes']) or '-')[:16]:<16} {c['called']}/{c['served']:<6} {c['calls']:>8} {c['last_call'] or '-':>11}"
+            f"  {c['server'][:30]:<30} {scopes:<16} {c['called']}/{c['served']:<6} {c['calls']:>8} "
+            f"{c['last_call'] or '-':>11}"
         )
     if per_tool:
         for r in report["tools"]:
             out(
-                f"    {r['server']}/{r['tool']:<44} {r['calls']:>7} {r['err']:>6} {r['last_call'] or 'never':>11} {r['tier'] or ''}"
+                f"    {r['server']}/{r['tool']:<44} {r['calls']:>7} {r['err']:>6} {r['last_call'] or 'never':>11} "
+                f"{r['tier'] or ''}"
             )
     for x in findings:
         out("FINDING: " + x)
@@ -288,10 +327,13 @@ def main(a: argparse.Namespace, out: Callable[[str], None] = print) -> int:
             status = f"ok ({len(tiers)} tool(s), {sum(v == 'core' for v in tiers.values())} core)"
         except Blind as exc:
             status = f"error: {str(exc)[:60]}"
-    findings, report = assess(sc, roster, cfg_errors, tiers, status, a.days, a.tool_days, aliases)
+    findings, report = assess(
+        sc, roster, cfg_errors, tiers, status, days=a.days, tool_days=a.tool_days, aliases=aliases
+    )
     if a.json:
-        out(json.dumps({"window_days": a.days, "sessions": sc.sessions, "files": sc.files, "configs": cfg_status,
-                        "findings": findings, "hook_blocks": sc.blocked.most_common(10), "shapes": sc.shapes.most_common(40), **report}, indent=1))  # fmt: skip
+        head: Json = {"window_days": a.days, "sessions": sc.sessions, "files": sc.files, "configs": cfg_status}
+        tail: Json = {"hook_blocks": sc.blocked.most_common(10), "shapes": sc.shapes.most_common(40)}
+        out(json.dumps({**head, "findings": findings, **tail, **report}, indent=1))
     else:
-        print_report(sc, report, findings, a.days, a.per_tool, out)
+        print_report(sc, report, findings, days=a.days, per_tool=a.per_tool, out=out)
     return EXIT_FINDINGS if findings else EXIT_CLEAN

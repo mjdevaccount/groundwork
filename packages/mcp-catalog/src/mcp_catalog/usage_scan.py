@@ -20,11 +20,13 @@ from __future__ import annotations
 
 import json
 import os
-import pathlib
 import re
 import time
 from collections import Counter, defaultdict
-from typing import Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
+
+if TYPE_CHECKING:
+    import pathlib
 
 #: Tools whose `is_error` means "exited nonzero" -- often deliberate, so never judged a failure.
 SHELL_TOOLS = frozenset({"Bash", "PowerShell", "BashOutput", "KillShell"})
@@ -205,6 +207,26 @@ class _Pass:
             m = _BLOCKED.search(txt)
             self.blocked[m.group(1).strip() if m else "unlabelled"] += 1
 
+    def read(self, path: pathlib.Path) -> bool:
+        """Count one transcript; True when it holds a tool call in the failure window (a session)."""
+        used = False
+        pending: dict[object, tuple[str, bool, bool]] = {}
+        for rec in _records(path):
+            ts = str(rec["timestamp"])
+            if ts < self.horizon:
+                continue
+            att = rec.get("attachment")
+            if isinstance(att, dict) and att.get("type") == "deferred_tools_delta":
+                self.delta(rec, att, ts, str(rec.get("sessionId") or path))
+                continue
+            content = (rec.get("message") or {}).get("content")
+            for b in content if isinstance(content, list) else []:
+                if isinstance(b, dict) and b.get("type") == "tool_use":
+                    used = self.use(b, ts, pending) or used
+                elif isinstance(b, dict) and b.get("type") == "tool_result":
+                    self.result(b, pending)
+        return used
+
 
 def _records(path: pathlib.Path) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
@@ -248,23 +270,7 @@ def scan(
     files = sessions = 0
     for mt, path in sorted(found, key=lambda x: (-x[0], str(x[1]))):
         files += 1 if mt >= main_cutoff else 0
-        used = False
-        pending: dict[object, tuple[str, bool, bool]] = {}
-        for rec in _records(path):
-            ts = str(rec["timestamp"])
-            if ts < p.horizon:
-                continue
-            att = rec.get("attachment")
-            if isinstance(att, dict) and att.get("type") == "deferred_tools_delta":
-                p.delta(rec, att, ts, str(rec.get("sessionId") or path))
-                continue
-            content = (rec.get("message") or {}).get("content")
-            for b in content if isinstance(content, list) else []:
-                if isinstance(b, dict) and b.get("type") == "tool_use":
-                    used = p.use(b, ts, pending) or used
-                elif isinstance(b, dict) and b.get("type") == "tool_result":
-                    p.result(b, pending)
-        sessions += 1 if used else 0
+        sessions += 1 if p.read(path) else 0
     load: defaultdict[str, dict[str, Any]] = defaultdict(lambda: {"sessions": 0, "lacked": 0, "codes": Counter()})
     for sid in set(p.served) | set(p.failed):
         served, failed = p.served.get(sid, set()), p.failed.get(sid, {})

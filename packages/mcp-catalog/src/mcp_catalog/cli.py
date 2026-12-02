@@ -58,7 +58,11 @@ def checked_index(layout: Layout) -> Index:
 
 
 def _vars(layout: Layout, sets: list[str] | None) -> Vars:
-    return layout_vars(layout, overrides=dict(kv.partition("=")[::2] for kv in sets or []))
+    overrides: dict[str, str] = {}
+    for kv in sets or []:
+        key, _, value = kv.partition("=")
+        overrides[key] = value
+    return layout_vars(layout, overrides=overrides)
 
 
 def _render(layout: Layout, a: argparse.Namespace, out: Out) -> int:
@@ -106,8 +110,8 @@ def _render_desktop(layout: Layout, a: argparse.Namespace, stdin: str, out: Out)
     old = read_json(cfg, "Claude Desktop config")
     try:
         values = json.loads(stdin) if stdin.strip() else {}
-    except ValueError as exc:
-        raise Refused(f"stdin is not JSON ({exc})") from None
+    except json.JSONDecodeError as exc:
+        raise Refused(f"stdin is not JSON ({exc.msg})") from None
     if not isinstance(values, dict) or not all(isinstance(v, dict) for v in values.values()):
         raise Refused("stdin must be a JSON object {server: {ENV_NAME: value}}")
     new, removed = render.render_desktop(idx, old, values, _vars(layout, a.set))
@@ -115,10 +119,8 @@ def _render_desktop(layout: Layout, a: argparse.Namespace, stdin: str, out: Out)
     if read_json(cfg, "Claude Desktop config (re-read)") != new:
         raise Blind(f"POST-CHECK FAILED: {cfg} does not parse back as rendered")
     names = ", ".join(f"{n}[{len(s.get('env') or {})} env]" for n, s in new["mcpServers"].items())
-    out(
-        f"desktop: {len(new['mcpServers'])} server(s): {names}"
-        + (f" | removed: {', '.join(removed)}" if removed else "")
-    )
+    gone = f" | removed: {', '.join(removed)}" if removed else ""
+    out(f"desktop: {len(new['mcpServers'])} server(s): {names}{gone}")
     return EXIT_CLEAN
 
 
@@ -161,6 +163,18 @@ def _parser() -> argparse.ArgumentParser:
     return p
 
 
+def _check(layout: Layout, a: argparse.Namespace, probe: agents.Probe | None, extra: Sequence[Check], out: Out) -> int:
+    live = live_inputs(pathlib.Path.home(), None if a.no_probe else probe) if a.live else None
+    opts = CheckOptions(prune=a.prune_baseline, write=a.write_baseline, against=a.against)
+    return check(layout, live, opts, extra=extra, out=out)
+
+
+def _strays(layout: Layout, a: argparse.Namespace, out: Out) -> int:
+    for n in render.strays(checked_index(layout), read_json(pathlib.Path(a.config), "Claude Code config")):
+        out(n)
+    return EXIT_CLEAN
+
+
 def main(
     argv: Sequence[str] | None = None,
     *,
@@ -175,23 +189,17 @@ def main(
     if a.cmd == "usage":
         return usage.main(a, out)
     layout = load_layout(root if root is not None else pathlib.Path(a.root).resolve())
-    if a.cmd == "check":
-        live = live_inputs(pathlib.Path.home(), None if a.no_probe else probe) if a.live else None
-        opts = CheckOptions(prune=a.prune_baseline, write=a.write_baseline, against=a.against)
-        return check(layout, live, opts, extra=extra, out=out)
-    if a.cmd == "render":
-        return _render(layout, a, out)
-    if a.cmd == "render-charter":
-        return _render_charter(layout, a, out)
-    if a.cmd == "render-desktop":
-        # bytes, BOM stripped: a shell pipe may or may not carry one
-        read = stdin or (lambda: sys.stdin.buffer.read().decode("utf-8"))
-        return _render_desktop(layout, a, read().lstrip("﻿"), out)
-    if a.cmd == "render-gateway":
-        return _render_gateway(layout, a, out)
-    for n in render.strays(checked_index(layout), read_json(pathlib.Path(a.config), "Claude Code config")):
-        out(n)
-    return EXIT_CLEAN
+    # bytes, BOM stripped: a shell pipe may or may not carry one
+    read = stdin or (lambda: sys.stdin.buffer.read().decode("utf-8"))
+    commands: dict[str, Callable[[], int]] = {
+        "check": lambda: _check(layout, a, probe, extra, out),
+        "render": lambda: _render(layout, a, out),
+        "render-charter": lambda: _render_charter(layout, a, out),
+        "render-desktop": lambda: _render_desktop(layout, a, read().lstrip("\ufeff"), out),
+        "render-gateway": lambda: _render_gateway(layout, a, out),
+        "strays": lambda: _strays(layout, a, out),
+    }
+    return commands[a.cmd]()
 
 
 def guarded(fn: Callable[[], int], name: str = "mcp-catalog") -> int:

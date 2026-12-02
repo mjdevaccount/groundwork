@@ -12,14 +12,16 @@ import json
 import pathlib
 import re
 from collections.abc import Callable, Sequence
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import yaml
 
 from mcp_catalog.catalog import AGENT, Index, Json, tools_of
 from mcp_catalog.errors import Blind, Finding
-from mcp_catalog.layout import Layout, Vars
 from mcp_catalog.render import OFF_TIERS, render
+
+if TYPE_CHECKING:
+    from mcp_catalog.layout import Layout, Vars
 
 #: A charter as read: {name: {"file": rel path, "tools": [refs], "disallowed": [refs]}}.
 Charters = dict[str, dict[str, Any]]
@@ -236,6 +238,9 @@ def probe_findings(idx: Index, charters: Charters, vars_: Vars, probe: Probe) ->
             args = idx.servers[server]["clients"]["claude_code"].get("args") or []
             if any("{agent_tools}" in a for a in args):
                 for t in sorted(names - set(tools)):
-                    msg = f"PROBE {cname}/{server}: serves '{t}', outside the charter's profile (filter at the source failed)"
+                    msg = (
+                        f"PROBE {cname}/{server}: serves '{t}', outside the charter's profile "
+                        "(filter at the source failed)"
+                    )
                     out.append(Finding(f"probe-extra {key}/{t}", msg))
     return out

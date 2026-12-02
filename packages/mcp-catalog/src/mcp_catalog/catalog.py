@@ -8,15 +8,17 @@ for a claude.ai connector, its connector id). `Index` maps such a name back onto
 from __future__ import annotations
 
 import json
-import pathlib
 import re
 from importlib import resources
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import jsonschema
 import yaml
 
 from mcp_catalog.errors import Blind, Finding
+
+if TYPE_CHECKING:
+    import pathlib
 
 #: A catalog (or one server, one tool, one launch) as parsed: plain JSON-shaped data.
 Json = dict[str, Any]

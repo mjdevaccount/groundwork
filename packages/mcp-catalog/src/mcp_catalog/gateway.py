@@ -60,6 +60,7 @@ def git_reader(repos_root: str, ref: str = "origin/main", fetch: bool = True) ->
                 text=True,
                 timeout=30,
                 encoding="utf-8",
+                check=False,
             )
         except (OSError, subprocess.SubprocessError) as exc:
             raise Blind(f"cannot read {repo} {ref} ({where}): {exc}") from exc

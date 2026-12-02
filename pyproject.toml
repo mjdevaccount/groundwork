@@ -78,6 +78,7 @@ types = [
     "types-pyyaml>=6.0",
     "types-croniter>=6.0",  # platform-kit windmill.cron
     "scipy-stubs>=1.16",  # honesty-stats: scipy ships no inline types
+    "types-jsonschema>=4.23",  # mcp-catalog: jsonschema ships no inline types
 ]
 
 [tool.pytest.ini_options]
@@ -152,6 +153,12 @@ runtime-evaluated-decorators = ["dataclasses.dataclass"]
 # beside `importorskip`, and table-row parameters (DTZ001, PT011, PLC0415, PLR0913/0917, PLR0133).
 "packages/learn-kit/src/**" = ["PLC0415", "PLR0913", "E501"]
 "packages/learn-kit/tests/**" = ["D", "DTZ001", "PT011", "PLC0415", "PLR0913", "PLR0917", "PLR0133"]
+# mcp-catalog: public signatures whose keyword arguments are the API (argument count; the ones past
+# the fifth are keyword-only, so PLR0917 still holds). Its fixture repository's `write` takes one
+# field per file it writes (PLR0913, PLR0917).
+"packages/mcp-catalog/src/**" = ["PLR0913"]
+"packages/mcp-catalog/tests/**" = ["D"]
+"packages/mcp-catalog/tests/mcp_catalog_tests/_fixture.py" = ["PLR0913", "PLR0917"]
 "tests/**" = ["D"]
 # Windmill infers a step's input schema from main()'s signature; the shipped templates keep the
 # `param: dict = None` form Windmill scripts use (RUF013 would rewrite the schema), and main()'s
