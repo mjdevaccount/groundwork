@@ -27,7 +27,7 @@ from opentelemetry.sdk.trace import sampling
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-log = logging.getLogger(__name__)
+log: logging.Logger = logging.getLogger(__name__)
 
 #: The default budget. A statement span is about 1 KB and a common per-trace ceiling is 5 MB.
 DEFAULT_CAP = 2000

@@ -33,7 +33,7 @@ from platform_kit.otel.sampling import DEFAULT_CAP, BoundedTraceSampler, env_sam
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Mapping
 
-log = logging.getLogger(__name__)
+log: logging.Logger = logging.getLogger(__name__)
 
 #: The standard endpoint variable; its absence is the off switch.
 ENDPOINT_ENV = "OTEL_EXPORTER_OTLP_ENDPOINT"
