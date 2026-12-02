@@ -16,6 +16,7 @@ Writers render from the catalog, write atomically, re-read what landed and print
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import pathlib
@@ -211,27 +212,36 @@ def _tolerant_streams() -> None:
     for stream in (sys.stdout, sys.stderr):
         reconfigure = getattr(stream, "reconfigure", None)
         if callable(reconfigure):
-            reconfigure(errors="backslashreplace")
+            with contextlib.suppress(ValueError, OSError):  # a closed or detached stream: still return the code
+                reconfigure(errors="backslashreplace")
+
+
+def _say(text: str, *, err: bool = False) -> None:
+    # the outcome line is best effort: a closed pipe (`| head`) or stream must not replace the exit code
+    with contextlib.suppress(OSError, ValueError):
+        print(text, file=sys.stderr if err else sys.stdout)
 
 
 def guarded(fn: Callable[[], int], name: str = "mcp-catalog") -> int:
     """`fn()`'s exit code, with `Refused` -> 1 and `Blind` or a crash -> 2 (a crash never exits 0 or 1).
 
     A `Refused(bare=True)` prints its message alone on stderr. stdout and stderr are reconfigured to
-    escape what they cannot encode, so printing the outcome can never change it.
+    escape what they cannot encode (this changes the process's streams for good), and the outcome
+    line is best effort: neither an unencodable character nor a closed pipe changes the exit code.
     """
-    _tolerant_streams()
     try:
+        _tolerant_streams()
         return fn()
     except Refused as exc:
-        print(str(exc) if exc.bare else f"{name}: REFUSED (nothing written) -- {exc}", file=sys.stderr)
+        _say(str(exc) if exc.bare else f"{name}: REFUSED (nothing written) -- {exc}", err=True)
         return EXIT_FINDINGS
     except Blind as exc:
-        print(f"{name}: DID NOT FINISH LOOKING -- {exc}")
+        _say(f"{name}: DID NOT FINISH LOOKING -- {exc}")
         return EXIT_BLIND
     except Exception as exc:  # a crashed checker must not exit 0 or 1
-        traceback.print_exc()
-        print(f"{name}: CRASHED -- {type(exc).__name__}: {exc}")
+        with contextlib.suppress(OSError):
+            traceback.print_exc()
+        _say(f"{name}: CRASHED -- {type(exc).__name__}: {exc}")
         return EXIT_BLIND
 
 

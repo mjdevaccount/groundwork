@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 import json
+import pathlib
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -17,8 +18,6 @@ from mcp_catalog.errors import Blind
 from mcp_catalog_tests._fixture import Repo, base_catalog
 
 if TYPE_CHECKING:
-    import pathlib
-
     from mcp_catalog.catalog import Json
 
 
@@ -149,6 +148,41 @@ def test_an_absent_config_is_skipped_when_nothing_is_expected_there(repo: Repo, 
     live = ws.live()
     assert not ws.desktop.exists()
     assert repo.keys(live) == []  # no catalog server launches on the desktop
+
+
+def test_an_absent_config_with_nothing_expected_is_said_not_silent(repo: Repo, ws: Workstation) -> None:
+    notes: list[str] = []
+    assert run.run(repo.layout(), ws.live(), repo.vars(), notes=notes) == []
+    said = f"claude_desktop: {ws.desktop} does not exist (nothing expected there; extras not looked for)"
+    assert said in notes
+    _desktop_server(repo)
+    notes.clear()
+    run.run(repo.layout(), ws.live(), repo.vars(), notes=notes)
+    assert said not in notes  # expected servers make it a finding instead
+
+
+def test_a_config_denied_to_read_is_blind_never_absent(
+    repo: Repo, ws: Workstation, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    live = ws.live()
+    real = pathlib.Path.read_text
+
+    def denied(self: pathlib.Path, *a: Any, **k: Any) -> str:
+        if self == ws.desktop:
+            raise PermissionError("denied")
+        return real(self, *a, **k)
+
+    # a denied stat makes Path.exists() False: the read itself must decide
+    monkeypatch.setattr(pathlib.Path, "exists", lambda self: self != ws.desktop and pathlib.Path.is_file(self))
+    monkeypatch.setattr(pathlib.Path, "read_text", denied)
+    with pytest.raises(Blind, match="denied"):
+        repo.found(live)
+
+
+def test_read_json_names_a_missing_file(tmp_path: pathlib.Path) -> None:
+    with pytest.raises(Blind, match="does not exist"):
+        clients.read_json(tmp_path / "gone.json", "a config")
+    assert clients.read_json_if_present(tmp_path / "gone.json", "a config") is None
 
 
 def test_an_absent_config_misses_every_server_expected_there(repo: Repo, ws: Workstation) -> None:

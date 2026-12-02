@@ -40,8 +40,22 @@ def user_desktop_config(home: pathlib.Path, platform: str = sys.platform) -> pat
 
 def read_json(path: pathlib.Path, what: str) -> Json:
     """A JSON object from `path` (a BOM is accepted); unreadable or not an object is `Blind`."""
+    data = read_json_if_present(path, what)
+    if data is None:
+        raise Blind(f"cannot read {what} ({path}): it does not exist")
+    return data
+
+
+def read_json_if_present(path: pathlib.Path, what: str) -> Json | None:
+    """`read_json`, but None for a file that does not exist.
+
+    Only the read's own FileNotFoundError says so: `Path.exists()` is False on ANY stat error (a
+    denied permission), which would read a config nobody could open as absent, and so as clean.
+    """
     try:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
+    except FileNotFoundError:
+        return None
     except (OSError, ValueError) as exc:
         raise Blind(f"cannot read {what} ({path}): {exc}") from exc
     if not isinstance(data, dict):
@@ -124,24 +138,30 @@ def compare_servers(
     return out
 
 
-def client_findings(idx: Index, configs: dict[str, pathlib.Path], vars_: Vars) -> list[Finding]:
+def client_findings(
+    idx: Index, configs: dict[str, pathlib.Path], vars_: Vars, notes: list[str] | None = None
+) -> list[Finding]:
     """Each client config (`{client: path}`) against the render of the catalog's user-scope servers.
 
-    An absent config is read as empty; one that exists and cannot be read is `Blind`.
+    An absent config is read as empty; one that exists and cannot be read is `Blind`. An absent
+    config with nothing expected in it is named in `notes`: its extras were not looked for.
     """
     out: list[Finding] = []
     for client, path in configs.items():
         # absent is a fact (the client is not installed, or configures nothing), not blindness: each
         # server the catalog expects there is then missing, and with none expected there is no
         # finding; a config that exists but cannot be read is still `Blind`
-        absent = not path.exists()
-        data = {} if absent else read_json(path, f"{client} config")
+        read = read_json_if_present(path, f"{client} config")
+        absent = read is None
+        data: Json = read or {}
         expected = {
             s: srv["clients"][client]
             for s, srv in idx.servers.items()
             if client in clients_of(srv) and srv.get("scope") == "user"
         }
         where = f"{path} does not exist" if absent else str(path)
+        if absent and not expected and notes is not None:
+            notes.append(f"{client}: {path} does not exist (nothing expected there; extras not looked for)")
         out += compare_servers(idx, client, data.get("mcpServers") or {}, expected, where=where, vars_=vars_)
         if client == "claude_code":
             out += project_findings(idx, data, vars_)

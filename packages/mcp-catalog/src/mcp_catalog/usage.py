@@ -41,6 +41,10 @@ LOAD_FAIL_MIN = 5
 Tiers = dict[tuple[str, str], str]
 
 
+#: `configured_servers`' error for a config that does not exist (a fact, not a failure to read).
+ABSENT = "does not exist"
+
+
 def configured_servers(cfg_path: pathlib.Path, top_scope: str = "global") -> tuple[dict[str, str], str | None]:
     """({server: scope}, error): top-level servers get `top_scope`, project ones `project:<path>`.
 
@@ -49,6 +53,9 @@ def configured_servers(cfg_path: pathlib.Path, top_scope: str = "global") -> tup
     """
     try:
         d = json.loads(cfg_path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        # only the read's own not-found is "absent": Path.exists() is False on a denied stat too
+        return {}, ABSENT
     except (OSError, ValueError) as e:
         return {}, str(e)[:60]
     if not isinstance(d, dict):
@@ -74,10 +81,10 @@ def read_configs(
         ("claude.json", claude_cfg, "global", False),
         ("desktop", desktop_cfg, "desktop", True),
     ):
-        if may_be_absent and not path.exists():
+        names, err = configured_servers(path, scope)
+        if may_be_absent and err == ABSENT:
             status[label] = "absent"
             continue
-        names, err = configured_servers(path, scope)
         if err:
             status[label] = "error: " + err
             errors.append(f"could not read {path.name} ({err}) -- dead-server tax UNKNOWN, not zero")

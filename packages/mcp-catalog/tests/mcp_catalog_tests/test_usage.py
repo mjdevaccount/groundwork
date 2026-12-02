@@ -6,7 +6,7 @@ import argparse
 import json
 import pathlib
 from collections import Counter
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -113,6 +113,24 @@ class TestAssess:
         assert status["desktop"].startswith("error")
         assert len(errs) == 1
         assert "UNKNOWN, not zero" in errs[0]
+
+    def test_a_desktop_config_denied_to_read_is_an_error_not_absent(
+        self, ws: dict[str, pathlib.Path], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # Path.exists() is False on a denied stat; only a read that finds no file is "absent"
+        cfg = ws["root"] / "denied.json"
+        real = pathlib.Path.read_text
+
+        def denied(self: pathlib.Path, *a: Any, **k: Any) -> str:
+            if self == cfg:
+                raise PermissionError("denied")
+            return real(self, *a, **k)
+
+        monkeypatch.setattr(pathlib.Path, "exists", lambda self: self != cfg and pathlib.Path.is_file(self))
+        monkeypatch.setattr(pathlib.Path, "read_text", denied)
+        _, status, errs = usage.read_configs(ws["claude"], cfg)
+        assert status["desktop"].startswith("error")
+        assert len(errs) == 1
 
     def test_a_never_called_core_tool_is_named_and_nothing_else(self, ws: dict[str, pathlib.Path]) -> None:
         sc = roster_scan(ws["projects"])

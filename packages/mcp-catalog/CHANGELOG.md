@@ -30,7 +30,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   `render-gateway`, `strays`, `usage`. Exit 0 clean, 1 findings or a refused write, 2 could not
   look (a missing file, an unreadable config, a hooks glob that matches nothing), never 0 for a
   check that did not run. A probe that fails is a `probe-failed` finding (exit 1); `check --live`
-  with no probe says the probe did not run. An absent client config is read as empty: each server
+  with no probe says the probe did not run. An absent client config (a read that finds no file; a
+  denied read is still exit 2) is read as empty, and said when nothing is expected there: each server
   the catalog expects there is `client-missing`.
 - `layout`: optional `install_hint`, named in the installed-charter findings.
 - `usage`: a meter over Claude Code transcripts (`~/.claude/projects/*/*.jsonl`): calls per server

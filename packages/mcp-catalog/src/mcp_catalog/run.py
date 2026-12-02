@@ -78,7 +78,7 @@ def run(
     for check in extra:
         found += check(idx, layout)
     if live is not None:
-        found += clients.client_findings(idx, live.configs, vars_)
+        found += clients.client_findings(idx, live.configs, vars_, notes)
         found += plugins.matcher_findings(idx, live.settings, live.home)
         if live.agents_dir is not None:
             mark, hint = layout.agent_mark, layout.install_hint
