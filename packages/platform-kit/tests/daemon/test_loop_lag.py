@@ -171,3 +171,44 @@ async def test_the_middleware_tracks_requests_and_passes_others_through() -> Non
     assert seen[1] == ("lifespan", ())
     assert seen[2][1][0].startswith("custom (")
     assert m.in_flight() == ()  # released after the request
+
+
+def test_no_loop_frames_before_the_sampler_runs_or_for_a_gone_thread(monkeypatch: pytest.MonkeyPatch) -> None:
+    m = LoopLagMonitor(interval_s=0.05, stall_s=0.2)
+    assert m._loop_frames() is None  # no loop thread recorded yet
+    m._loop_thread = -1  # a thread id no live thread has
+    assert m._loop_frames() is None
+    monkeypatch.delattr("sys._current_frames")  # an interpreter without the hook
+    assert m._loop_frames() is None
+
+
+class _OneLook:
+    """A stop event that lets the watcher look exactly once."""
+
+    def __init__(self) -> None:
+        self.looks = 0
+
+    def wait(self, timeout: float) -> bool:
+        self.looks += 1
+        return self.looks > 1
+
+
+def test_a_capture_for_a_sleep_that_ended_meanwhile_is_dropped(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = [100.0]
+    m = LoopLagMonitor(interval_s=0.05, stall_s=0.2, clock=lambda: now[0])
+    m._seq, m._due = 1, now[0] - 1.0  # sleep #1 is long overdue: the watcher captures
+
+    def frames_while_the_sleep_ends() -> None:
+        m._seq, m._due = 2, None  # the hold ended and the sampler moved on mid-capture
+
+    monkeypatch.setattr(m, "_loop_frames", frames_while_the_sleep_ends)
+    m._watch_loop(_OneLook())  # type: ignore[arg-type]
+    assert m._capture is None
+
+
+def test_an_overdue_sleep_is_captured_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = [100.0]
+    m = LoopLagMonitor(interval_s=0.05, stall_s=0.2, clock=lambda: now[0])
+    m._seq, m._due = 1, now[0] - 1.0
+    m._watch_loop(_OneLook())  # type: ignore[arg-type]
+    assert m._capture is not None and m._capture[0] == 1
