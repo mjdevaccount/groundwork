@@ -160,11 +160,28 @@ class DenialLedger:
         """Drain: the caller columns plus `n` = denials SINCE THE LAST DRAIN, one row per key, for a
         store that ADDS them. A running total would have to be SET (GREATEST), and a restart resets
         the running total to zero, so a caller still being refused would count up from 0 under the
-        stored figure and never look recent again. Drained here, not after a successful write: a
-        lost flush costs those counts, and a caller still being refused is counted again next time."""
+        stored figure and never look recent again. A store write that fails hands the rows back
+        through `restore`, so a database outage loses no evidence of who would be refused."""
         out = [{**self._detail[k], "n": c} for k, c in self._unflushed.items() if k in self._detail]
         self._unflushed.clear()
         return out
+
+    def restore(self, rows: list[dict[str, Any]]) -> None:
+        """Hand back rows from `take_denials` whose write failed: their counts rejoin the next drain.
+        Without it a failed flush drops them for good, and the next flush (with nothing new) reads
+        as a clean write: the durable ledger under-counts and says it is complete."""
+        for row in rows:
+            key = denial_key(
+                path=row["path"],
+                method=row.get("method") or "",
+                permission=str(row["permission"]),
+                principal_kind=str(row["principal_kind"]),
+                principal_id=row.get("principal_id") or "",
+                client_ip=row.get("client_ip") or "",
+                user_agent=row.get("user_agent") or "",
+            )
+            self._detail.setdefault(key, {k: v for k, v in row.items() if k != "n"})
+            self._unflushed[key] += int(row.get("n") or 0)
 
     def watched_enough(self) -> bool:
         return self.observed_seconds >= self.MIN_OBSERVE_SECONDS and self._checks >= self.MIN_CHECKS

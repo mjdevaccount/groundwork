@@ -189,6 +189,16 @@ def test_ledger_caps_keys_but_never_drops_the_plane_and_drains() -> None:
     assert led.take_denials() == [] and led.total == 2
     led.record(path="/a", permission=W, principal=anon, user_agent="x" * 200)
     assert [r["n"] for r in led.take_denials()] == [1] and led.total == 3
+    # a failed write hands its rows back: they rejoin the next drain, merged with what is new
+    led.record(path="/a", permission=W, principal=anon, user_agent="x" * 200)
+    failed = led.take_denials()
+    assert [r["n"] for r in failed] == [1]
+    led.restore(failed)
+    led.record(path="/a", permission=W, principal=anon, user_agent="x" * 200)
+    assert [r["n"] for r in led.take_denials()] == [2] and led.take_denials() == []
+    led.clear()
+    led.restore(failed)  # a key this process no longer holds comes back whole
+    assert led.take_denials() == failed
     led.PATHS_MAX = 1
     for p in ("/w1", "/w2", "/admin/run/z"):
         led.note_machine_write(p)
