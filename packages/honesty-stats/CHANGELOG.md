@@ -6,6 +6,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.5.0]
+
+### Added
+
+- `investing`: `AlphaInvesting`, a Foster-Stine (2008) alpha-investing wealth ledger for a session
+  that may look at any number of slices. Each test invests `spend_frac * wealth` and runs at level
+  `phi / (1 + phi)`; only a discovery the caller reports as gated earns `alpha` back, a bare look can
+  only cost, and at or below `floor` the wealth is spent and `can_test()` is False. `alpha`,
+  `spend_frac` and `floor` are required keywords (no default level is chosen for the caller); the
+  spent note is a parameter. `state()` returns an `InvestingState`. `online-fdr` 1.0.0 was checked
+  and does not fit: its alpha-investing decides each test from a p-value itself.
+- `verdict`: `evidence_tier` (one answer is exactly one of `insufficient`, `no_edge`, `interesting`,
+  `promotable`; `promotable` only through a gate that ran and promoted) and `family_verdict` (a
+  searched family's winner is `supported`, `refuted` or `inconclusive`; an unknown mean or bound
+  decides nothing).
+- `rank.sign_rank_agreement`: the sign agreement and Spearman correlation of two estimates per item,
+  over the items that carry both, returned raw (unrounded) as a `SignRankAgreement`; fewer than 2
+  items is None and fewer than 3 leaves the correlation None.
+
+The three arrive from one earlier home with a numerical parity test (`test_parity_050.py`, frozen in
+`parity_050_frozen.json`): every wealth, level, tier, verdict, count and correlation agreed exactly.
+
 ## [0.4.0]
 
 ### Added

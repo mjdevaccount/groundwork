@@ -9,7 +9,7 @@ from decimal import Decimal
 import pytest
 
 from market_ports import Fetcher
-from market_ports.incremental import BasisCheck, Key, check_basis, plan_window, reach_for
+from market_ports.incremental import BasisCheck, Key, check_basis, pending_actions, plan_window, reach_for
 from market_ports.models import CorporateAction, CorporateActionKind
 
 NOW = dt.datetime(2026, 11, 12, 15, 0, tzinfo=dt.UTC)
@@ -193,3 +193,32 @@ def test_negative_tolerances_are_refused() -> None:
         check_basis(stored={}, fetched={}, actions=[], rel_tol=-1.0, abs_tol=ABS)
     with pytest.raises(ValueError, match="tolerances must not be negative"):
         check_basis(stored={}, fetched={}, actions=[], rel_tol=REL, abs_tol=Decimal("-1"))
+
+
+# --- pending_actions: which actions the store has not been re-based for ----------------------
+
+
+EX = dt.date(2026, 11, 9)
+
+
+def test_with_a_basis_date_an_action_on_or_after_it_is_pending_and_one_before_is_retired() -> None:
+    a = _split(EX)
+    assert pending_actions([a], basis_asof=EX - DAY, window_start=None) == [a]
+    assert pending_actions([a], basis_asof=EX, window_start=None) == [a]  # ON: may predate the vendor's post
+    assert pending_actions([a], basis_asof=EX + DAY, window_start=NOW) == []  # the basis date wins over the window
+
+
+def test_with_no_basis_date_only_the_window_counts_and_a_full_fetch_has_none_pending() -> None:
+    inside, before = _split(EX), _split(EX - 5 * DAY, "XYZ")
+    start = dt.datetime.combine(EX, dt.time(13, 30), tzinfo=dt.UTC)
+    assert pending_actions([before, inside], basis_asof=None, window_start=start) == [inside]
+    assert pending_actions([before, inside], basis_asof=None, window_start=None) == []
+    with pytest.raises(ValueError, match="window_start"):
+        pending_actions([inside], basis_asof=None, window_start=dt.datetime(2026, 11, 9, 13, 30))  # noqa: DTZ001
+
+
+def test_pending_actions_feed_check_basis_end_to_end() -> None:
+    late = _split(dt.date(2026, 11, 5))  # stored bars predate it: the store is on the old basis
+    pend = pending_actions([late], basis_asof=dt.date(2026, 11, 4), window_start=None)
+    assert _check(dict(STORED), pend).verdict == "corporate_action"
+    assert pending_actions([late], basis_asof=dt.date(2026, 11, 6), window_start=None) == []
