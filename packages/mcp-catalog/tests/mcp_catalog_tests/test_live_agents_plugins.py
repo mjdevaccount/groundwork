@@ -79,11 +79,11 @@ class TestPlugins:
 
     def test_unknown_names_in_matchers_and_scripts_fire(self, repo: Repo, ws: Workstation) -> None:
         p = Plugins(repo)
-        (p.synced / "hooks" / "hooks.json").write_text(_hooks("mcp__nosrv_x__clear_session"), encoding="utf-8")
+        (p.synced / "hooks" / "hooks.json").write_text(_hooks("mcp__nosrv_x__reset_board"), encoding="utf-8")
         (p.synced / "hooks" / "gate.py").write_text("T = 'mcp__ops__old_exec'\n", encoding="utf-8")
         (p.on / "hooks" / "hooks.json").write_text(_hooks("mcp__ops__nope_on"), encoding="utf-8")
         keys = repo.keys(ws.live(desktop={}, enabled=ON))
-        assert "matcher-unknown plugin:core@synced PreToolUse mcp__nosrv_x__clear_session" in keys
+        assert "matcher-unknown plugin:core@synced PreToolUse mcp__nosrv_x__reset_board" in keys
         assert "plugin-hook-unknown core@synced hooks/gate.py mcp__ops__old_exec" in keys
         assert "matcher-unknown plugin:on@m PreToolUse mcp__ops__nope_on" in keys
         assert not any("nope_off" in k for k in keys)  # a disabled plugin is not read
