@@ -65,6 +65,7 @@ MODULE_EXTRA: dict[str, str] = {
     "lanes/land": "dlt",
     "lanes/destination": "dlt",
     "notify/alertmanager": "alertmanager",
+    "notify/ntfy": "http",
     "daemon/loop": "daemon",
     "daemon/contention": "daemon",
     "windmill/tree": "windmill",
