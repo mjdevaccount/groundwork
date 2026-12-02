@@ -141,15 +141,17 @@ def test_record_failure_outside_any_span_does_nothing(spans: InMemorySpanExporte
     assert spans.get_finished_spans() == ()
 
 
-def test_trace_engine_attaches_statement_spans(spans: InMemorySpanExporter, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_trace_engine_attaches_statement_spans(spans: InMemorySpanExporter) -> None:
+    """On the installed SQLAlchemy, with the instrumentor's declared range lifted: real SELECT spans.
+
+    The lock here carries a SQLAlchemy newer than the instrumentor release declares, so this is the
+    proof `skip_dep_check` rests on, not a mock of it."""
     import sqlalchemy as sa
     from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
 
-    # The instrumentor's own version gate is lifted so the attach is exercised on any SQLAlchemy.
-    monkeypatch.setattr(SQLAlchemyInstrumentor, "_check_dependency_conflicts", lambda self: None, raising=False)
     engine = sa.create_engine("sqlite://")
     try:
-        assert tracing.trace_engine(engine) is True
+        assert tracing.trace_engine(engine, skip_dep_check=True) is True
         with engine.connect() as conn:
             conn.execute(sa.text("SELECT 1"))
         assert any(s.name.startswith("SELECT") for s in spans.get_finished_spans())
@@ -166,6 +168,18 @@ def test_trace_engine_refused_by_the_instrumentor_is_false_and_warned(
     monkeypatch.setattr(SQLAlchemyInstrumentor, "instrument", lambda self, **kw: None)  # returns, attaches nothing
     assert tracing.trace_engine(object()) is False
     assert "refused this engine" in caplog.text
+
+
+def test_skip_dep_check_reaches_the_instrumentor_only_when_asked(
+    spans: InMemorySpanExporter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
+
+    seen: list[object] = []
+    monkeypatch.setattr(SQLAlchemyInstrumentor, "instrument", lambda self, **kw: seen.append(kw["skip_dep_check"]))
+    tracing.trace_engine(object())
+    tracing.trace_engine(object(), skip_dep_check=True)
+    assert seen == [False, True]
 
 
 def test_trace_engine_failure_is_a_warning(

@@ -160,7 +160,7 @@ def private_provider() -> TracerProvider:
     return TracerProvider()
 
 
-def trace_engine(engine: object) -> bool:
+def trace_engine(engine: object, *, skip_dep_check: bool = False) -> bool:
     """Attach STATEMENT spans to one SQLAlchemy engine (or `AsyncEngine`), explicitly. Fail-open.
 
     Not `SQLAlchemyInstrumentor().instrument()` with no engine: that patches the module ATTRIBUTE
@@ -177,6 +177,11 @@ def trace_engine(engine: object) -> bool:
     a SQLAlchemy outside the range its release supports (it logs one error on its own logger and
     instruments nothing), so "the call returned" is not "statements are traced": that refusal is a
     WARNING here and a False.
+
+    `skip_dep_check=True` lifts that range check, for a caller that has PROVED its SQLAlchemy works
+    with the installed instrumentor (the instrumentor's declared range trails what its code
+    supports: a release declaring `< 2.1` attaches and emits statement spans on 2.1). The caller
+    owns that proof, and the return value still reports what attached.
     """
     if not _state["started"]:
         return False
@@ -185,7 +190,7 @@ def trace_engine(engine: object) -> bool:
 
         target = getattr(engine, "sync_engine", engine)
         inst = SQLAlchemyInstrumentor()
-        inst.instrument(engine=target, enable_commenter=False)
+        inst.instrument(engine=target, enable_commenter=False, skip_dep_check=skip_dep_check)
     except Exception as exc:
         log.warning("tracing: engine instrumentation failed (%s: %s); statements stay dark", type(exc).__name__, exc)
         return False
