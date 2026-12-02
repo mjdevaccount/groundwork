@@ -6,6 +6,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.14.0]
+
+### Added
+
+- `otel` (the new `[otel]` extra: the OpenTelemetry API, SDK, OTLP gRPC exporter, the FastAPI,
+  httpx and SQLAlchemy instrumentations, structlog).
+  - `otel.tracing`: `setup(service_name, *, version, attributes, cap, tracer_name, exporter)`
+    installs the process's provider once (a second call is a no-op; `OTEL_SERVICE_NAME` wins over
+    the passed name), with a batch exporter and outbound httpx spans; it is dormant without
+    `OTEL_EXPORTER_OTLP_ENDPOINT` and fail-open (a failure is one warning and `False`).
+    `trace_engine()` attaches statement spans to one engine and returns whether the instrumentor
+    reports itself attached: it refuses an unsupported SQLAlchemy without raising, which is now a
+    warning and `False` rather than a log line saying "attached". `instrument_app()`, `tracer()`,
+    `unit_span()` (attribute values coerced, None dropped) and `record_failure()` (status Error,
+    `error.type`, an exception event).
+  - `otel.sampling`: `BoundedTraceSampler` (a per-trace child-span budget, `DEFAULT_CAP` 2000,
+    tracking cleared wholesale past `MAX_TRACKED`), `env_sampler()`, `span_cap(raw)`.
+  - `otel.logs`: `add_trace_context`, `current_trace_id()`, `current_span_id()`,
+    `shared_processors()` and `configure()` (structlog plus the stdlib bridge, root handlers
+    replaced, exception frames without locals).
+  - `testing.otel`: `captured_spans()` and `tracing_off()`, the test seams (state restored on exit).
+
 ## [0.13.0]
 
 ### Added

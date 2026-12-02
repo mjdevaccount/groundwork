@@ -40,6 +40,15 @@ DECLARED: dict[str | None, set[str]] = {
     "alertmanager": {"pyyaml"},
     "daemon": {"tenacity"},
     "windmill": {"pyyaml", "croniter"},
+    "otel": {
+        "opentelemetry-api",
+        "opentelemetry-sdk",
+        "opentelemetry-exporter-otlp-proto-grpc",
+        "opentelemetry-instrumentation-fastapi",
+        "opentelemetry-instrumentation-httpx",
+        "opentelemetry-instrumentation-sqlalchemy",
+        "structlog",
+    },
 }
 
 #: module path (relative to the package, "/"-separated, no ".py"; a trailing "/" = the subpackage) -> its extra
@@ -60,6 +69,8 @@ MODULE_EXTRA: dict[str, str] = {
     "windmill/tree": "windmill",
     "windmill/sql_yaml": "windmill",
     "windmill/cron": "windmill",
+    "otel/": "otel",
+    "testing/otel": "otel",
 }
 
 #: import root -> the distribution that installs it (a declared dependency, or the one that pulls it in)
@@ -78,6 +89,9 @@ ROOT_DIST: dict[str, str] = {
     "yaml": "pyyaml",
     "tenacity": "tenacity",
     "croniter": "croniter",
+    # A namespace root shared by every OpenTelemetry distribution: granted through the API, which
+    # each of [otel]'s distributions installs (the metadata test pins the exact set).
+    "opentelemetry": "opentelemetry-api",
 }
 
 #: shipped Windmill step templates: DATA the package copies into a consumer's tree and never imports

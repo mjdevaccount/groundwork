@@ -1,7 +1,7 @@
 [project]
 name = "platform-kit"
-version = "0.13.0"
-description = "The general service platform: typed config knobs, a duplicate-guarded registry, a strict plugin loader, the push-notification pipeline and its quota-policy reader, the watchdog plane, a shared Postgres rate window, ingest lanes, a daemon run-loop kit, a job-engine port with a Windmill adapter, shipped Windmill step templates and a FastAPI service chassis."
+version = "0.14.0"
+description = "The general service platform: typed config knobs, a duplicate-guarded registry, a strict plugin loader, the push-notification pipeline and its quota-policy reader, the watchdog plane, a shared Postgres rate window, ingest lanes, a daemon run-loop kit, a job-engine port with a Windmill adapter, shipped Windmill step templates, a FastAPI service chassis and OpenTelemetry tracing with a per-trace span budget."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
@@ -72,6 +72,19 @@ daemon = ["tenacity>=9.0"]
 # judges, the Windmill REST adapter and the shed retry stanza (`windmill.shed`) are the standard
 # library and import without it (the CLI's `drift` alone exits 2 when it is missing).
 windmill = ["pyyaml>=6.0.1", "croniter>=6.0"]
+
+# platform_kit.otel: the tracing bootstrap (the OTLP exporter, the FastAPI, httpx and SQLAlchemy
+# instrumentations, each imported inside the function that attaches it), the per-trace span
+# budget, and the log/trace join over structlog.
+otel = [
+    "opentelemetry-api>=1.44.0",
+    "opentelemetry-sdk>=1.44.0",
+    "opentelemetry-exporter-otlp-proto-grpc>=1.44.0",
+    "opentelemetry-instrumentation-fastapi>=0.65b0",
+    "opentelemetry-instrumentation-httpx>=0.65b0",
+    "opentelemetry-instrumentation-sqlalchemy>=0.65b0",
+    "structlog>=24.4",
+]
 
 [project.scripts]
 platform-kit-notify = "platform_kit.notify.cli:main"
