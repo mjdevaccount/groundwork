@@ -43,7 +43,7 @@ dev = [
     { name = "market-ports", extras = ["all"], editable = "packages/market-ports" },
     { name = "pack-contracts", editable = "packages/pack-contracts" },
     { name = "packaging", specifier = ">=24" },
-    { name = "platform-kit", extras = ["alertmanager", "config", "daemon", "dlt", "otel", "packs", "plugins", "service", "sql", "windmill"], editable = "packages/platform-kit" },
+    { name = "platform-kit", extras = ["alertmanager", "config", "daemon", "dlt", "http", "otel", "packs", "plugins", "service", "sql", "windmill"], editable = "packages/platform-kit" },
     { name = "primitives-kit", editable = "packages/primitives-kit" },
     { name = "pytest", specifier = ">=9.2" },
     { name = "pytest-asyncio", specifier = ">=1.4" },
@@ -60,7 +60,7 @@ lint = [
     { name = "learn-kit", extras = ["all", "optuna-dashboard"], editable = "packages/learn-kit" },
     { name = "market-ports", extras = ["all"], editable = "packages/market-ports" },
     { name = "pack-contracts", editable = "packages/pack-contracts" },
-    { name = "platform-kit", extras = ["alertmanager", "config", "daemon", "dlt", "otel", "packs", "plugins", "service", "sql", "windmill"], editable = "packages/platform-kit" },
+    { name = "platform-kit", extras = ["alertmanager", "config", "daemon", "dlt", "http", "otel", "packs", "plugins", "service", "sql", "windmill"], editable = "packages/platform-kit" },
     { name = "primitives-kit", editable = "packages/primitives-kit" },
     { name = "ruff", specifier = ">=0.14" },
     { name = "twine", specifier = ">=7.0" },
@@ -78,7 +78,7 @@ types = [
     { name = "mypy", specifier = ">=2.4" },
     { name = "pack-contracts", editable = "packages/pack-contracts" },
     { name = "packaging", specifier = ">=24" },
-    { name = "platform-kit", extras = ["alertmanager", "config", "daemon", "dlt", "otel", "packs", "plugins", "service", "sql", "windmill"], editable = "packages/platform-kit" },
+    { name = "platform-kit", extras = ["alertmanager", "config", "daemon", "dlt", "http", "otel", "packs", "plugins", "service", "sql", "windmill"], editable = "packages/platform-kit" },
     { name = "primitives-kit", editable = "packages/primitives-kit" },
     { name = "pyright", extras = ["nodejs"], specifier = ">=1.1.414" },
     { name = "pytest", specifier = ">=9.2" },
@@ -3108,7 +3108,7 @@ wheels = [
 
 [[package]]
 name = "platform-kit"
-version = "0.16.0"
+version = "0.17.0"
 source = { editable = "packages/platform-kit" }
 dependencies = [
     { name = "tzdata", marker = "sys_platform == 'win32'" },
@@ -3128,6 +3128,9 @@ daemon = [
 dlt = [
     { name = "dlt", extra = ["postgres"] },
     { name = "structlog" },
+]
+http = [
+    { name = "httpx" },
 ]
 otel = [
     { name = "opentelemetry-api" },
@@ -3166,6 +3169,7 @@ requires-dist = [
     { name = "croniter", marker = "extra == 'windmill'", specifier = ">=6.0" },
     { name = "dlt", extras = ["postgres"], marker = "extra == 'dlt'", specifier = ">=1.27.2" },
     { name = "fastapi", marker = "extra == 'service'", specifier = ">=0.115" },
+    { name = "httpx", marker = "extra == 'http'", specifier = ">=0.28.1" },
     { name = "opentelemetry-api", marker = "extra == 'otel'", specifier = ">=1.44.0" },
     { name = "opentelemetry-exporter-otlp-proto-grpc", marker = "extra == 'otel'", specifier = ">=1.44.0" },
     { name = "opentelemetry-instrumentation-fastapi", marker = "extra == 'otel'", specifier = ">=0.65b0" },
@@ -3190,7 +3194,7 @@ requires-dist = [
     { name = "tenacity", marker = "extra == 'daemon'", specifier = ">=9.0" },
     { name = "tzdata", marker = "sys_platform == 'win32'", specifier = ">=2025.2" },
 ]
-provides-extras = ["sql", "config", "service", "plugins", "packs", "dlt", "alertmanager", "daemon", "windmill", "otel"]
+provides-extras = ["sql", "config", "service", "plugins", "packs", "dlt", "alertmanager", "daemon", "windmill", "otel", "http"]
 
 [[package]]
 name = "platformdirs"

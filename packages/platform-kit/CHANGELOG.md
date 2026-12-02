@@ -6,6 +6,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.17.0]
+
+### Added
+
+- `http` (the new `[http]` extra: httpx): the one outbound client builder. `RequestCounter(metric,
+  help)` counts every request per (client label, outcome) and renders Prometheus text lines into
+  the consumer's own exposition (the metric name is required; a client that made no request
+  publishes nothing). `async_client` / `sync_client` build an httpx client whose transport counts;
+  `counted_transport` / `counted_sync_transport` wrap a transport someone else owns; `bearer()`
+  returns `{}` for an empty token instead of a malformed header.
+- `http.image`: the guarded fetch of an image URL the service did not write. `check_url()` refuses
+  by address class (every resolved address must be globally routable; scheme, port and URL
+  credentials checked), `fetch()` follows redirects itself one hop at a time with each hop
+  re-checked, streams the body under a byte cap (a declared oversize refused before reading), and
+  refuses a text/JSON/XML body. Every refusal is one WARNING naming host and reason and a count in
+  `REFUSED`. Known residual: the name is resolved twice (here and by the client).
+
 ## [0.16.0]
 
 ### Added
