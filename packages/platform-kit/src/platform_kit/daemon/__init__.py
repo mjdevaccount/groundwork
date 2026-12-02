@@ -10,11 +10,20 @@
     gauges      Gauge / Total value types, LabelCounter (a counter over a closed label set) and
                 Increments (a running total turned into the increment a shared counter row is added
                 by, so a restart is never invisible); shape_error / split_renderable (stdlib)
+    cadence     every (the async cadence loop; Next.AGAIN / Next.STOP), coalesced (the wake-driven
+                loop: a burst of wakes is one run), WakeFanout (per-key wake events, one per consumer
+                loop), EventLog (stdlib)
+    producers   SharedProducers: a compute-once cache of live values, one self-retiring background
+                task per key, build failures and empty builds counted (stdlib)
+    wake        pg_listen_forever / nats_wake_forever: a reconnecting LISTEN or NATS subscription
+                whose only job is to wake something; the connection factory is the caller's (extra
+                `[daemon]`, tenacity)
     loop        run_forever: a work loop behind an injected open/closed gate, capped exponential
                 backoff, a failure ceiling that RAISES (extra `[daemon]`, tenacity)
     contention  retry_contention: a bounded full-jitter retry of a write on the lock/serialization
                 class and the wire-desync class only, read by `platform_kit.sqlkit` (extra `[daemon]`)
 
-Importing this package imports nothing optional; `loop` and `contention` need `platform-kit[daemon]`.
+Importing this package imports nothing optional; `loop`, `contention` and `wake` need
+`platform-kit[daemon]`.
 The gate, the clock, the logger, the liveness hook and every event name are the caller's.
 """

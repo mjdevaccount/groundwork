@@ -30,9 +30,12 @@ loop nothing calls; it arrives with its first caller.
 from __future__ import annotations
 
 import time
-from typing import TYPE_CHECKING, Any, NoReturn, Protocol
+from typing import TYPE_CHECKING, NoReturn
 
 from tenacity import RetryCallState, Retrying, stop_after_attempt, wait_exponential
+
+# Kept a runtime name here (it was defined in this module until 0.21.0, when the cadence loops took it).
+from platform_kit.daemon.cadence import EventLog as EventLog  # noqa: TC001, PLC0414 -- re-export
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -41,16 +44,6 @@ BACKOFF_S = (2.0, 60.0)
 MAX_CONSECUTIVE_FAILURES = 10
 GATE_SLEEP_S = 60.0
 MIN_NAP_S = 5.0
-
-
-class EventLog(Protocol):
-    """A structlog-style logger: an event name and keyword fields (`structlog.get_logger()` is one)."""
-
-    def info(self, event: str, /, **kw: Any) -> object: ...
-
-    def warning(self, event: str, /, **kw: Any) -> object: ...
-
-    def error(self, event: str, /, **kw: Any) -> object: ...
 
 
 def _seconds(x: float | None) -> float | int | None:
