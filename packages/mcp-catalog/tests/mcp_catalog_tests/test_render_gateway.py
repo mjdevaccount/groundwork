@@ -198,6 +198,30 @@ class TestGatewayCheck:
         text = "binds:\n- null\n- listeners:\n  - null\n  - routes:\n    - just-a-string\n"
         assert _gw(text) == ["gateway-config gw"]
 
+    def test_names_compare_as_target_tool_pairs(self) -> None:
+        cfg = CFG.replace('"a", "b"]', '"a", "b", "get_now"]')
+        assert _gw(cfg, tools={**gateway_server()["tools"], "c_get_now": {"tier": "core"}}) == []
+        assert _gw(CFG, tools={**gateway_server()["tools"], "plain": {"tier": "core"}}) == ["gateway-missing gw/plain"]
+
+    def test_a_rule_target_holding_an_underscore_is_a_config_finding(self) -> None:
+        cfg = CFG.replace('mcp.tool.target == "r"', 'mcp.tool.target == "r_x"')
+        found = gateway.gateway_findings({"gw": gateway_server()}, lambda _repo, _path: cfg)
+        assert [f.key for f in found] == ["gateway-config gw"]
+        assert "target(s) ['r_x'] contain '_'" in found[0].message
+
+    def test_messages_name_the_ref_a_reader_carries(self) -> None:
+        class AtRef:
+            ref = "origin/main"
+
+            def __call__(self, _repo: str, _path: str) -> str | None:
+                return None
+
+        found = gateway.gateway_findings({"gw": gateway_server()}, AtRef())
+        assert found[0].message == "GATEWAY gw: infra origin/main:gw.yaml does not exist"
+        found = gateway.gateway_findings({"gw": gateway_server()}, lambda _repo, _path: None)
+        assert found[0].message == "GATEWAY gw: infra:gw.yaml does not exist"
+        assert gateway.git_reader("/nowhere").ref == "origin/main"
+
     @pytest.mark.parametrize(
         "text",
         [

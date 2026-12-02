@@ -65,6 +65,10 @@ class TestCharters:
         cat["servers"]["weather"]["tools"]["forecast"]["profiles"] = ["beta", "omega"]
         repo.write(cat=cat)
         assert repo.keys() == ["profile-unknown mcp__weather__forecast omega"]
+        assert repo.found()[0].message.endswith("profile 'omega' is no charter in agents/MANIFEST.json")
+        unnamed = [f.message for f in rules.charter_findings(Index(cat), {}) if f.key.startswith("profile-unknown")]
+        assert unnamed
+        assert all(m.endswith("is no charter (mcp-catalog.toml names no charter manifest)") for m in unnamed)
 
     def test_a_connector_tool_resolves_by_connector_id(self, repo: Repo) -> None:
         repo.write(beta="mcp__weather__forecast")
@@ -146,10 +150,9 @@ class TestHooks:
         assert not any("mcp__ops__.*" in k for k in keys)
         assert "hook-unknown hooks/g.py mcp__zzz__.*" in keys
 
-    def test_globs_that_match_nothing_are_blind(self, repo: Repo) -> None:
-        (repo.root / "hooks" / "g.py").unlink()
+    def test_one_glob_that_matches_nothing_is_blind_and_named(self, repo: Repo) -> None:
         (repo.root / "scripts" / "register.ps1").unlink()
-        with pytest.raises(Blind, match="no hook files"):
+        with pytest.raises(Blind, match=r"hooks glob 'scripts/\*\.ps1' matches no file under "):
             repo.keys()
 
     def test_a_layout_with_no_hooks_checks_none(self, repo: Repo) -> None:

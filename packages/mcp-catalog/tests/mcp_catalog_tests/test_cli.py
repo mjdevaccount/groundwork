@@ -13,8 +13,9 @@ from typing import TYPE_CHECKING
 import pytest
 
 from mcp_catalog import cli
+from mcp_catalog import run as run_mod
 from mcp_catalog.clients import read_json
-from mcp_catalog.errors import EXIT_BLIND, EXIT_CLEAN, EXIT_FINDINGS, Blind, Finding
+from mcp_catalog.errors import EXIT_BLIND, EXIT_CLEAN, EXIT_FINDINGS, Blind, Finding, Refused
 from mcp_catalog.layout import DEFAULT_AGENT_MARK, LAYOUT_FILE
 from mcp_catalog_tests._fixture import Repo, base_catalog
 from mcp_catalog_tests.test_agents import agent_catalog
@@ -78,6 +79,21 @@ class TestCheck:
         assert run("check")[0] == EXIT_FINDINGS
         assert run("check", "--prune-baseline")[0] == EXIT_CLEAN
 
+    @pytest.mark.parametrize("flags", [("--write-baseline",), ("--against", "HEAD")])
+    def test_baseline_flags_with_no_baseline_in_the_layout_refuse(
+        self, repo: Repo, run: Run, flags: tuple[str, ...]
+    ) -> None:
+        toml = repo.root / LAYOUT_FILE
+        toml.write_text(
+            toml.read_text(encoding="utf-8").replace('baseline = "catalog/baseline.txt"\n', ""), encoding="utf-8"
+        )
+        assert run("check")[0] == EXIT_CLEAN
+        rc, lines = run("check", *flags)
+        assert rc == EXIT_FINDINGS
+        assert lines == [
+            f"mcp-catalog: REFUSED (nothing written) -- {flags[0]} needs a `baseline` file in {LAYOUT_FILE}"
+        ]
+
     def test_against_a_ref_with_no_git_is_blind(self, run: Run) -> None:
         rc, lines = run("check", "--against", "HEAD")
         assert rc == EXIT_BLIND
@@ -114,6 +130,8 @@ class TestCheckLive:
         rc, lines = run("check", "--live")
         assert rc == EXIT_CLEAN
         assert lines[-1].endswith("| repo + live clients/matchers")
+        assert lines[-2] == run_mod.PROBE_NOT_RUN  # said once, just before the summary
+        assert lines.count(run_mod.PROBE_NOT_RUN) == 1
         assert ws.desktop.exists()
 
     def test_the_probe_reaches_inline_servers_unless_no_probe(self, repo: Repo, run: Run, ws: Workstation) -> None:
@@ -130,9 +148,16 @@ class TestCheckLive:
         run("check", "--live", probe=probe)
         assert calls == [["srv", "--tools=forecast", "--ro=false"]]
 
-    def test_a_missing_desktop_config_is_blind(self, run: Run, ws: Workstation) -> None:
+    def test_an_absent_desktop_config_is_no_blindness_but_an_unreadable_one_is(
+        self, repo: Repo, run: Run, ws: Workstation
+    ) -> None:
+        self._install(repo)
         ws.desktop.unlink()
-        assert run("check", "--live")[0] == EXIT_BLIND
+        assert run("check", "--live")[0] == EXIT_CLEAN  # no catalog server launches on the desktop
+        ws.desktop.mkdir()
+        rc, lines = run("check", "--live")
+        assert rc == EXIT_BLIND
+        assert "cannot read claude_desktop config" in lines[-1]
 
 
 class TestRender:
@@ -149,7 +174,7 @@ class TestRender:
     def test_a_refused_render_exits_1_on_stderr(self, run: Run) -> None:
         rc, lines = run("render", "--client", "claude_code", "--server", "ops", "--have", "KEY_B")
         assert rc == EXIT_FINDINGS
-        assert lines[0].startswith("mcp-catalog: REFUSED (nothing written) -- ops (claude_code)")
+        assert lines[0].startswith("ops (claude_code)")  # bare: no prefix on what a caller reads
         assert "KEY_A" in lines[0]
 
     def test_a_catalog_that_fails_its_schema_refuses_every_writer(self, repo: Repo, run: Run) -> None:
@@ -307,6 +332,27 @@ class TestEntry:
         monkeypatch.setattr(sys, "stdin", fake)
         assert cli.main(["render-desktop", "--config", str(cfg)], root=repo.root, out=lambda _s: None) == EXIT_CLEAN
         assert json.loads(cfg.read_text(encoding="utf-8"))["mcpServers"]["ops"]["env"] == {"KEY_A": "z"}
+
+
+class TestStreams:
+    @pytest.mark.parametrize(
+        ("exc", "rc", "attr"),
+        [(Blind("a \u2192 b"), EXIT_BLIND, "stdout"), (Refused("a \u2192 b"), EXIT_FINDINGS, "stderr")],
+    )
+    def test_an_unencodable_message_keeps_its_exit_code(
+        self, monkeypatch: pytest.MonkeyPatch, exc: Exception, rc: int, attr: str
+    ) -> None:
+        raw = io.BytesIO()
+        stream = io.TextIOWrapper(raw, encoding="cp1252")
+        monkeypatch.setattr(sys, attr, stream)
+        monkeypatch.setattr(sys, "stderr" if attr == "stdout" else "stdout", io.StringIO())  # no reconfigure
+
+        def fail() -> int:
+            raise exc
+
+        assert cli.guarded(fail, "tool") == rc
+        stream.flush()
+        assert b"a \\u2192 b" in raw.getvalue()
 
 
 class TestAtomicWrite:

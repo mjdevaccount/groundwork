@@ -70,18 +70,20 @@ def test_golden_comparison_can_fail(repo: pathlib.Path) -> None:
     catalog.write_text(catalog.read_text(encoding="utf-8").replace("notes-server", "notes-srv"), encoding="utf-8")
     _, text = _run(repo, RENDERS[0][1])
     assert text != (GOLDEN / RENDERS[0][0]).read_text(encoding="utf-8")
-    rc, text = _run(
-        repo,
-        [
-            "render-charter",
-            "--charter-file",
-            str(repo / "agents" / "researcher.md"),
-            "--check",
-            str(GOLDEN / "editor.md"),
-            *SETS,
-        ],
-    )
-    assert rc == EXIT_FINDINGS, text
+
+
+def test_charter_golden_comparison_can_fail(repo: pathlib.Path) -> None:
+    argv = ["render-charter", "--charter-file", str(repo / "agents" / "researcher.md")]
+    argv += ["--check", str(GOLDEN / "researcher.md"), *SETS]
+    rc, text = _run(repo, argv)
+    assert rc == EXIT_CLEAN, text  # the researcher's own golden: current
+    catalog = repo / "catalog.yaml"
+    old = 'command: "{tools_root}/files-server"'
+    assert old in catalog.read_text(encoding="utf-8")
+    catalog.write_text(catalog.read_text(encoding="utf-8").replace(old, 'command: "{tools_root}/files-srv"'), "utf-8")
+    rc, text = _run(repo, argv)
+    assert rc == EXIT_FINDINGS, text  # one changed launch command: the same golden now differs
+    assert "DIFFERS" in text
 
 
 def test_gateway_golden_allows_only_live_tools() -> None:

@@ -56,8 +56,18 @@ own launcher and its own private checks and reuse the rest. See `docs/design.md`
 
 ## Install
 
-```console
-pip install mcp-catalog
+No package index upload: pin a release tag of this package. The source sits in a subdirectory of
+the workspace repository:
+
+```toml
+# uv
+[tool.uv.sources]
+mcp-catalog = { git = "https://github.com/mjdevaccount/groundwork", tag = "mcp-catalog-v0.1.0", subdirectory = "packages/mcp-catalog" }
+```
+
+```text
+# pip / PEP 508
+mcp-catalog @ git+https://github.com/mjdevaccount/groundwork@mcp-catalog-v0.1.0#subdirectory=packages/mcp-catalog
 ```
 
 Python 3.12+. Depends on PyYAML and jsonschema only.

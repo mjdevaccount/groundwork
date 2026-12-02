@@ -70,12 +70,14 @@ def _charter_ref(
     return out
 
 
-def charter_findings(idx: Index, charters: Charters) -> list[Finding]:
+def charter_findings(idx: Index, charters: Charters, manifest: str | None = None) -> list[Finding]:
     """Charters against the catalog, both ways.
 
     Every MCP name a charter writes resolves, loads in Claude Code and is not parked; and each
-    tool's `profiles` is EXACTLY the set of charters naming it in `tools:`.
+    tool's `profiles` is EXACTLY the set of charters naming it in `tools:`. `manifest` is the
+    charter manifest's path as a message names it.
     """
+    where = f"in {manifest}" if manifest else "(mcp-catalog.toml names no charter manifest)"
     out: list[Finding] = []
     named: dict[tuple[str, str], set[str]] = {}
     for cname, ch in charters.items():
@@ -88,7 +90,7 @@ def charter_findings(idx: Index, charters: Charters) -> list[Finding]:
             have = named.get((server, tool), set())
             ref = idx.ref(server, tool)
             for c in sorted(want - set(charters)):
-                msg = f"CATALOG {server}/{tool}: profile '{c}' is no charter in the manifest"
+                msg = f"CATALOG {server}/{tool}: profile '{c}' is no charter {where}"
                 out.append(Finding(f"profile-unknown {ref} {c}", msg))
             for c in sorted((want & set(charters)) - have):
                 msg = (
@@ -103,14 +105,19 @@ def charter_findings(idx: Index, charters: Charters) -> list[Finding]:
 
 
 def hook_findings(idx: Index, layout: Layout) -> list[Finding]:
-    """Every literal `mcp__` name in the layout's hook files resolves. Globs that match nothing are `Blind`."""
-    if not layout.hooks:
-        return []
-    files = sorted({p for g in layout.hooks for p in layout.root.glob(g) if p.is_file()})
-    if not files:
-        raise Blind(f"no hook files under {layout.root} ({', '.join(layout.hooks)})")
+    """Every literal `mcp__` name in the layout's hook files resolves.
+
+    A glob that matches no file is `Blind`: a moved hook directory must not read as hooks that name
+    nothing.
+    """
+    files: set[pathlib.Path] = set()
+    for g in layout.hooks:
+        matched = {p for p in layout.root.glob(g) if p.is_file()}
+        if not matched:
+            raise Blind(f"hooks glob '{g}' matches no file under {layout.root}")
+        files |= matched
     out: list[Finding] = []
-    for path in files:
+    for path in sorted(files):
         rel = layout.rel(path)
         text = path.read_text(encoding="utf-8", errors="replace")
         out += ref_findings(idx, text, f"hook-unknown {rel}", f"HOOK {rel}")

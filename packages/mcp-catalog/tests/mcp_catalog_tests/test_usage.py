@@ -2,21 +2,21 @@
 
 from __future__ import annotations
 
+import argparse
 import json
+import pathlib
 from collections import Counter
 from typing import TYPE_CHECKING
 
 import pytest
 
-from mcp_catalog import cli, usage
+from mcp_catalog import cli, clients, usage, usage_report
 from mcp_catalog.errors import EXIT_BLIND, EXIT_CLEAN, EXIT_FINDINGS, Blind
 from mcp_catalog.usage_scan import Scan, scan
 from mcp_catalog_tests._fixture import CONNECTOR
 from mcp_catalog_tests.test_usage_scan import NOW, pair, roster_scan, stamp, write
 
 if TYPE_CHECKING:
-    import pathlib
-
     from mcp_catalog.catalog import Json
 
 
@@ -205,7 +205,14 @@ class TestMain:
         assert lines[0].startswith("window 1d")
         assert any(ln.startswith("Bash") and "exit-nonzero is often deliberate" in ln for ln in lines)
         assert any(ln.startswith("mcp__x__y") and "1 no result" in ln and " - " in ln for ln in lines)
-        assert any(ln.startswith("    files/read_file") and "never" in ln for ln in lines)
+        assert lines[1] == f"{'TOOL':<42} {'CALLS':>8} {'ERRORS':>8} {'RATE':>7}  NOTE"
+        assert any(ln.endswith("catalog: absent (core-tool check did not run)") for ln in lines)
+        assert any(ln.startswith("\nconfigs: claude.json ok (") for ln in lines)
+        assert any(ln.endswith("an uncalled server a standing tax):") for ln in lines)
+        assert any(ln.startswith("  SERVER") and ln.endswith("LAST CALL  NOTE") for ln in lines)
+        assert any("CONFIGURED, NO CALLS IN 1d" in ln for ln in lines)
+        assert "\n  files" in lines
+        assert any(ln.startswith("    read_file") and "never" in ln for ln in lines)
         assert any(ln.startswith("FINDING: 1 user-level MCP server(s)") for ln in lines)
 
     def test_json_with_a_catalog_and_clean(self, ws: dict[str, pathlib.Path]) -> None:
@@ -223,11 +230,22 @@ class TestMain:
         assert (rc, got["catalog"]) == (EXIT_FINDINGS, "ok (2 tool(s), 2 core)")
         assert got["findings"] == ["1 core tool(s) called 0 times in 30d: files 1 -- demote them in the catalog"]
         assert list(got) == [
-            "window_days", "sessions", "files", "configs", "findings", "hook_blocks", "shapes",
-            "servers", "dead_servers", "tool_window_days", "catalog", "core_dead", "server_coverage", "tools",
+            "checked_at", "window_days", "sessions", "files", "calls", "findings", "top", "repeats",
+            "hook_blocks", "shapes", "configs", "servers", "dead_servers", "tool_window_days", "catalog",
+            "core_dead", "server_coverage", "tools",
         ]  # fmt: skip
+        assert got["calls"] == sum(t["calls"] for t in got["top"])
         cat.write_text("servers:\n  metrics:\n    tools:\n      query_series: {tier: core}\n", encoding="utf-8")
         assert self._main(ws, "--catalog", str(cat))[0] == EXIT_CLEAN
+
+    def test_the_desktop_default_honours_appdata(self, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(pathlib.Path, "home", classmethod(lambda _cls: tmp_path))
+        monkeypatch.setenv("APPDATA", str(tmp_path / "roam"))
+        p = argparse.ArgumentParser()
+        usage.add_arguments(p)
+        assert p.parse_args([]).desktop_config == clients.user_desktop_config(tmp_path)
+        win = clients.desktop_config(tmp_path, "win32", str(tmp_path / "roam"))
+        assert win == clients.user_desktop_config(tmp_path, "win32")
 
     def test_a_catalog_that_does_not_load_is_a_finding(self, ws: dict[str, pathlib.Path]) -> None:
         roster_scan(ws["projects"])
@@ -236,3 +254,39 @@ class TestMain:
         assert rc == EXIT_FINDINGS
         assert got["catalog"].startswith("error: ")
         assert any("core-tool check UNKNOWN" in x for x in got["findings"])
+
+
+class TestReport:
+    def test_repeated_shapes_skip_primitives_and_hook_blocks_are_counted(self) -> None:
+        shapes = Counter({"git status": 30, "grep x": 99, "make y": 24, "": 50})
+        sc = Scan({}, shapes, Counter({"guard: no x": 2}), 1, 1, {}, {})
+        assert usage_report.repeats(sc) == [("git status", 30)]
+        report: Json = {
+            "catalog": "ok (1 tool(s), 1 core)",
+            "tool_window_days": 1,
+            "server_coverage": [],
+            "dead_servers": [],
+            "tools": [],
+        }
+        lines: list[str] = []
+        usage_report.print_report(sc, report, [], {}, days=1, per_tool=False, out=lines.append)
+        assert "\nRepeated shell shapes -- a command run this often is a tool that does not exist:" in lines
+        assert f"  {'git status':<40} {30:>5}" in lines
+        assert f"  {'guard: no x':<56} {2:>4}" in lines
+        assert "\nconfigs:    catalog: ok (1 tool(s), 1 core)" in lines
+
+    def test_a_coverage_row_names_load_and_core_gaps(self) -> None:
+        row = {"server": "x", "scopes": [], "called": 0, "served": 2, "calls": 0, "last_call": None}
+        report: Json = {
+            "catalog": "absent",
+            "tool_window_days": 1,
+            "server_coverage": [{**row, "load_lacked": 2, "load_sessions": 9, "core_dead": 1}],
+            "dead_servers": [],
+            "tools": [],
+        }
+        lines: list[str] = []
+        usage_report.print_report(
+            Scan({}, Counter(), Counter(), 0, 0, {}, {}), report, [], {}, days=1, per_tool=False, out=lines.append
+        )
+        assert lines[-1].endswith("did not load in 2/9 session(s); 1 core tool(s) never called")
+        assert lines[-1].startswith(f"  {'x':<30} {'-':<16} {'0/2':>13} {0:>8} {'-':>11}  ")

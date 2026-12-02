@@ -9,6 +9,7 @@ config lists. Messages carry catalog values only: a live arg, env or header VALU
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import sys
 from typing import TYPE_CHECKING
@@ -30,6 +31,11 @@ def desktop_config(home: pathlib.Path, platform: str = sys.platform, appdata: st
     else:
         base = home / ".config"
     return base / "Claude" / "claude_desktop_config.json"
+
+
+def user_desktop_config(home: pathlib.Path, platform: str = sys.platform) -> pathlib.Path:
+    """This user's Claude Desktop config: `desktop_config` with `%APPDATA%` from the environment."""
+    return desktop_config(home, platform, os.environ.get("APPDATA"))
 
 
 def read_json(path: pathlib.Path, what: str) -> Json:
@@ -119,16 +125,24 @@ def compare_servers(
 
 
 def client_findings(idx: Index, configs: dict[str, pathlib.Path], vars_: Vars) -> list[Finding]:
-    """Each client config (`{client: path}`) against the render of the catalog's user-scope servers."""
+    """Each client config (`{client: path}`) against the render of the catalog's user-scope servers.
+
+    An absent config is read as empty; one that exists and cannot be read is `Blind`.
+    """
     out: list[Finding] = []
     for client, path in configs.items():
-        data = read_json(path, f"{client} config")
+        # absent is a fact (the client is not installed, or configures nothing), not blindness: each
+        # server the catalog expects there is then missing, and with none expected there is no
+        # finding; a config that exists but cannot be read is still `Blind`
+        absent = not path.exists()
+        data = {} if absent else read_json(path, f"{client} config")
         expected = {
             s: srv["clients"][client]
             for s, srv in idx.servers.items()
             if client in clients_of(srv) and srv.get("scope") == "user"
         }
-        out += compare_servers(idx, client, data.get("mcpServers") or {}, expected, where=str(path), vars_=vars_)
+        where = f"{path} does not exist" if absent else str(path)
+        out += compare_servers(idx, client, data.get("mcpServers") or {}, expected, where=where, vars_=vars_)
         if client == "claude_code":
             out += project_findings(idx, data, vars_)
     return out

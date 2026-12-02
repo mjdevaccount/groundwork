@@ -22,8 +22,9 @@ from collections import Counter, defaultdict
 from typing import TYPE_CHECKING, Any
 
 from mcp_catalog.catalog import Json, load_catalog
-from mcp_catalog.clients import desktop_config
+from mcp_catalog.clients import user_desktop_config
 from mcp_catalog.errors import EXIT_BLIND, EXIT_CLEAN, EXIT_FINDINGS, Blind
+from mcp_catalog.usage_report import json_report, print_report
 from mcp_catalog.usage_scan import SHELL_TOOLS, Scan, canon_server, scan, server_of
 
 if TYPE_CHECKING:
@@ -265,40 +266,11 @@ def assess(
     return findings, report
 
 
-def print_report(
-    sc: Scan, report: Json, findings: list[str], *, days: int, per_tool: bool, out: Callable[[str], None]
-) -> None:
-    """The human table: top tools, server coverage, optionally every tool, then the findings."""
-    out(f"window {days}d   {sc.sessions} session(s) with tool calls, {sc.files} transcript file(s)\n")
-    out(f"{'TOOL':<42} {'CALLS':>8} {'ERRORS':>8} {'RATE':>7}  NOTE")
-    for name, s in sorted(sc.stats.items(), key=lambda kv: -sum(kv[1].values()))[:20]:
-        rated = s["ok"] + s["err"]
-        rate = f"{100 * s['err'] / rated:.0f}%" if rated else "-"
-        note = "exit-nonzero is often deliberate" if name in SHELL_TOOLS else ""
-        note += (("  " if note else "") + f"{s['unknown']} no result") if s["unknown"] > 0 else ""
-        out(f"{name[:42]:<42} {sum(s.values()):>8} {s['err']:>8} {rate:>7}  {note}")
-    out(f"\nMCP servers, {report['tool_window_days']}d tool window (configured first):")
-    for c in report["server_coverage"]:
-        scopes = ("+".join(c["scopes"]) or "-")[:16]
-        out(
-            f"  {c['server'][:30]:<30} {scopes:<16} {c['called']}/{c['served']:<6} {c['calls']:>8} "
-            f"{c['last_call'] or '-':>11}"
-        )
-    if per_tool:
-        for r in report["tools"]:
-            out(
-                f"    {r['server']}/{r['tool']:<44} {r['calls']:>7} {r['err']:>6} {r['last_call'] or 'never':>11} "
-                f"{r['tier'] or ''}"
-            )
-    for x in findings:
-        out("FINDING: " + x)
-
-
 def add_arguments(p: argparse.ArgumentParser) -> None:
     """The `usage` subcommand's arguments."""
     p.add_argument("--projects", type=pathlib.Path, default=pathlib.Path.home() / ".claude" / "projects")
     p.add_argument("--claude-config", type=pathlib.Path, default=pathlib.Path.home() / ".claude.json")
-    p.add_argument("--desktop-config", type=pathlib.Path, default=desktop_config(pathlib.Path.home()))
+    p.add_argument("--desktop-config", type=pathlib.Path, default=user_desktop_config(pathlib.Path.home()))
     p.add_argument(
         "--catalog", type=pathlib.Path, help="the catalog file (no catalog: the core-tool check says it did not run)"
     )
@@ -331,9 +303,7 @@ def main(a: argparse.Namespace, out: Callable[[str], None] = print) -> int:
         sc, roster, cfg_errors, tiers, status, days=a.days, tool_days=a.tool_days, aliases=aliases
     )
     if a.json:
-        head: Json = {"window_days": a.days, "sessions": sc.sessions, "files": sc.files, "configs": cfg_status}
-        tail: Json = {"hook_blocks": sc.blocked.most_common(10), "shapes": sc.shapes.most_common(40)}
-        out(json.dumps({**head, "findings": findings, **tail, **report}, indent=1))
+        out(json.dumps(json_report(sc, report, findings, cfg_status, days=a.days), indent=1))
     else:
-        print_report(sc, report, findings, days=a.days, per_tool=a.per_tool, out=out)
+        print_report(sc, report, findings, cfg_status, days=a.days, per_tool=a.per_tool, out=out)
     return EXIT_FINDINGS if findings else EXIT_CLEAN

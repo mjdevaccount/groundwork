@@ -6,6 +6,7 @@ baseline = "catalog/baseline.txt"         # optional: no baseline = nothing is h
 charters = "agents/MANIFEST.json"         # optional: {"charters": ["x.md", ...]} beside the charters
 hooks = ["hooks/*.py"]                    # optional: files whose literal mcp__ names are checked
 agent_mark = "# mcpServers: rendered ..." # optional: the line that opens a rendered block
+install_hint = "scripts/install-agents"   # optional: named in an installed-charter finding
 
 [vars]                                    # launch placeholders, expanded against the built-ins
 tools_root = "{repo_root}"
@@ -47,6 +48,7 @@ class Layout:
     charters: pathlib.Path | None = None
     hooks: tuple[str, ...] = ()
     agent_mark: str = DEFAULT_AGENT_MARK
+    install_hint: str | None = None
     vars: dict[str, str] = dataclasses.field(default_factory=dict[str, str])
     vars_from_file: dict[str, str] = dataclasses.field(default_factory=dict[str, str])
 
@@ -97,6 +99,7 @@ def load_layout(root: pathlib.Path) -> Layout:
         charters=root / charters if charters else None,
         hooks=tuple(hooks),
         agent_mark=_str(data, "agent_mark", LAYOUT_FILE) or DEFAULT_AGENT_MARK,
+        install_hint=_str(data, "install_hint", LAYOUT_FILE),
         vars=_table(data, "vars", LAYOUT_FILE),
         vars_from_file=_table(data, "vars_from_file", LAYOUT_FILE),
     )

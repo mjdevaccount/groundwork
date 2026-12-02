@@ -8,16 +8,15 @@ plugins, installed charters, the inline-server probe and each gateway's served p
 from __future__ import annotations
 
 import dataclasses
-import os
 import pathlib
 import sys
 from collections.abc import Callable, Sequence
 
 from mcp_catalog import agents, baseline, clients, gateway, plugins, rules
 from mcp_catalog.catalog import Index, load_catalog, schema_findings, tools_of
-from mcp_catalog.clients import desktop_config
-from mcp_catalog.errors import EXIT_CLEAN, EXIT_FINDINGS, Finding
-from mcp_catalog.layout import Layout, Vars, layout_vars
+from mcp_catalog.clients import user_desktop_config
+from mcp_catalog.errors import EXIT_CLEAN, EXIT_FINDINGS, Finding, Refused
+from mcp_catalog.layout import LAYOUT_FILE, Layout, Vars, layout_vars
 
 #: An extra check a caller runs after the built-in ones: (index, layout) -> findings.
 Check = Callable[[Index, Layout], list[Finding]]
@@ -40,7 +39,7 @@ def live_inputs(home: pathlib.Path, probe: agents.Probe | None = None, platform:
     return Live(
         configs={
             "claude_code": home / ".claude.json",
-            "claude_desktop": desktop_config(home, platform, os.environ.get("APPDATA")),
+            "claude_desktop": user_desktop_config(home, platform),
         },
         settings=home / ".claude" / "settings.json",
         home=home,
@@ -49,10 +48,21 @@ def live_inputs(home: pathlib.Path, probe: agents.Probe | None = None, platform:
     )
 
 
+#: What `check --live` prints when no probe was supplied.
+PROBE_NOT_RUN = "probe: not run (no probe supplied: the agent-inline servers were not started)"
+
+
 def run(
-    layout: Layout, live: Live | None = None, vars_: Vars | None = None, extra: Sequence[Check] = ()
+    layout: Layout,
+    live: Live | None = None,
+    vars_: Vars | None = None,
+    extra: Sequence[Check] = (),
+    notes: list[str] | None = None,
 ) -> list[Finding]:
-    """Every finding, in check order. A schema violation stops the rest (they assume its shape)."""
+    """Every finding, in check order. A schema violation stops the rest (they assume its shape).
+
+    `notes` collects what a live run did not do (the probe, a server it cannot start), to be said.
+    """
     vars_ = vars_ if vars_ is not None else layout_vars(layout)
     cat = load_catalog(layout.catalog)
     found = schema_findings(cat)
@@ -60,7 +70,7 @@ def run(
         return found
     idx = Index(cat)
     charters = agents.read_charters(layout)
-    found += rules.charter_findings(idx, charters)
+    found += rules.charter_findings(idx, charters, layout.rel(layout.charters) if layout.charters else None)
     found += rules.hook_findings(idx, layout)
     found += rules.source_findings(idx, layout.root)
     found += rules.convention_findings(idx)
@@ -71,9 +81,12 @@ def run(
         found += clients.client_findings(idx, live.configs, vars_)
         found += plugins.matcher_findings(idx, live.settings, live.home)
         if live.agents_dir is not None:
-            found += agents.installed_findings(idx, charters, live.agents_dir, vars_, layout.agent_mark)
+            mark, hint = layout.agent_mark, layout.install_hint
+            found += agents.installed_findings(idx, charters, live.agents_dir, vars_, mark, hint=hint)
         if live.probe is not None:
-            found += agents.probe_findings(idx, charters, vars_, live.probe)
+            found += agents.probe_findings(idx, charters, vars_, live.probe, notes)
+        elif notes is not None:
+            notes.append(PROBE_NOT_RUN)
         read = live.gateway_read or gateway.git_reader(vars_.value("repos_root"))
         found += gateway.gateway_findings(idx.servers, read)
     return found
@@ -105,9 +118,17 @@ def check(
     extra: Sequence[Check] = (),
     out: Callable[[str], None] = print,
 ) -> int:
-    """Run, judge against the baseline, print the findings and a summary; 0 clean, 1 findings."""
-    found = run(layout, live, vars_, extra)
+    """Run, judge against the baseline, print the findings and a summary; 0 clean, 1 findings.
+
+    `--write-baseline` and `--against` with no `baseline` in the layout are `Refused`: there is no
+    file to write or to compare, and a silent no-op would read as done.
+    """
     bpath = layout.baseline
+    if bpath is None and (opts.write or opts.against):
+        flag = "--write-baseline" if opts.write else "--against"
+        raise Refused(f"{flag} needs a `baseline` file in {layout.rel(layout.root / LAYOUT_FILE)}")
+    notes: list[str] = []
+    found = run(layout, live, vars_, extra, notes)
     held_keys = baseline.read_baseline(bpath)
     base_keys = sorted({f.key for f in found if not f.key.startswith(baseline.UNBASELINED)})
     if opts.against and bpath is not None:
@@ -131,6 +152,8 @@ def check(
         out(f.message)
     for k in stale:
         out(f"BASELINE STALE: '{k}' is no longer found -- delete the line (--prune-baseline)")
+    for n in notes:  # what this run did not look at, said before the summary that would read as all
+        out(n)
     cat = load_catalog(layout.catalog)
     servers = cat.get("servers") or {}
     n_tools = sum(len(tools_of(s)) for s in servers.values())

@@ -121,7 +121,8 @@ def test_a_renamed_tool_in_a_live_matcher_fires(repo: Repo, ws: Workstation) -> 
     assert repo.keys(live) == ["matcher-unknown PreToolUse mcp__ops__old_exec"]
 
 
-def test_a_user_server_on_the_desktop_is_compared_there(repo: Repo, ws: Workstation) -> None:
+def _desktop_server(repo: Repo) -> Json:
+    """Add a user-scope `files` server launched only by Claude Desktop; return its launch."""
     cat = base_catalog()
     launch = {"type": "stdio", "command": "npx", "args": ["files-mcp"]}
     cat["servers"]["files"] = {
@@ -134,18 +135,57 @@ def test_a_user_server_on_the_desktop_is_compared_there(repo: Repo, ws: Workstat
         "tools": {},
     }
     repo.write(cat=cat)
+    return launch
+
+
+def test_a_user_server_on_the_desktop_is_compared_there(repo: Repo, ws: Workstation) -> None:
+    launch = _desktop_server(repo)
     assert repo.keys(ws.live(desktop={"files": launch})) == []
     assert repo.keys(ws.live(desktop={})) == ["client-missing claude_desktop files"]
     assert repo.keys(ws.live(desktop={"files": launch, "ops": {}})) == ["client-scope claude_desktop ops"]
 
 
-def test_a_missing_desktop_config_is_blind(repo: Repo, ws: Workstation) -> None:
+def test_an_absent_config_is_skipped_when_nothing_is_expected_there(repo: Repo, ws: Workstation) -> None:
     live = ws.live()
-    with pytest.raises(Blind, match="cannot read claude_desktop config"):
+    assert not ws.desktop.exists()
+    assert repo.keys(live) == []  # no catalog server launches on the desktop
+
+
+def test_an_absent_config_misses_every_server_expected_there(repo: Repo, ws: Workstation) -> None:
+    _desktop_server(repo)
+    live = ws.live()
+    found = repo.found(live)
+    assert [f.key for f in found] == ["client-missing claude_desktop files"]
+    assert f"({ws.desktop} does not exist)" in found[0].message
+    (repo.home / ".claude.json").unlink()  # the same holds for every client config
+    assert repo.keys(live) == [
+        "client-missing claude_code ops",
+        "client-missing claude_code weather",
+        "client-missing claude_desktop files",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("text", "why"),
+    [(None, "cannot read claude_desktop config"), ("{bad", "cannot read"), ("[]", "is not a JSON object")],
+)
+def test_a_config_that_exists_but_cannot_be_read_is_blind(
+    repo: Repo, ws: Workstation, text: str | None, why: str
+) -> None:
+    live = ws.live()
+    if text is None:
+        ws.desktop.mkdir()  # exists, and is no file
+    else:
+        ws.desktop.write_text(text, encoding="utf-8")
+    with pytest.raises(Blind, match=why):
         repo.keys(live)
-    ws.desktop.write_text("[]", encoding="utf-8")
-    with pytest.raises(Blind, match="is not a JSON object"):
-        repo.keys(live)
+
+
+def test_user_desktop_config_reads_appdata(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("APPDATA", str(tmp_path / "roam"))
+    want = tmp_path / "roam" / "Claude" / "claude_desktop_config.json"
+    assert clients.user_desktop_config(tmp_path / "home", "win32") == want
+    assert run.live_inputs(tmp_path / "home", platform="win32").configs["claude_desktop"] == want
 
 
 def test_a_file_backed_placeholder_reads_its_file_or_is_blind(repo: Repo, ws: Workstation) -> None:

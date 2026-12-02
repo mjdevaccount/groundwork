@@ -183,9 +183,19 @@ def agent_findings(idx: Index, charters: Charters, vars_: Vars, mark: str) -> li
 
 
 def installed_findings(
-    idx: Index, charters: Charters, agents_dir: pathlib.Path, vars_: Vars, mark: str
+    idx: Index,
+    charters: Charters,
+    agents_dir: pathlib.Path,
+    vars_: Vars,
+    mark: str,
+    *,
+    hint: str | None = None,
 ) -> list[Finding]:
-    """Live: each installed `<agents_dir>/<charter>.md` equals the render of its source."""
+    """Live: each installed `<agents_dir>/<charter>.md` equals the render of its source.
+
+    `hint` (the layout's `install_hint`: what installs the charters) closes each message.
+    """
+    tail = f" ({hint})" if hint else ""
     out = []
     for cname, ch in sorted(charters.items()):
         want = render_charter(idx, ch["path"].read_text(encoding="utf-8"), ch["file"], vars_, mark)
@@ -193,28 +203,35 @@ def installed_findings(
         try:
             got = dst.read_text(encoding="utf-8")
         except OSError:
-            out.append(Finding(f"installed-missing {cname}", f"AGENT {cname}: {dst} is not installed"))
+            out.append(Finding(f"installed-missing {cname}", f"AGENT {cname}: {dst} is not installed{tail}"))
             continue
         if got != want:
             out.append(
                 Finding(
-                    f"installed-drift {cname}", f"AGENT {cname}: {dst} differs from the catalog render of {ch['file']}"
+                    f"installed-drift {cname}",
+                    f"AGENT {cname}: {dst} differs from the catalog render of {ch['file']}{tail}",
                 )
             )
     return out
 
 
-def probe_findings(idx: Index, charters: Charters, vars_: Vars, probe: Probe) -> list[Finding]:
+def probe_findings(
+    idx: Index, charters: Charters, vars_: Vars, probe: Probe, notes: list[str] | None = None
+) -> list[Finding]:
     """Live: start every charter's inline stdio servers as rendered and compare what they serve.
 
     A server that does not start, or serves other names than the charter's profile, is the failure
-    nothing else sees: the subagent just runs without those tools.
+    nothing else sees: the subagent just runs without those tools. A server it cannot start (an
+    http launch) is named in `notes`, so a skip is said, never silent.
     """
     out: list[Finding] = []
     for cname in sorted(charters):
         for server, tools in agent_servers(idx, cname):
             launch = agent_launch(idx, server, tools, vars_)
             if launch["type"] != "stdio":
+                if notes is not None:
+                    why = f"{launch['type']}: only stdio inline servers are started"
+                    notes.append(f"probe: skipped {cname}/{server} ({why})")
                 continue
             key = f"{cname} {server}"
             try:

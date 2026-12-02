@@ -379,7 +379,7 @@ layers = [
     "cli",
     "run | usage",
     "rules | plugins | gateway",
-    "agents | clients",
+    "agents | clients | usage_report",
     "render | baseline | usage_scan",
     "catalog | layout",
     "errors",

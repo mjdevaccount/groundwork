@@ -19,7 +19,16 @@ class Blind(Exception):
 
 
 class Refused(Exception):
-    """The catalog refuses a write: the caller exits 1 and the target file is untouched."""
+    """The catalog refuses a write: the caller exits 1 and the target file is untouched.
+
+    `bare` asks the caller to print the message alone, with no `REFUSED` prefix: a command whose
+    output another program reads (`render`) keeps its stderr to the reason.
+    """
+
+    def __init__(self, message: str, *, bare: bool = False) -> None:
+        """A refusal with `message`; `bare` drops the caller's prefix."""
+        super().__init__(message)
+        self.bare = bare
 
 
 class Finding(NamedTuple):

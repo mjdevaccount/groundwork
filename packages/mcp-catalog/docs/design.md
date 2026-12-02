@@ -34,7 +34,7 @@ configs, plugin matchers, a gateway's served profile).
 | entry | `cli` | the `mcp-catalog` command and `main(argv, *, root, probe, extra, out, stdin)` |
 | composition | `run`, `usage` | `run.check` runs every check and judges the baseline; `usage` meters transcripts |
 | checks | `rules`, `plugins`, `gateway` | charters, hooks, C# sources, conventions; plugin matchers; gateway profiles |
-| readers | `agents`, `clients` | charter frontmatter and render; live client configs |
+| readers | `agents`, `clients`, `usage_report` | charter frontmatter and render; live client configs; the usage table and JSON |
 | renders | `render`, `baseline`, `usage_scan` | catalog to configs; the baseline file; transcript scan |
 | inputs | `catalog`, `layout` | load + schema + `Index`; `mcp-catalog.toml` and placeholder vars |
 | floor | `errors` | `Finding`, `Blind`, `Refused`, the exit codes |
@@ -42,13 +42,17 @@ configs, plugin matchers, a gateway's served profile).
 ## Seams a consumer plugs into
 
 - **Layout** (`mcp-catalog.toml`): where the catalog, baseline, charter manifest and hook globs
-  are, the charter mark line, and placeholder variables (`[vars]`, and `[vars_from_file]` for a
-  value another tool writes, read only when a render needs it).
+  are, the charter mark line, `install_hint` (how this repository installs its charters, named in
+  an `installed-missing` / `installed-drift` message), and placeholder variables (`[vars]`, and
+  `[vars_from_file]` for a value another tool writes, read only when a render needs it).
 - **Probe** (`agents.Probe = (argv, cwd) -> set[str]`): starting a server to list its tools is the
-  consumer's (it knows the transport and the credentials). A probe that fails raises
-  `ProbeFailed`, which is a `Blind`, never an empty tool list.
+  consumer's (it knows the transport and the credentials). A probe that raises `ProbeFailed` or
+  `OSError` is a `probe-failed` finding (exit 1), never an empty tool list. With no probe,
+  `check --live` prints `probe: not run ...` before its summary; an inline server the probe cannot
+  start (not stdio) is said the same way (`probe: skipped ...`).
 - **Gateway reader** (`gateway.Reader`): reading the gateway's config at a git ref is the
-  consumer's; `gateway.git_reader(root, ref)` is the default.
+  consumer's; `gateway.git_reader(repos_root, ref)` is the default, and a reader with a `ref`
+  attribute has it named in every message (`<repo> <ref>:<path>`).
 - **Extra checks** (`run.Check = (Index, Layout) -> list[Finding]`): a consumer's private checks
   join the same baseline and exit code.
 
@@ -57,7 +61,8 @@ configs, plugin matchers, a gateway's served profile).
 | what fails silently | where it lands | what watches it |
 |---|---|---|
 | a renderer change alters a client's config | the user's config, at the next write | `examples/golden/*` compared byte for byte in CI; the live check compares every config to the render |
-| a check cannot read its input | would read as "no findings" | every unreadable input raises `Blind`: exit **2**, never 0; a crash is also 2 |
+| a check cannot read its input | would read as "no findings" | every unreadable input raises `Blind`: exit **2**, never 0; a crash is also 2. An ABSENT client config is a fact (read as empty, so each server expected there is `client-missing`), a hooks glob that matches nothing is `Blind` |
+| a message the console cannot encode | the exit code (a print that raises becomes a crash) | `cli.guarded` reconfigures stdout and stderr to `backslashreplace` first |
 | a write half-lands | a client config | writers swap whole files atomically and re-read what landed |
 | a finding is accepted and forgotten | the baseline | the baseline is shrink-only; stale lines are reported; `--against REF` refuses growth |
 | a gateway serves a tool nobody reviewed | the remote client | `gateway-extra` / `gateway-missing` findings, and a server with no live tool refuses to render (a route with no rules serves everything) |

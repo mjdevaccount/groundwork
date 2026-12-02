@@ -67,7 +67,10 @@ def _vars(layout: Layout, sets: list[str] | None) -> Vars:
 
 def _render(layout: Layout, a: argparse.Namespace, out: Out) -> int:
     have = {h for h in a.have.split(",") if h} if a.have is not None else None
-    got = render.render_client(checked_index(layout), a.client, _vars(layout, a.set), a.server, have)
+    try:
+        got = render.render_client(checked_index(layout), a.client, _vars(layout, a.set), a.server, have)
+    except Refused as exc:  # a script reads render's stdout: its stderr carries the reason alone
+        raise Refused(str(exc), bare=True) from None
     out(json.dumps(got[a.server] if a.server else got, indent=2))
     return EXIT_CLEAN
 
@@ -202,12 +205,26 @@ def main(
     return commands[a.cmd]()
 
 
+def _tolerant_streams() -> None:
+    # a message the console cannot encode (a cp1252 console, a non-Latin path) must not turn the
+    # exit code it reports into another one: print it escaped instead of raising
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            reconfigure(errors="backslashreplace")
+
+
 def guarded(fn: Callable[[], int], name: str = "mcp-catalog") -> int:
-    """`fn()`'s exit code, with `Refused` -> 1 and `Blind` or a crash -> 2 (a crash never exits 0 or 1)."""
+    """`fn()`'s exit code, with `Refused` -> 1 and `Blind` or a crash -> 2 (a crash never exits 0 or 1).
+
+    A `Refused(bare=True)` prints its message alone on stderr. stdout and stderr are reconfigured to
+    escape what they cannot encode, so printing the outcome can never change it.
+    """
+    _tolerant_streams()
     try:
         return fn()
     except Refused as exc:
-        print(f"{name}: REFUSED (nothing written) -- {exc}", file=sys.stderr)
+        print(str(exc) if exc.bare else f"{name}: REFUSED (nothing written) -- {exc}", file=sys.stderr)
         return EXIT_FINDINGS
     except Blind as exc:
         print(f"{name}: DID NOT FINISH LOOKING -- {exc}")

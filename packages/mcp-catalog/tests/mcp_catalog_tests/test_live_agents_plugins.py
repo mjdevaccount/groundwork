@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from mcp_catalog import agents
+from mcp_catalog import agents, run
 from mcp_catalog.catalog import Index, load_catalog
 from mcp_catalog.errors import Blind
 from mcp_catalog.layout import DEFAULT_AGENT_MARK
@@ -226,6 +226,15 @@ class TestInstalledAndProbe:
         raw = (repo.root / "agents" / "beta.md").read_text(encoding="utf-8")
         (agents_dir / "beta.md").write_text(raw, encoding="utf-8")
         assert repo.keys(live) == ["installed-drift beta"]  # type: ignore[arg-type]
+        assert not repo.found(live)[0].message.endswith(")")  # type: ignore[arg-type]
+        toml = repo.root / "mcp-catalog.toml"
+        toml.write_text(
+            'install_hint = "scripts/install-agents"\n' + toml.read_text(encoding="utf-8"), encoding="utf-8"
+        )
+        (agents_dir / "alpha.md").unlink()
+        msgs = [f.message for f in repo.found(live)]  # type: ignore[arg-type]
+        assert len(msgs) == 2
+        assert all(m.endswith(" (scripts/install-agents)") for m in msgs)
 
     @pytest.mark.parametrize(
         ("mode", "want"),
@@ -269,3 +278,15 @@ class TestInstalledAndProbe:
         cat["servers"]["weather"]["clients"] = {"claude_code": {"type": "http", "url": "https://w.example.com/mcp"}}
         repo.write(cat=cat)
         assert repo.keys(self._live(ws, None, probe=True)) == []  # type: ignore[arg-type]
+        notes: list[str] = []
+        assert run.run(repo.layout(), self._live(ws, None, probe=True), repo.vars(), notes=notes) == []  # type: ignore[arg-type]
+        assert notes == ["probe: skipped beta/weather (http: only stdio inline servers are started)"]
+
+    def test_no_probe_is_said_never_silent(self, repo: Repo, ws: Workstation) -> None:
+        repo.write(cat=_agent_cat())
+        notes: list[str] = []
+        run.run(repo.layout(), self._live(ws, None, probe=False), repo.vars(), notes=notes)  # type: ignore[arg-type]
+        assert notes == [run.PROBE_NOT_RUN]
+        notes.clear()
+        run.run(repo.layout(), self._live(ws, None, probe=True), repo.vars(), notes=notes)  # type: ignore[arg-type]
+        assert notes == []
