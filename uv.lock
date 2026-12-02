@@ -3108,7 +3108,7 @@ wheels = [
 
 [[package]]
 name = "platform-kit"
-version = "0.20.1"
+version = "0.21.0"
 source = { editable = "packages/platform-kit" }
 dependencies = [
     { name = "tzdata", marker = "sys_platform == 'win32'" },

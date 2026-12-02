@@ -6,6 +6,34 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.21.0]
+
+### Added
+
+- `daemon.cadence` (standard library): `every()`, the async cadence loop (a callable interval is
+  re-read each round; a raising body is a warning line with its stack and the rhythm is kept;
+  the body may return `Next.AGAIN` or `Next.STOP`; `sleep_first` for a flusher); `coalesced()`,
+  the wake-driven loop (run, wait for a wake at most `floor_s`, throttle, so a burst of wakes is
+  one run, and a wake during a run is kept for the next round); `WakeFanout`, per-key wake events
+  with one own event per consumer loop (a shared event let one loop's `clear()` eat another's
+  wake); `EventLog`, the structlog-style logger protocol.
+- `daemon.wake` (extra `[daemon]`): `pg_listen_forever()` and `nats_wake_forever()`, a LISTEN or
+  a NATS subscription held for process life whose only job is to wake something. A `SELECT 1` /
+  `flush` keepalive detects a half-open link, any error reconnects `retry_s` later, the
+  connection is closed on every exit including cancellation, and `on_state` follows the
+  connection for a gauge. The connection factory is the caller's, already bound to its address
+  and session settings: the module imports neither driver.
+- `daemon.producers` (standard library): `SharedProducers`, a compute-once cache of live values.
+  N readers of a key share ONE background producer that rebuilds on its cadence; a fresh key's
+  first read waits up to `first_wait_s` for the first build; a producer no reader touched for
+  `idle_ttl_s` retires itself. `stats()` counts running producers, builds that raised (the last
+  value is kept) and builds that returned None, for a caller to render as counters.
+
+### Changed
+
+- `daemon.loop.EventLog` is now `daemon.cadence.EventLog`, re-exported from `daemon.loop` under
+  the same name.
+
 ## [0.20.1]
 
 ### Fixed
