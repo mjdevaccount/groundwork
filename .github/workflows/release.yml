@@ -52,7 +52,7 @@ jobs:
         with:
           download-from-astral-mirror: false
           # renovate: datasource=github-releases depName=astral-sh/uv
-          version: "0.13.10"   # exact = no manifest fetch; a tool-cache hit = no network
+          version: "0.13.12"   # exact = no manifest fetch; a tool-cache hit = no network
           enable-cache: false # a release builds from a clean resolve, never a shared cache
       - name: tag names a package at its version
         id: tag
