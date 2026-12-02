@@ -1,0 +1,11 @@
+{
+  "type": "http",
+  "url": "https://weather.example.com/mcp",
+  "headers": [
+    "Authorization"
+  ],
+  "env": [
+    "WEATHER_API_KEY"
+  ],
+  "env_optional": []
+}

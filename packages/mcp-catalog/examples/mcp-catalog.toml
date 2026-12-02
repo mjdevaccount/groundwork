@@ -1,0 +1,9 @@
+# A worked repository: the catalog, its baseline, the agent charters and the hook scripts that
+# name tools. Every name here is made up.
+catalog = "catalog.yaml"
+baseline = "catalog.baseline"
+charters = "agents/MANIFEST.json"
+hooks = ["hooks/*.py"]
+
+[vars]
+tools_root = "{repo_root}/tools"
