@@ -41,6 +41,7 @@ DECLARED: dict[str | None, set[str]] = {
     "daemon": {"tenacity"},
     "windmill": {"pyyaml", "croniter"},
     "http": {"httpx"},
+    "auth": {"pyjwt", "httpx"},
     "otel": {
         "opentelemetry-api",
         "opentelemetry-sdk",
@@ -58,6 +59,7 @@ MODULE_EXTRA: dict[str, str] = {
     "notify/ledger": "sql",
     "watch/state": "sql",
     "config/": "config",
+    "service/auth/jwks": "auth",
     "service/": "service",
     "plugins": "plugins",
     "packs": "packs",
@@ -92,6 +94,7 @@ ROOT_DIST: dict[str, str] = {
     "yaml": "pyyaml",
     "tenacity": "tenacity",
     "httpx": "httpx",
+    "jwt": "pyjwt",
     "croniter": "croniter",
     # A namespace root shared by every OpenTelemetry distribution: granted through the API, which
     # each of [otel]'s distributions installs (the metadata test pins the exact set).
