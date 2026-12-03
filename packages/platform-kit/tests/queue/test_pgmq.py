@@ -70,8 +70,11 @@ async def test_the_counter_function_name_is_validated() -> None:
         await queue_metrics(_Session(), dead_letter_fn="dead; DROP TABLE x")
     with pytest.raises(ValueError, match="dead-letter function"):
         dead_letter_ddl("Counts")
-    assert "SECURITY DEFINER" not in dead_letter_ddl("app.dead")
-    assert "SET search_path = pg_catalog, pg_temp" in dead_letter_ddl("app.dead", security_definer=True)
+    (plain,) = dead_letter_ddl("app.dead", default_window=dt.timedelta(hours=1))
+    assert "SECURITY DEFINER" not in plain and "DEFAULT interval '3600 seconds'" in plain
+    create, revoke = dead_letter_ddl("app.dead", security_definer=True)
+    assert "SET search_path = pg_catalog, pg_temp" in create and "DEFAULT interval '172800 seconds'" in create
+    assert revoke == "REVOKE EXECUTE ON FUNCTION app.dead(interval) FROM PUBLIC"
     assert dt.timedelta(hours=48) == DEAD_LETTER_WINDOW
 
 
@@ -138,7 +141,8 @@ async def test_a_send_in_a_rolled_back_transaction_never_lands() -> None:
 async def test_every_queue_reports_without_wiring_and_dead_letters_count_inside_the_window() -> None:
     async with _queues(2) as (maker, schema, (busy, idle)):
         async with maker() as s:
-            await s.execute(text(dead_letter_ddl(f"{schema}.dead", security_definer=True)))
+            for stmt in dead_letter_ddl(f"{schema}.dead", security_definer=True):
+                await s.execute(text(stmt))
             q = PgmqQueue(s)
             gone = await q.send(busy, {"n": 1})
             await q.send(busy, {"n": 2})
@@ -147,6 +151,10 @@ async def test_every_queue_reports_without_wiring_and_dead_letters_count_inside_
 
             plain = {m.queue_name: m for m in await queue_metrics(s)}
             counted = {m.queue_name: m for m in await queue_metrics(s, dead_letter_fn=f"{schema}.dead")}
+            no_arg = (await s.execute(text(f"SELECT count(*) FROM {schema}.dead()"))).scalar()
+            public = (
+                await s.execute(text(f"SELECT has_function_privilege('public', '{schema}.dead(interval)', 'EXECUTE')"))
+            ).scalar()
             ancient = await queue_metrics(
                 s, dead_letter_fn=f"{schema}.dead", dead_letter_window=dt.timedelta(microseconds=0)
             )
@@ -161,6 +169,7 @@ async def test_every_queue_reports_without_wiring_and_dead_letters_count_inside_
         assert plain[busy].oldest_age_s is not None and plain[idle].oldest_age_s is None
         assert plain[idle].depth == 0 and plain[idle].dead_letter is None
         assert counted[busy].dead_letter == 1 and counted[idle].dead_letter == 0
+        assert no_arg is not None and no_arg >= 2 and public is False  # the default answers; PUBLIC revoked
         assert {m.queue_name: m.dead_letter for m in ancient if m.queue_name in (busy, idle)} == {busy: 0, idle: 0}
         names = [m.queue_name for m in await _all(maker)]
         assert names == sorted(names)
@@ -170,7 +179,8 @@ async def test_a_queue_whose_archive_table_is_gone_counts_zero() -> None:
     """The counter's `undefined_table` arm: a listed queue with no archive table is 0, not an error."""
     async with _queues(1) as (maker, schema, (name,)):
         async with maker() as s:
-            await s.execute(text(dead_letter_ddl(f"{schema}.dead")))
+            for stmt in dead_letter_ddl(f"{schema}.dead"):
+                await s.execute(text(stmt))
             await s.execute(text(f"DROP TABLE pgmq.a_{name}"))
             got = {m.queue_name: m.dead_letter for m in await queue_metrics(s, dead_letter_fn=f"{schema}.dead")}
             await s.rollback()

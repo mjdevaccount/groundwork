@@ -4,7 +4,7 @@
     queue_metrics(session, ...) one row per queue from `pgmq.metrics_all()`, plus a recent
                                 dead-letter count when the caller names a counter function
     QueueMetrics                that row, frozen
-    dead_letter_ddl(name)       the counter function `queue_metrics` reads, for a migration or a test
+    dead_letter_ddl(name)       the statements creating the counter `queue_metrics` reads (a migration, a test)
 
 THE SESSION IS THE CALLER'S and nothing here commits. That is the point: a handler that deletes a
 message and sends the next stage's message on ONE session gets the transactional outbox for free
@@ -186,16 +186,28 @@ async def queue_metrics(
     return out
 
 
-def dead_letter_ddl(name: str, *, security_definer: bool = False) -> str:
-    """CREATE OR REPLACE for the counter `queue_metrics(dead_letter_fn=name)` reads.
+def dead_letter_ddl(
+    name: str, *, security_definer: bool = False, default_window: dt.timedelta = DEAD_LETTER_WINDOW
+) -> list[str]:
+    """The statements that create the counter `queue_metrics(dead_letter_fn=name)` reads, in order.
 
-    `security_definer=True` runs it as its owner with a pinned search_path, so a read-only role
-    (an exporter, say) can be granted EXECUTE and read per-queue COUNTS with no grant on the pgmq
-    schema, and a queue created later needs no new grant. EXECUTE grants are the caller's."""
+    The window argument carries a DEFAULT (`default_window`), so a no-argument call answers too and
+    `CREATE OR REPLACE` over a counter that already has a default succeeds (Postgres refuses to
+    remove one). `security_definer=True` runs it as its owner with a pinned search_path, so a
+    read-only role (an exporter, say) can be granted EXECUTE and read per-queue COUNTS with no grant
+    on the pgmq schema, and a queue created later needs no new grant; EXECUTE is then revoked from
+    PUBLIC (a definer function is callable by every role otherwise). Grants to named roles are the
+    caller's.
+
+    A queue whose archive table is missing counts 0, as one the function does not list does in
+    `queue_metrics`: on pgmq releases that create the archive table lazily that is "never archived".
+    On releases that create both tables together a missing one was dropped, which this cannot tell
+    apart; a consumer who needs that distinction counts the queues itself."""
     fn = qualified(name, "dead-letter function")
+    secs = int(default_window.total_seconds())
     definer = "SECURITY DEFINER\nSET search_path = pg_catalog, pg_temp\n" if security_definer else ""
-    return f"""
-CREATE OR REPLACE FUNCTION {fn}(p_window interval)
+    create = f"""
+CREATE OR REPLACE FUNCTION {fn}(p_window interval DEFAULT interval '{secs} seconds')
 RETURNS TABLE(queue_name text, recent_dead bigint)
 LANGUAGE plpgsql
 STABLE
@@ -215,3 +227,6 @@ BEGIN
   END LOOP;
 END $$
 """
+    if not security_definer:
+        return [create]
+    return [create, f"REVOKE EXECUTE ON FUNCTION {fn}(interval) FROM PUBLIC"]

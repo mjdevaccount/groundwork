@@ -22,11 +22,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
     is tracked the moment it exists. pgmq keeps no dead-letter count; with `dead_letter_fn` named,
     each row carries the archives inside `dead_letter_window` (default 48h), else `dead_letter` is
     None. `QueueMetrics` is frozen.
-  - `dead_letter_ddl(name, security_definer=)`: that counter function. It loops
+  - `dead_letter_ddl(name, security_definer=, default_window=)`: the statements creating that
+    counter function (the window argument has a default, so `CREATE OR REPLACE` over a counter that
+    already has one succeeds; a definer counter is revoked from PUBLIC). It loops
     `pgmq.list_queues()`, so a queue created later is counted with no new grant.
 - The `pgmq` client is a DEV dependency only: the suite installs pgmq SQL-only from the script it
-  ships. It is not the runtime client: constructing one reads connection settings from the
-  environment and it owns its own engine, where this module takes the caller's session.
+  ships. It is not the runtime client: constructing one reads `DATABASE_URL` / `PG_*` from the
+  environment, its `init()` runs `CREATE EXTENSION` unless told not to (a health read must not be able
+  to run DDL), `send` answers `-1` when no row comes back, it keeps no dead-letter count, and it
+  would add psycopg and orjson to `[sql]` for seven one-statement calls.
 
 ## [0.24.0]
 
