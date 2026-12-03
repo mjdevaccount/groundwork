@@ -47,7 +47,7 @@ mcp-catalog check                    # the repository's own files
 mcp-catalog check --live             # plus this machine's client configs
 mcp-catalog render --client claude_code --server notes
 mcp-catalog render-gateway --server notes
-mcp-catalog usage --projects ~/.claude/projects --days 30
+mcp-catalog usage --projects ~/.claude/projects --days 30 --cache usage-cache.json
 mcp-catalog usage --projects ~/.claude/projects --days 30 --toolsearch --toolsearch-cache ts-cache.json --toolsearch-budget 120
 ```
 
