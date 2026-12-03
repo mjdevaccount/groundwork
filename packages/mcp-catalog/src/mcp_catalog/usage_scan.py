@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 
 if TYPE_CHECKING:
     import pathlib
+    from collections.abc import Iterable
 
 #: Tools whose `is_error` means "exited nonzero" -- often deliberate, so never judged a failure.
 SHELL_TOOLS = frozenset({"Bash", "PowerShell", "BashOutput", "KillShell"})
@@ -228,23 +229,32 @@ class _Pass:
         return used
 
 
-def _records(path: pathlib.Path) -> list[dict[str, Any]]:
+#: A transcript line is decoded only when it holds one of these (a tool call, its result, a served-tools delta).
+MARKERS = (b'"tool_use"', b'"tool_result"', b'"deferred_tools_delta"')
+
+
+def parse_records(lines: Iterable[bytes], markers: tuple[bytes, ...] = MARKERS) -> list[dict[str, Any]]:
+    """The timestamped JSON records among `lines` that hold one of `markers`; a bad line is skipped."""
     out: list[dict[str, Any]] = []
+    for line in lines:  # bytes: only a line that passes the substring filter is decoded
+        if not any(m in line for m in markers):
+            continue
+        try:
+            rec = json.loads(line.decode("utf-8", errors="replace"))
+        except ValueError:  # a truncated tail is not a crash
+            continue
+        if isinstance(rec, dict) and rec.get("timestamp"):
+            out.append(rec)
+    return out
+
+
+def _records(path: pathlib.Path) -> list[dict[str, Any]]:
     try:
         fh = path.open("rb")
     except OSError:
-        return out
+        return []
     with fh:
-        for line in fh:  # bytes: only a line that passes the substring filter is decoded
-            if b'"tool_use"' not in line and b'"tool_result"' not in line and b'"deferred_tools_delta"' not in line:
-                continue
-            try:
-                rec = json.loads(line.decode("utf-8", errors="replace"))
-            except ValueError:  # a truncated tail is not a crash
-                continue
-            if isinstance(rec, dict) and rec.get("timestamp"):
-                out.append(rec)
-    return out
+        return parse_records(fh)
 
 
 def scan(

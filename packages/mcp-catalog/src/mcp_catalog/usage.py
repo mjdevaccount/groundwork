@@ -21,6 +21,7 @@ import sys
 from collections import Counter, defaultdict
 from typing import TYPE_CHECKING, Any
 
+from mcp_catalog import toolsearch
 from mcp_catalog.catalog import Json, load_catalog
 from mcp_catalog.clients import user_desktop_config
 from mcp_catalog.errors import EXIT_BLIND, EXIT_CLEAN, EXIT_FINDINGS, Blind
@@ -285,6 +286,12 @@ def add_arguments(p: argparse.ArgumentParser) -> None:
     p.add_argument("--tool-days", type=int, default=90)
     p.add_argument("--per-tool", action="store_true")
     p.add_argument("--json", action="store_true", help="print findings and the report as JSON")
+    ts = p.add_argument_group("ToolSearch meter (mcp_catalog.toolsearch)")
+    ts.add_argument("--toolsearch", action="store_true", help="also meter deferred-tool searches (days window)")
+    ts.add_argument("--toolsearch-cache", type=pathlib.Path, help="per-file cache (unchanged files are not re-read)")
+    ts.add_argument("--toolsearch-budget", type=float, help="seconds of reading; the rest is left pending")
+    ts.add_argument("--toolsearch-miss-max", type=float, help="keyword miss rate above this is a finding")
+    ts.add_argument("--toolsearch-unused-max", type=float, help="select: loads never called above this is a finding")
 
 
 def main(a: argparse.Namespace, out: Callable[[str], None] = print) -> int:
@@ -309,8 +316,17 @@ def main(a: argparse.Namespace, out: Callable[[str], None] = print) -> int:
     findings, report = assess(
         sc, roster, cfg_errors, tiers, status, days=a.days, tool_days=a.tool_days, aliases=aliases
     )
+    ts = None
+    if getattr(a, "toolsearch", False):
+        ts = toolsearch.measure(a.projects, a.days, cache_path=a.toolsearch_cache, budget_s=a.toolsearch_budget)
+        findings += toolsearch.judge(ts, miss_rate_max=a.toolsearch_miss_max, unused_rate_max=a.toolsearch_unused_max)
     if a.json:
-        out(json.dumps(json_report(sc, report, findings, cfg_status, days=a.days), indent=1))
+        doc = json_report(sc, report, findings, cfg_status, days=a.days)
+        if ts is not None:
+            doc["toolsearch"] = ts
+        out(json.dumps(doc, indent=1))
     else:
         print_report(sc, report, findings, cfg_status, days=a.days, per_tool=a.per_tool, out=out)
+        if ts is not None:
+            toolsearch.print_report(ts, out)
     return EXIT_FINDINGS if findings else EXIT_CLEAN

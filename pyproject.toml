@@ -389,8 +389,8 @@ containers = ["mcp_catalog"]
 layers = [
     "cli",
     "run | usage",
-    "rules | plugins | gateway",
-    "agents | clients | usage_report",
+    "rules | plugins | gateway | toolsearch",
+    "agents | clients | usage_report | toolsearch_scan",
     "render | baseline | usage_scan",
     "catalog | layout",
     "errors",

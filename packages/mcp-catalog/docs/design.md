@@ -33,8 +33,8 @@ configs, plugin matchers, a gateway's served profile).
 |---|---|---|
 | entry | `cli` | the `mcp-catalog` command and `main(argv, *, root, probe, extra, out, stdin)` |
 | composition | `run`, `usage` | `run.check` runs every check and judges the baseline; `usage` meters transcripts |
-| checks | `rules`, `plugins`, `gateway` | charters, hooks, C# sources, conventions; plugin matchers; gateway profiles |
-| readers | `agents`, `clients`, `usage_report` | charter frontmatter and render; live client configs; the usage table and JSON |
+| checks | `rules`, `plugins`, `gateway`, `toolsearch` | charters, hooks, C# sources, conventions; plugin matchers; gateway profiles; the ToolSearch counts and findings |
+| readers | `agents`, `clients`, `usage_report`, `toolsearch_scan` | charter frontmatter and render; live client configs; the usage table and JSON; each search's outcome, cached per file |
 | renders | `render`, `baseline`, `usage_scan` | catalog to configs; the baseline file; transcript scan |
 | inputs | `catalog`, `layout` | load + schema + `Index`; `mcp-catalog.toml` and placeholder vars |
 | floor | `errors` | `Finding`, `Blind`, `Refused`, the exit codes |
@@ -67,6 +67,7 @@ configs, plugin matchers, a gateway's served profile).
 | a finding is accepted and forgotten | the baseline | the baseline is shrink-only; stale lines are reported; `--against REF` refuses growth |
 | a gateway serves a tool nobody reviewed | the remote client | `gateway-extra` / `gateway-missing` findings, and a server with no live tool refuses to render (a route with no rules serves everything) |
 | a tool nobody calls stays loaded | every session's context | `usage` judges calls against each tool's tier |
+| a deferred-tool search finds nothing, or the wrong tool | the session (a search that matches nothing returns success) | `usage --toolsearch` classifies every search by what the transcript does next; the report carries its own `complete`, `pending` and `newest`, so a consumer can tell a partial or stale meter from a clean one |
 
 The exit code is the contract a scheduler reads: 0 clean, 1 findings (or a refused write, nothing
 written), 2 did not finish looking.
