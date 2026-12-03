@@ -20,33 +20,42 @@ shared directory, which cannot span hosts or containers.
   series_key         the row's key: (daemon, name, labels as sorted JSON)
   LabelCounter       a counter per (role, label value) over a CLOSED value set
   Increments         running total -> increment, reserved before a write and given back if it fails
+  exposition_line    one Prometheus text-exposition line, labels sorted and escaped, NaN spelled
+  render_rows        the store's rows as exposition text: one `# TYPE` per family (counter or gauge),
+                     an optional derived age per daemon, and a COUNT of the rows it could not render
 
-Standard library only. The store, its SQL and its driver are the caller's.
+Standard library only. The store and its statements are `platform_kit.daemon.gauge_store`; the
+driver is the caller's.
 """
 
 from __future__ import annotations
 
 import dataclasses
+import datetime as dt
 import json
+import math
 import re
 import threading
 from collections import Counter
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Any, Final
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Callable, Iterable, Mapping
 
 __all__ = [
     "COUNTER_SUFFIX",
     "LABEL_RE",
     "NAME_RE",
+    "AgeSeries",
     "Gauge",
     "Increments",
     "LabelCounter",
     "SeriesKey",
     "Total",
+    "exposition_line",
     "is_counter",
+    "render_rows",
     "series_key",
     "shape_error",
     "split_renderable",
@@ -214,3 +223,91 @@ class Increments:
         """Nothing landed: a fresh process, which is also what a restart looks like to the row."""
         with self._lock:
             self._landed.clear()
+
+
+# -- the text exposition ---------------------------------------------------------------------------
+@dataclass(frozen=True)
+class AgeSeries:
+    """The derived per-daemon age `render_rows` appends: `name{daemon} = now - newest observed_at`.
+
+    It is what tells a daemon that STOPPED writing from one that writes "blocked": its readings keep
+    their last values, but its age grows. `help` is the `# HELP` text, the caller's words.
+    """
+
+    name: str
+    help: str
+
+
+def _escape(v: object) -> str:
+    return str(v).replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+
+
+def exposition_line(name: str, labels: Mapping[str, object], value: float) -> str:
+    """One exposition line: labels sorted by key and escaped; NaN spelled `NaN` (repr gives `nan`)."""
+    val = "NaN" if math.isnan(value) else repr(value)
+    if not labels:
+        return f"{name} {val}"
+    body = ",".join(f'{k}="{_escape(v)}"' for k, v in sorted(labels.items()))
+    return f"{name}{{{body}}} {val}"
+
+
+def _row_line(row: Mapping[str, Any]) -> tuple[str, str, dt.datetime]:
+    """(line, daemon, observed_at) for one store row, or raise; the caller counts the raise."""
+    name, daemon = str(row["name"]), str(row["daemon"])
+    labels = row.get("labels") or {}
+    if isinstance(labels, str):  # jsonb decoded by one driver, JSON text from another
+        labels = json.loads(labels)
+    if (why := shape_error(daemon, name, labels)) is not None:
+        raise ValueError(why)
+    value = float("nan") if row["value"] is None else float(row["value"])  # NULL = observed, unknown
+    at = row["observed_at"]
+    if not isinstance(at, dt.datetime):
+        raise TypeError(f"observed_at is not a timestamp on {name}")
+    return exposition_line(name, {"daemon": daemon, **labels}, value), daemon, at
+
+
+def render_rows(
+    rows: Iterable[Mapping[str, Any]],
+    *,
+    now: dt.datetime | None = None,
+    live: Iterable[Mapping[str, Any]] = (),
+    age: AgeSeries | None = None,
+    on_error: Callable[[Mapping[str, Any], Exception], None] | None = None,
+) -> tuple[list[str], int]:
+    """-> (exposition lines, how many rows could not be rendered). Pure: no I/O, no module state.
+
+    A row is a mapping with `daemon`, `name`, `labels` (a dict, or its JSON text), `value` (None
+    renders NaN) and `observed_at` (an aware datetime); `daemon` renders as the `daemon` label.
+    Families are sorted by name, each with one `# TYPE` (`counter` for a `_total` name), its lines
+    in row order. A row that cannot render is COUNTED and handed to `on_error`, never dropped
+    silently: a series nobody can see is one no rule over it can fire on.
+
+    `live` rows are the rendering process's OWN readings, same shape: they join their families but
+    never the age, which they would hold at zero. `age` set: after the families, the derived age
+    of each daemon's newest stored row, sorted by daemon, rounded to 0.1s.
+    """
+    at_now = now or dt.datetime.now(dt.UTC)
+    seen: dict[str, list[str]] = {}
+    newest: dict[str, dt.datetime] = {}
+    errors = 0
+    for row, is_live in [*((r, False) for r in rows), *((r, True) for r in live)]:
+        try:
+            line, daemon, at = _row_line(row)
+        except Exception as exc:  # every failure is the same outcome: counted, reported
+            errors += 1
+            if on_error is not None:
+                on_error(row, exc)
+            continue
+        seen.setdefault(str(row["name"]), []).append(line)
+        if not is_live and (daemon not in newest or at > newest[daemon]):
+            newest[daemon] = at
+    out: list[str] = []
+    for name in sorted(seen):
+        out += [f"# TYPE {name} {'counter' if is_counter(name) else 'gauge'}", *seen[name]]
+    if age is not None and newest:
+        out += [f"# HELP {age.name} {age.help}", f"# TYPE {age.name} gauge"]
+        out += [
+            exposition_line(age.name, {"daemon": d}, round((at_now - at).total_seconds(), 1))
+            for d, at in sorted(newest.items())
+        ]
+    return out, errors

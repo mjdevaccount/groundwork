@@ -6,7 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
-## [0.28.0]
+## [0.29.0]
 
 ### Added
 
@@ -28,6 +28,34 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
     (capped, so not a table size), one `EXISTS` per column (none under the floor), the undeclared-producer
     EXISTS (a NULL producer counts as undeclared), the reopened read bound at `day_end(last_day)` (default:
     the next UTC midnight). Table names pass `sqlkit.qualified`; columns are quoted; values are bound.
+
+## [0.28.0]
+
+### Added
+
+- `daemon.gauge_store`: the gauge store's statements for a caller-named `schema.table` (validated,
+  it is interpolated), every one rendered in `named` (`:x`) or `pyformat` (`%(x)s`) binds from ONE
+  template so a loop's writer and a thread's writer cannot drift: SET a gauge row, ADD an increment
+  to a `_total` row (a NULL on either side keeps the other, never 0), retire one series, prune rows
+  observed before a cutoff, read every row, and the transaction-scoped (`SET LOCAL`) statement and
+  lock timeouts a transaction-pooling proxy accepts where a startup `options=` is refused.
+  `GaugeStore` (sync) and `AsyncGaugeStore` run them through the caller's executor, a
+  `(sql, params) -> rows` callable or its async twin, so the library imports no driver; a row the
+  exposition could not render is refused before any statement runs. `ddl(table)` is the shape.
+- `daemon.gauge_publish.GaugePublisher`: one process's writes into that store. A `Total` lands as
+  the increment since its last landed write (reserved first, given back when the transaction does
+  not commit, CancelledError included); every series the process wrote is re-vouched with its last
+  value at least every `vouch_s`, so an event-written series never ages into a prune; `retire=`
+  deletes a moved series in the same transaction and forgets it; one unrenderable series is left
+  out and the rest land. `write` never raises; `write_sync` raises for its caller to judge.
+  `PublishHooks` carry `refused` (first per reason), `failed` (first per streak), `recovered` and
+  `retired`. Standard library.
+- `daemon.gauge_session` (`[sql]`): `session_execute`, `SessionTxn`, `session_store` and
+  `session_unit` put the store and the publisher on an async SQLAlchemy session.
+- `daemon.gauges.render_rows()` and `exposition_line()`: the store's rows as Prometheus text, one
+  `# TYPE` per family (`counter` for a `_total` name), the caller's live rows joining their families
+  but never the age, an optional derived per-daemon age (`AgeSeries`, the name and HELP the
+  caller's), and every row that cannot render COUNTED and handed to `on_error`, never dropped.
 
 ## [0.27.0]
 
