@@ -6,6 +6,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.22.0]
+
+### Added
+
+- `daemon.loop_lag` (standard library): `LoopLagMonitor`, an asyncio event-loop lag sampler. A
+  task sleeps `interval_s` and records how late it woke: the last lag, a rolling maximum over
+  `window_s`, the stalls (a lag of at least `stall_s`) and the stalled seconds, read by
+  `snapshot()` and turned into `daemon.gauges` readings by `LagSnapshot.gauges(prefix)` (lags are
+  None before the first sample and after a stopped sampler's window, never 0; `running` says
+  whether a sampler is live). A watcher thread notices an overdue sampler and captures, while the
+  loop is still held, the loop thread's innermost frames (source lines read afterwards, on the
+  loop, so the capture never waits on the held GIL per file) and the work in flight; `on_stall`
+  receives a `Stall` with the measured lag, the in-flight labels newest first and the stack. A
+  raising hook is counted and logged once. `track(label)` marks work in flight;
+  `LagTrackingMiddleware` is a pure ASGI middleware that tracks every http and websocket request.
+
 ## [0.21.0]
 
 ### Added
