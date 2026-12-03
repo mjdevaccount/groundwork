@@ -301,7 +301,7 @@ class TestEdges:
         def refuse(src: str, dst: object) -> None:
             raise PermissionError(dst)
 
-        monkeypatch.setattr(toolsearch_scan.os, "replace", refuse)
+        monkeypatch.setattr("mcp_catalog.toolsearch_scan.os.replace", refuse)
         with pytest.raises(PermissionError):
             toolsearch_scan._save_cache(tmp_path / "c" / "ts.json", {})
         assert list((tmp_path / "c").iterdir()) == []
