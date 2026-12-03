@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import math
+
 import pytest
 
-from market_ports.vwap import session_vwap, typical_volume, vwap_series
+from market_ports.vwap import session_vwap, typical_volume, vwap_series, vwap_sigma_series
 
 
 def _b(h: float, lo: float, c: float, v: float | None) -> dict[str, float | None]:
@@ -48,3 +50,27 @@ def test_running_series_is_point_in_time_and_ends_at_the_session_value() -> None
     assert vw[1] == pytest.approx(100.0)
     assert vw[2] == pytest.approx(session_vwap(bars)[0])
     assert vw[:2] == vwap_series(bars[:2])  # a prefix only: no look-ahead
+
+
+def test_sigma_is_the_volume_weighted_std_of_typical_price_about_the_running_vwap() -> None:
+    bars = [_b(101, 99, 100, 10), _b(103, 101, 102, 30)]  # typical 100 (w10) and 102 (w30)
+    sig = vwap_sigma_series(bars, vwap_series(bars))
+    assert sig[0] == pytest.approx(0.0)
+    mean = (100 * 10 + 102 * 30) / 40
+    assert sig[1] == pytest.approx(math.sqrt((10 * (100 - mean) ** 2 + 30 * (102 - mean) ** 2) / 40))
+
+
+def test_sigma_withholds_until_volume_and_where_the_vwap_is_missing() -> None:
+    bars = [_b(101, 99, 100, None), _b(101, 99, 100, 0), _b(103, 101, 102, 10), _b(103, 101, 102, 10)]
+    vw = vwap_series(bars)
+    assert vwap_sigma_series(bars, vw)[:2] == [None, None]  # no positive volume yet
+    assert vwap_sigma_series(bars, [None, None, None, 102.0]) == [None, None, None, pytest.approx(0.0)]
+    assert vwap_sigma_series(bars, vw[:3])[3] is None  # an entry past the vwaps' end reads as None
+
+
+def test_sigma_is_point_in_time_and_never_negative() -> None:
+    bars = [_b(100.0000001, 100.0000001, 100.0000001, 1e9)] * 3
+    sig = vwap_sigma_series(bars, vwap_series(bars))
+    assert all(s is not None and s >= 0.0 for s in sig)  # cancellation is clamped, never sqrt(<0)
+    more = [*bars, _b(120, 80, 100, 5)]
+    assert vwap_sigma_series(more, vwap_series(more))[:3] == sig

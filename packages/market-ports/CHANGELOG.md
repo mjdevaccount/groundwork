@@ -6,6 +6,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.20.0]
+
+### Added
+
+- `market_ports.labels.invalidation` (re-exported from `market_ports.labels`): a directional read's
+  kill rule, stdlib only.
+  - `Invalidation(level, margin, kill_side, deadline=None)`, frozen. `validate()` is the grammar:
+    a finite level, a finite non-negative margin, `kill_side` in `KillSide` (`above` / `below`), a
+    timezone-aware deadline, checked in that order. A `bool` is not a number.
+  - `InvalidationError(MarketPortsError, ValueError)`; `reason` names the first missing piece
+    (`lacks a concrete level`, `lacks a concrete margin`, `lacks kill_side`, `lacks the clock`,
+    `has an unreadable clock`, `has a naive clock`) and the message is `invalidation <reason>`.
+  - `kill_price` (`level - margin` below, `level + margin` above); `crossed(price)` is the price
+    leg, strictly beyond the kill price; `expired(at)` is at or after the deadline;
+    `breached(price, at)` is crossed and not expired.
+  - `Invalidation.from_mapping(clause, *, deadline_key="deadline")` reads `level`, `margin`,
+    `kill_side` and the deadline (a datetime or an ISO-8601 string) and validates them;
+    `deadline_key=None` reads the price leg only.
+- `market_ports.vwap.vwap_sigma_series(bars, vwaps)`: the running volume-weighted standard
+  deviation of the typical price about a caller-passed running VWAP, point-in-time; None until a
+  positive volume is seen or where the VWAP is None.
+
 ## [0.19.0]
 
 ### Changed
