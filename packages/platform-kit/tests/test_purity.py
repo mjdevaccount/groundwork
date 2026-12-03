@@ -80,6 +80,7 @@ MODULE_EXTRA: dict[str, str] = {
     "daemon/loop": "daemon",
     "daemon/wake": "daemon",
     "daemon/contention": "daemon",
+    "daemon/gauge_session": "sql",
     "windmill/tree": "windmill",
     "windmill/sql_yaml": "windmill",
     "windmill/cron": "windmill",
@@ -138,6 +139,7 @@ _CORE_PROBE = ["platform_kit", "platform_kit.registry", "platform_kit.stamp", "p
                "platform_kit.jobs.judge", "platform_kit.testing.jobs",
                "platform_kit.daemon", "platform_kit.daemon.heartbeat", "platform_kit.daemon.requeue",
                "platform_kit.daemon.lock", "platform_kit.daemon.gauges", "platform_kit.io",
+               "platform_kit.daemon.gauge_store", "platform_kit.daemon.gauge_publish",
                "platform_kit.daemon.cadence", "platform_kit.daemon.producers", "platform_kit.daemon.loop_lag",
                "platform_kit.windmill.shed"]  # fmt: skip
 
