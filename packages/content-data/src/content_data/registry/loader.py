@@ -2,12 +2,12 @@
 
     read(path)            the YAML as plain data: a mapping, no anchors/aliases, a known
                           `schema_version` (checked first, with its own message)
-    load(path, ...)       discover plugins, build the kind union over the domain's model, validate,
+    load(path, ...)       collect the kinds, build the kind union over the domain's model, validate,
                           resolve every pack ref, and build one lane spec per entry -> `Loaded`
 
 DOMAIN-NEUTRAL. The loader knows no domain: the caller passes, at its composition root, the file,
 the domain's source model (`base`, a model.SourceBase subclass), the lane spec class it builds
-(`spec`, called with the entry's `spec_fields()`), its own built-in plugins and its plugin pin.
+(`spec`, called with the entry's `spec_fields()`) and its own built-in contributions.
 Registering the specs into a registry is the domain's too.
 
 A REGISTRY LOAD FAILURE FAILS BOOT. Every defect -- unreadable
@@ -19,7 +19,7 @@ ingests and nobody pages on.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -99,14 +99,12 @@ def load(
     *,
     base: type[SourceBase],
     spec: Callable[..., Any],
-    pin: str | None = None,
     builtins: Sequence[tuple[str, object]] = (),
     plugins: _plugins.Plugins | None = None,
-    extra_plugins: Iterable[tuple[str, object]] = (),
     pack_report: PackReport | None = None,
 ) -> Loaded:
-    """Validate the whole file against `base` and build every `spec`. `pin` and `builtins` are the
-    domain's, `pack_report` its pack report (plugins.discover). `plugins` (an already-discovered
+    """Validate the whole file against `base` and build every `spec`. `builtins` are the domain's
+    `(name, contributions)`, `pack_report` its pack report (plugins.discover). `plugins` (an already-discovered
     set) and `pack_report` exclude each other: the report would go unchecked. Raises
     ContentRegistryError on ANY defect."""
     if plugins is not None and pack_report is not None:
@@ -114,7 +112,7 @@ def load(
             f"{path.name}: pass plugins= or pack_report=, not both (an already-discovered set skips the report)"
         )
     try:
-        found = plugins or _plugins.discover(pin, builtins=builtins, extra=extra_plugins, pack_report=pack_report)
+        found = plugins or _plugins.discover(builtins=builtins, pack_report=pack_report)
     except _plugins.ContentPluginError as exc:
         raise ContentRegistryError(f"{path.name}: {exc}") from exc
     raw = read(path)

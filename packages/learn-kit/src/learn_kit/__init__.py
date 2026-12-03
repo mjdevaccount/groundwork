@@ -18,8 +18,8 @@ and record the run. This package holds the parts that do not depend on what is l
   and `registry` implement them with the standard library; `loop.run` drives a `Loop` (evidence,
   fit, clauses, apply) and records exactly one row; `failed` says whether a run reads red.
 - `forecast`: calibrators, the hedge map and combiners fitted from resolved forecasts.
-- `adapters`: the fitting libraries (scikit-learn, venn-abers, River, Optuna, scikit-survival), each
-  behind an extra.
+- `adapters`: the fitting libraries (scikit-learn, venn-abers, River, Optuna, scikit-survival), and
+  the run ledger and model registry on MLflow, each behind an extra.
 
 Scoring is honesty-stats' (the floor below this package): this package fits, honesty-stats scores
 what was fitted, and never the reverse.

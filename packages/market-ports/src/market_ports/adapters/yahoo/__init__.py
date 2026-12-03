@@ -1,6 +1,6 @@
 """yfinance adapter: bars, corporate actions, fundamentals, earnings, and why a symbol has no data.
 
-Entry point `yfinance` registers `YFINANCE` (provider name `yfinance`, split-adjusted OHLC with
+Roster plugin `yfinance` registers `YFINANCE` (provider name `yfinance`, split-adjusted OHLC with
 Yahoo's adjusted close in `adj_close`). Needs the `yfinance` extra at fetch time; importing this
 package does not.
 

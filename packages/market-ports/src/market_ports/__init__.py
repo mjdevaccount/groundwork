@@ -9,7 +9,7 @@ The names most code needs are re-exported here; each lives in its own module:
 - `queries`: the ONE query model per capability (`BarsQuery`, `SeriesQuery`, ...), ranges
   half-open `[start, end)`; every provider serving a capability takes it.
 - `adapters`: the public vendor adapters (yfinance, FRED/ALFRED, Cboe, SSGA, ForexFactory, the
-  Atlanta Fed probability tracker), each an entry-point plugin; a vendor library is imported only when its adapter first fetches.
+  Atlanta Fed probability tracker), each a plugin in the built-in roster; a vendor library is imported only when its adapter first fetches.
 - `fetcher`: `Fetcher[Q, R]` (transform_query -> extract -> transform, optional stream), and
   `Fetcher.reach`, how far back the vendor serves.
 - `incremental`: pure window planning (`plan_window`) and the overlap basis check
@@ -20,7 +20,7 @@ The names most code needs are re-exported here; each lives in its own module:
 - `credentials`: `QueryCredential` (a key the vendor takes in the query string, added below the
   logged URL) and `redact_http_logs` / `RedactQueryFilter` for clients you own.
 - `hooks`: `Hooks`, the telemetry callbacks an application wires.
-- `registry`: pluggy plugins over the `market_ports` entry-point group.
+- `registry`: the built-in roster of adapter plugins, then the caller's own; no discovery.
 - `testing`: the recorded-payload contract kit.
 """
 

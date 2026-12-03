@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+
+- `docs/plugins.md`: this module is the one plugin engine and the pack path the one door between
+  distributions; a library does not discover (it takes built-ins its host hands over), replacing
+  "what is shared is the contract, not one package". Invariant 6 and a ruled-out row say the same.
+
 ## [0.23.0]
 
 ### Added

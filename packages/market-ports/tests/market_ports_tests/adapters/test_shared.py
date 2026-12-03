@@ -43,7 +43,7 @@ def test_require_extra_names_the_extra() -> None:
         require_extra("market_ports_no_such_vendor_lib", "ssga")
 
 
-def test_every_adapter_registers_through_its_entry_point() -> None:
+def test_every_adapter_registers_through_the_roster() -> None:
     r = load_registry()
     assert {"yfinance", "fred", "cboe", "ssga", "forexfactory", "atlantafed"} <= set(r.plugins)
     assert {"yfinance", "fred", "fred_graph", "cboe", "ssga", "forexfactory", "atlantafed"} <= set(r.providers)

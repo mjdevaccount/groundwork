@@ -1,10 +1,10 @@
-"""The built-in source kinds -- the default plugin every content registry loads first.
+"""The built-in source kinds -- the core's contribution every content registry collects first.
 
 A KIND is how a source's bytes arrive: the name `content.yaml` writes in `kind:` and the
 typed `attributes:` that transport needs. One built-in kind per lane transport today
 (`platform_kit.lanes.TRANSPORTS`), named identically so the generated `SourceSpec.transport` is the
-kind's name. A private adapter registers its own kind through the same hook from an entry point
-(`hookspecs.register_sources`); its attributes are validated by the same union.
+kind's name. A private adapter's kind arrives as a `SourceKind`, a built-in its host hands to
+`plugins.discover` or a pack's `content_source_kind`; its attributes are validated by the same union.
 
 Each kind also registers its OFFLINE normalizer, `normalize(raw, *, source_id, data_class) ->
 ContentItem`, which the conformance kit (`content_data.conformance`) runs over every source's recorded
@@ -22,12 +22,13 @@ from __future__ import annotations
 
 import datetime as dt
 from collections.abc import Callable, Mapping
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from llm_ports.provenance import ContentItem, DataClass
 from pydantic import BaseModel, ConfigDict, Field
 
-from content_data.registry.hookspecs import hookimpl
+if TYPE_CHECKING:
+    from content_data.registry.plugins import SourceKind
 
 
 class KindAttributes(BaseModel):
@@ -103,11 +104,10 @@ BUILTIN: dict[str, tuple[type[KindAttributes], Callable[..., ContentItem]]] = {
 }
 
 
-@hookimpl
-def register_sources(register: Callable[..., Any]) -> None:
-    from content_data.registry.plugins import (
-        SourceKind,  # the kind type; plugins imports this module
-    )
+def builtin_kinds() -> tuple[SourceKind, ...]:
+    """One `SourceKind` per entry of `BUILTIN`, in its order: the core's built-in contribution."""
+    from content_data.registry.plugins import SourceKind  # plugins imports this module
 
-    for name, (attrs, normalize) in BUILTIN.items():
-        register(SourceKind(name, attrs, transport=name, normalize=normalize))
+    return tuple(
+        SourceKind(name, attrs, transport=name, normalize=normalize) for name, (attrs, normalize) in BUILTIN.items()
+    )

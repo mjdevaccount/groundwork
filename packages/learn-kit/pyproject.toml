@@ -1,11 +1,11 @@
 [project]
 name = "learn-kit"
-version = "0.3.0"
-description = "The fit side of model evaluation: one gate, one run ledger and one loop runner for learning loops, earned weights, a promoted candidate's lifecycle rules, a test fingerprint, a discrete-time hazard from censored spells, hierarchical empirical-Bayes shrinkage of rates and means, labelled-example readers, and probability calibrators, a verbal-confidence map and forecast combiners, with scikit-learn, venn-abers, River, Optuna and scikit-survival behind extras."
+version = "0.4.1"
+description = "The fit side of model evaluation: one gate, one run ledger and one loop runner for learning loops, earned weights, a promoted candidate's lifecycle rules, a test fingerprint, a discrete-time hazard from censored spells, hierarchical empirical-Bayes shrinkage of rates and means, labelled-example readers, and probability calibrators, a verbal-confidence map and forecast combiners, with scikit-learn, venn-abers, River, Optuna and scikit-survival behind extras, and the run ledger and model registry on MLflow behind another."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"
-keywords = ["machine-learning", "calibration", "forecast-combination", "learning-loop", "model-registry", "isotonic-regression", "hyperparameter-search", "survival-analysis", "empirical-bayes"]
+keywords = ["machine-learning", "calibration", "forecast-combination", "learning-loop", "model-registry", "isotonic-regression", "hyperparameter-search", "survival-analysis", "empirical-bayes", "mlflow"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -24,7 +24,7 @@ classifiers = [
 # replay it fits against). Every fitting library is an extra, imported by its adapter alone
 # (`tests/learn_kit_tests/test_core_imports.py`, the `learn-core-is-light` import contract).
 dependencies = [
-    "honesty-stats @ git+https://github.com/mjdevaccount/groundwork@honesty-stats-v0.3.0#subdirectory=packages/honesty-stats",
+    "honesty-stats @ git+https://github.com/mjdevaccount/groundwork@honesty-stats-v0.5.0#subdirectory=packages/honesty-stats",
 ]
 
 [project.urls]
@@ -45,6 +45,12 @@ sksurv = ["scikit-survival>=0.28"]
 optuna = ["optuna>=4.0"]
 # `adapters.optuna.serve_dashboard` / `dashboard_app`: the on-demand study UI. Pulls bottle; not in `all`.
 optuna-dashboard = ["optuna-dashboard>=0.17", "optuna>=4.0"]
+# `adapters.mlflow`: the `RunLedger` and `ModelRegistry` on MLflow tracking and its model registry.
+# The skinny client is enough against a tracking server; SQLAlchemy and Alembic let it open a local
+# `sqlite:///` store with no server (MLflow 3 refuses its old file store by default); 2.0.16 is the
+# first SQLAlchemy that opens one on Python 3.12 without a deprecation. A run store,
+# not a fitting library: not in `all`.
+mlflow = ["mlflow-skinny>=3.18,<4", "sqlalchemy>=2.0.16", "alembic>=1.13"]
 all = ["learn-kit[sklearn,venn-abers,river,optuna,sksurv]"]
 
 [build-system]
