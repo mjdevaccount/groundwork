@@ -6,7 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
-## [0.27.0]
+## [0.28.0]
 
 ### Added
 
@@ -29,6 +29,32 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
     per graded table), `FlagStore` (named on/off switches). Tested against a real Postgres.
 - `sqlkit.identifier(name, what)`: a consumer-supplied bare column or trigger name, validated because
   it is interpolated (the `qualified` twin for a name with no schema).
+
+## [0.27.0]
+
+### Added
+
+- `queue.pgmq` (`[sql]`): pgmq's message operations and every queue's health, on the caller's
+  session. Nothing commits, so a handler that acks one stage and sends the next on one session gets
+  the transactional outbox. No LISTEN/NOTIFY and no prepared statements of its own: it works behind
+  a transaction-pooling proxy. Queue names are arguments; the library creates and names none.
+  - `PgmqQueue`: `send`, `send_delayed`, `read` (`msg_id`, `read_ct`, `message`), `delete`,
+    `archive`, `set_vt`, `depth`. Every overloaded bind is cast (`send`'s delay and `set_vt`'s
+    timeout are integer-or-timestamptz overloads: an uncast bind is `AmbiguousFunctionError`). A
+    `depth` that answers no row raises `LookupError`, never 0.
+  - `queue_metrics()`: one row per queue from `pgmq.metrics_all()` in one round trip, so a queue
+    is tracked the moment it exists. pgmq keeps no dead-letter count; with `dead_letter_fn` named,
+    each row carries the archives inside `dead_letter_window` (default 48h), else `dead_letter` is
+    None. `QueueMetrics` is frozen.
+  - `dead_letter_ddl(name, security_definer=, default_window=)`: the statements creating that
+    counter function (the window argument has a default, so `CREATE OR REPLACE` over a counter that
+    already has one succeeds; a definer counter is revoked from PUBLIC). It loops
+    `pgmq.list_queues()`, so a queue created later is counted with no new grant.
+- The `pgmq` client is a DEV dependency only: the suite installs pgmq SQL-only from the script it
+  ships. It is not the runtime client: constructing one reads `DATABASE_URL` / `PG_*` from the
+  environment, its `init()` runs `CREATE EXTENSION` unless told not to (a health read must not be able
+  to run DDL), `send` answers `-1` when no row comes back, it keeps no dead-letter count, and it
+  would add psycopg and orjson to `[sql]` for seven one-statement calls.
 
 ## [0.26.0]
 
