@@ -127,7 +127,7 @@ async def check_model_registry(registry: ModelRegistry) -> None:
     assert fresh.ok and fresh.ref == "1", f"a new name's first version is {fresh}"
     odd = await registry.register(other, model={"x": {1, 2}})
     assert odd.outcome == "request_fault", f"a set value answered {odd}"
-    mixed = await registry.register(other, model={1: "a", "b": 2})  # JSON-able, but not with sorted keys
+    mixed = await registry.register(other, model={1: "a", "b": 2})  # type: ignore[dict-item]  # JSON-able, not with sorted keys
     assert mixed.outcome == "request_fault", f"mixed key types answered {mixed}"
 
 
