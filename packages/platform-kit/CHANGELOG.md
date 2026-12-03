@@ -6,6 +6,35 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.26.0]
+
+### Added
+
+- `sqlkit.migrations`: a numbered-SQL migration tree held to account against the live database it
+  built. Every table name, schema list, directory, message hint and watch id is an argument; the
+  ledger DDL stays the consumer's migration (`ledger_store.ddl()` documents the shape the reads
+  expect). `sqlkit` became a package; `platform_kit.sqlkit` imports are unchanged.
+  - `files`: `NNN_slug.sql` discovery in numeric order, `bundled_max()`, `file_for()`, `file_sha256()`
+    (the file's BYTES, what a migrator records).
+  - `ledger`: `classify()` (applied / unverifiable / edited / pending / orphan), `verdict()`,
+    `judge()` (DOWN on an image ahead of the ledger, a rowless file under the contract, an orphan
+    row or an edited file; WARN on a hashless row under the contract or a legacy gap), `report()`
+    for a CLI and `probe()` (INSUFFICIENT without a tree, UNKNOWN when the ledger cannot be read).
+  - `rollback`: `Rollback.decide()` / `plan_text()` / `run()`, the block executed and the ledger
+    moved in ONE transaction, refused below or above the live max, without a block, or when the
+    caller's per-statement `check` refuses; `rollback_statements()`, the one block parser a contract
+    lint shares; `box_refusal()`, the wrong-machine guard read from a marker PATH.
+  - `catalog`: `CatalogDrift` (`judge()`, `collect()`, `probe()` logging the drifted names on WARN),
+    `parse_snapshot()`, `allow_rules()` / `load_allow()` (an entry without a `why` raises; the file
+    format is the caller's parser), `compare()`.
+  - `policies`: `declared_policies()` (replayed in order: a later remove out-votes an earlier add, a
+    `DROP TABLE` retires the name, a commented line declares nothing), `compare()`, `judge()`,
+    `probe()`.
+  - `ledger_store` (`[sql]`): `LedgerStore` (rows with the two hash columns probed through
+    `pg_catalog`, `live_max()` / `max_version()`, and the rollback's three writes) and `ddl()`.
+  - `catalog_store` (`[sql]`): `catalog_lines(session, schemas, timescale=)`, `live_policies()`,
+    `hypertables()`.
+
 ## [0.24.0]
 
 ### Added
