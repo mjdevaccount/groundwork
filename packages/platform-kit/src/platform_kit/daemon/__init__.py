@@ -28,12 +28,15 @@
     wake        pg_listen_forever / nats_wake_forever: a reconnecting LISTEN or NATS subscription
                 whose only job is to wake something; the connection factory is the caller's (extra
                 `[daemon]`, tenacity)
+    publish     ThreadedPublisher: a sync-callable side publisher on its own loop thread, a bounded
+                queue, drop-on-full counted, never blocking or raising; the connection factory is
+                the caller's (extra `[daemon]`)
     loop        run_forever: a work loop behind an injected open/closed gate, capped exponential
                 backoff, a failure ceiling that RAISES (extra `[daemon]`, tenacity)
     contention  retry_contention: a bounded full-jitter retry of a write on the lock/serialization
                 class and the wire-desync class only, read by `platform_kit.sqlkit` (extra `[daemon]`)
 
-Importing this package imports nothing optional; `loop`, `contention` and `wake` need
+Importing this package imports nothing optional; `loop`, `contention`, `wake` and `publish` need
 `platform-kit[daemon]`, and `gauge_session` needs `platform-kit[sql]`.
 The gate, the clock, the logger, the liveness hook and every event name are the caller's.
 """
