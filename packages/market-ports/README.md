@@ -9,10 +9,10 @@ and HTTP caching come from small, well-known libraries rather than hand-rolled l
 >
 > ```toml
 > [tool.uv.sources]
-> market-ports = { git = "https://github.com/mjdevaccount/groundwork", tag = "market-ports-v0.17.0", subdirectory = "packages/market-ports" }
+> market-ports = { git = "https://github.com/mjdevaccount/groundwork", tag = "market-ports-v0.18.0", subdirectory = "packages/market-ports" }
 > ```
 >
-> or, for pip: `market-ports @ git+https://github.com/mjdevaccount/groundwork@market-ports-v0.17.0#subdirectory=packages/market-ports`.
+> or, for pip: `market-ports @ git+https://github.com/mjdevaccount/groundwork@market-ports-v0.18.0#subdirectory=packages/market-ports`.
 
 ## The pieces
 

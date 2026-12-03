@@ -22,12 +22,58 @@ from types import MappingProxyType
 
 from market_ports.queries import DAILY, BarsQuery
 
-__all__ = ["INTERVALS", "INTRADAY_REACH", "MAX_1M_SPAN", "PLAN_GRACE", "spans"]
+__all__ = [
+    "INTERVALS",
+    "INTRADAY_REACH",
+    "MAX_1M_SPAN",
+    "MAX_START",
+    "PERIODS",
+    "PLAN_GRACE",
+    "interval_seconds",
+    "period_span",
+    "spans",
+]
 
 #: `BarsQuery.interval_s` -> yfinance's interval string.
 INTERVALS: Mapping[int, str] = MappingProxyType(
     {60: "1m", 120: "2m", 300: "5m", 900: "15m", 1800: "30m", 3600: "1h", 5400: "90m", DAILY: "1d"}
 )
+#: yfinance's interval string -> `interval_s`: the inverse of `INTERVALS`, plus `60m` (yfinance's
+#: other spelling of `1h`).
+_SECONDS: Mapping[str, int] = MappingProxyType({**{v: k for k, v in INTERVALS.items()}, "60m": 3600})
+
+#: The `period` strings yfinance documents for `Ticker.history`.
+PERIODS = ("1d", "5d", "1mo", "3mo", "6mo", "1y", "2y", "5y", "10y", "ytd", "max")
+#: yfinance's floor for `period="max"`: it clamps an earlier start to 1900-01-01.
+MAX_START = dt.datetime(1900, 1, 1, tzinfo=dt.UTC)
+_UNIT_DAYS = (("wk", 7), ("mo", 30), ("d", 1), ("y", 365))
+
+
+def interval_seconds(interval: str) -> int | None:
+    """A yfinance interval string (`"5m"`, `"1h"`, `"60m"`, `"1d"`) as `interval_s`; None if unknown."""
+    return _SECONDS.get(interval.strip().lower())
+
+
+def period_span(period: str, *, today: dt.date) -> dt.timedelta | None:
+    """A yfinance `period` string as a span; None for `max` (from `MAX_START`).
+
+    `ytd` runs from January 1st of `today`, inclusive. Any `<n>d`, `<n>wk`, `<n>mo` (30 days) or
+    `<n>y` (365 days) is read, not only `PERIODS`.
+
+    Raises:
+        ValueError: not a yfinance period.
+    """
+    p = period.strip().lower()
+    if p == "max":
+        return None
+    if p == "ytd":
+        return today - dt.date(today.year, 1, 1) + dt.timedelta(days=1)
+    for unit, days in _UNIT_DAYS:
+        head = p.removesuffix(unit)
+        if head != p and head.isdigit():
+            return dt.timedelta(days=int(head) * days)
+    raise ValueError(f"unknown yfinance period {period!r}")
+
 
 #: How far back a `start` may reach, per intraday interval length (seconds).
 INTRADAY_REACH: Mapping[int, dt.timedelta] = MappingProxyType(
