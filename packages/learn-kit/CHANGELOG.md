@@ -28,6 +28,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   the workspace, so a pip install gets the same honesty-stats code as the tests (the workspace's
   `test_internal_deps.py` refuses a release naming an older tag).
 
+### Fixed
+
+- A `model` whose keys mix types (`{1: "a", "b": 2}`) is a `request_fault` from every registry.
+  The refusal check serialised it unsorted, which passes, while `JsonlModelRegistry` and the MLflow
+  registry write it with sorted keys, which raises: the JSON-lines registry raised `TypeError` from
+  `register` (and `MemoryModelRegistry` stored what no other registry could). The registry
+  contract checks this case now.
+
 The adapter arrives from llm-ports 1.62.0 (`llm_ports.adapters.mlflow`), unchanged in behaviour,
 with its suite: every check runs against a real `mlflow server` and a SQLite store, including the
 run-ledger and model-registry contracts (`tests/learn_kit_tests/_store_contract.py`, the same
