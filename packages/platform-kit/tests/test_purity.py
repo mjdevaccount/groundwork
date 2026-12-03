@@ -63,6 +63,8 @@ MODULE_EXTRA: dict[str, str] = {
     "jobs/queue/client": "sql",
     "jobs/queue/worker": "sql",
     "jobs/queue/background": "sql",
+    "sqlkit/migrations/ledger_store": "sql",
+    "sqlkit/migrations/catalog_store": "sql",
     "config/": "config",
     "service/auth/jwks": "auth",
     # under `service/`, so they sit beside it: "a+b" = a module that needs both extras installed
@@ -141,7 +143,10 @@ _CORE_PROBE = ["platform_kit", "platform_kit.registry", "platform_kit.stamp", "p
                "platform_kit.daemon.lock", "platform_kit.daemon.gauges", "platform_kit.io",
                "platform_kit.daemon.gauge_store", "platform_kit.daemon.gauge_publish",
                "platform_kit.daemon.cadence", "platform_kit.daemon.producers", "platform_kit.daemon.loop_lag",
-               "platform_kit.windmill.shed"]  # fmt: skip
+               "platform_kit.windmill.shed", "platform_kit.sqlkit.migrations",
+               "platform_kit.sqlkit.migrations.files", "platform_kit.sqlkit.migrations.ledger",
+               "platform_kit.sqlkit.migrations.rollback", "platform_kit.sqlkit.migrations.catalog",
+               "platform_kit.sqlkit.migrations.policies"]  # fmt: skip
 
 
 # -- imports ---------------------------------------------------------------------------------------
