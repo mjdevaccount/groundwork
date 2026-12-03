@@ -6,6 +6,33 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.25.0]
+
+### Added
+
+- `sqlkit.column_watch`: a column that has never been non-NULL is a producer nobody wrote. `run(session,
+  ColumnWatch, Io) -> watch.spec.Probe` asks every watched table which value columns have at least `min_rows`
+  rows in the window and no value among them, then asks the same once per DECLARED producer of a partitioned
+  table (a strict superset: a column dead table-wide is not re-reported). Five declarations, each of which
+  EXPIRES into a finding: a watched table that disappears (absent), an allow-list entry whose column carries
+  values or names nothing (stale / phantom), an undeclared producer value, a not-written-by-construction column
+  the producer now writes (contradicted), a closed producer era with a row after its end (reopened). Every
+  did-not-look state (an unreadable table, a declared producer with zero rows, a window too thin) is
+  INSUFFICIENT, never a quiet OK. The evidence is the probe's metrics (`n_allowed`, `suppressions`,
+  `exclusions`, `closed_partitions`, `scope_coverage`, ...). Standard library.
+  - `verdict(metrics, Findings, window=, wording=)`: the pure ladder; `Wording` holds every rung's sentence
+    (`str.format` with `n`, `shown`, `days`, `min_rows`), so a host's remediation hints stay its own.
+  - `never_nonnull`, `classify_suppressions`, `judge_partitions`, `watch_closures`, `partition_key`,
+    `unwritten_by_every_live_producer`, `not_written_keys`, `Closure`, `Window`, `Io`, `ColumnWatch`.
+  - `reads` (`[sql]`): `Reads`, the SQL `Io` -- the row floor as `count(*)` over a `LIMIT min_rows` subquery
+    (capped, so not a table size), one `EXISTS` per column (none under the floor), the undeclared-producer
+    EXISTS (a NULL producer counts as undeclared), the reopened read bound at `day_end(last_day)` (default:
+    the next UTC midnight). Table names pass `sqlkit.qualified`; columns are quoted; values are bound.
+
+### Changed
+
+- `sqlkit` is a package (`sqlkit/__init__.py`); every name it exported is unchanged.
+
 ## [0.24.0]
 
 ### Added
