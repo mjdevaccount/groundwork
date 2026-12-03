@@ -1,0 +1,8 @@
+{
+  "mcpAuthorization": {
+    "rules": [
+      "mcp.tool.target == \"notes\" && mcp.tool.name in [\"notes_list_entries\", \"notes_read_entry\"]",
+      "mcp.tool.target == \"weather\" && mcp.tool.name in [\"get_forecast\"]"
+    ]
+  }
+}

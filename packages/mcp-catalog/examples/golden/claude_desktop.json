@@ -1,0 +1,16 @@
+{
+  "notes": {
+    "type": "stdio",
+    "command": "/opt/tools/notes-server",
+    "args": [
+      "--store",
+      "/home/user/.notes"
+    ],
+    "env": [
+      "NOTES_TOKEN"
+    ],
+    "env_optional": [
+      "NOTES_LOG_LEVEL"
+    ]
+  }
+}

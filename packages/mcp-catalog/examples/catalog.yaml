@@ -1,0 +1,71 @@
+# The one list. Every client config, agent charter launch and gateway profile is rendered from it,
+# and every hook or charter that names a tool is checked against it.
+version: 1
+servers:
+  notes:
+    description: A notebook server every session loads.
+    owner_repo: example-tools
+    owned: true
+    scope: user
+    clients:
+      claude_code:
+        type: stdio
+        command: "{tools_root}/notes-server"
+        args: ["--store", "{home}/.notes"]
+        env: [NOTES_TOKEN]
+        env_optional: [NOTES_LOG_LEVEL]
+      claude_desktop:
+        type: stdio
+        command: "{tools_root}/notes-server"
+        args: ["--store", "{home}/.notes"]
+        env: [NOTES_TOKEN]
+        env_optional: [NOTES_LOG_LEVEL]
+    tools:
+      notes_list_entries: {tier: core, read_only: true}
+      notes_read_entry: {tier: core, read_only: true, profiles: [researcher]}
+      notes_write_entry: {tier: core, read_only: false, destructive: false, renamed_from: [save_note]}
+      notes_delete_entry: {tier: parked, read_only: false, destructive: true}
+
+  files:
+    description: A file search server only the researcher agent loads.
+    owner_repo: example-tools
+    owned: true
+    scope: agent
+    clients:
+      claude_code:
+        type: stdio
+        command: "{tools_root}/files-server"
+        args: ["--tools", "{agent_tools}", "--read-only", "{agent_read_only}"]
+    tools:
+      files_search_text: {tier: scoped, read_only: true, profiles: [researcher]}
+      files_read_range: {tier: scoped, read_only: true, profiles: [researcher]}
+      files_write_patch: {tier: scoped, read_only: false, destructive: true, profiles: [editor]}
+
+  weather:
+    description: A hosted forecast service, reached over HTTP.
+    owner_repo: example-vendor
+    owned: false
+    scope: user
+    clients:
+      claude_code:
+        type: http
+        url: "https://weather.example.com/mcp"
+        headers: [Authorization]
+        env: [WEATHER_API_KEY]
+    tools:
+      get_forecast: {tier: core, read_only: true}
+
+  hub:
+    description: A gateway route that federates the notes and weather targets for a remote client.
+    owner_repo: example-tools
+    owned: false
+    scope: gateway
+    gateway:
+      repo: example-gateway
+      config: gateway/config.yaml
+      route: remote
+    tools:
+      notes_notes_list_entries: {tier: core, read_only: true}
+      notes_notes_read_entry: {tier: core, read_only: true}
+      weather_get_forecast: {tier: core, read_only: true}
+      notes_notes_delete_entry: {tier: retired, read_only: false, destructive: true}

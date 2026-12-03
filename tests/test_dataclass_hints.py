@@ -28,6 +28,7 @@ PACKAGES = (
     "learn_kit",
     "market_ports",
     "content_data",
+    "mcp_catalog",
 )
 
 #: `module.Class` -> why its annotations cannot resolve at runtime. Shrink-only.

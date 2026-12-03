@@ -1,0 +1,486 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mjdevaccount/groundwork/packages/mcp-catalog/catalog.schema.json",
+  "title": "MCP catalog",
+  "description": "Every MCP server and tool a Claude session can load. Server fields borrow the MCP Registry server.json names (name, description); owner_repo, scope, clients, tier, profiles, the four annotation hints and renamed_from are the catalog's own. Checked by mcp-catalog check.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "servers"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "servers": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "$ref": "#/$defs/serverName"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/server"
+      }
+    }
+  },
+  "$defs": {
+    "serverName": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]*$",
+      "not": {
+        "pattern": "__"
+      }
+    },
+    "toolName": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+      "not": {
+        "pattern": "__"
+      }
+    },
+    "charter": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "envName": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+    },
+    "nameList": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/envName"
+      },
+      "uniqueItems": true
+    },
+    "server": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "description",
+        "owner_repo",
+        "owned",
+        "scope",
+        "tools"
+      ],
+      "properties": {
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "owner_repo": {
+          "type": "string",
+          "minLength": 1,
+          "description": "the repository whose code the server runs; 'upstream' for third-party"
+        },
+        "owned": {
+          "type": "boolean",
+          "description": "true = you write the server, so its naming and annotation conventions are enforced"
+        },
+        "scope": {
+          "type": "string",
+          "pattern": "^(user|connector|builtin|agent|gateway|project:[A-Za-z0-9_.-]+)$",
+          "description": "user = configured user-wide in each client it names; project:<repo> = configured for that repository only; connector = a claude.ai connector; builtin = served by the client itself; agent = loaded inline by each agent charter its tools' profiles name (mcp-catalog render-charter splices clients.claude_code into that charter's mcpServers:); gateway = ONE curated profile served by an MCP gateway (`gateway:` says where), in no client config"
+        },
+        "connector_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "description": "claude.ai connectors appear in sessions as mcp__<connector_id>__<tool>"
+        },
+        "inventory": {
+          "enum": [
+            "full",
+            "referenced"
+          ],
+          "default": "full"
+        },
+        "gateway": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "repo",
+            "config",
+            "route"
+          ],
+          "description": "where the gateway's profile is decided; mcp-catalog check --live compares its served tools to `tools`",
+          "properties": {
+            "repo": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.-]+$"
+            },
+            "config": {
+              "type": "string",
+              "minLength": 1
+            },
+            "route": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "launch_differs": {
+          "type": "string",
+          "minLength": 10,
+          "description": "why this server is launched differently per client BY DESIGN; exempts it from the one-launcher convention (a finding when its clients launch identically)"
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "path"
+          ],
+          "properties": {
+            "kind": {
+              "const": "csharp"
+            },
+            "path": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "clients": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "claude_code": {
+              "$ref": "#/$defs/launch"
+            },
+            "claude_desktop": {
+              "$ref": "#/$defs/launch"
+            }
+          }
+        },
+        "tools": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/toolName"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/tool"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "connector"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "connector_id"
+            ],
+            "not": {
+              "required": [
+                "clients"
+              ]
+            }
+          },
+          "else": {
+            "not": {
+              "required": [
+                "connector_id"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "enum": [
+                  "connector",
+                  "builtin"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "inventory"
+            ],
+            "properties": {
+              "inventory": {
+                "const": "referenced"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "user"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "clients"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "gateway"
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "required": [
+              "gateway"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "clients"
+                  ]
+                },
+                {
+                  "required": [
+                    "connector_id"
+                  ]
+                }
+              ]
+            },
+            "properties": {
+              "inventory": {
+                "const": "full"
+              }
+            }
+          },
+          "else": {
+            "not": {
+              "required": [
+                "gateway"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "agent"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "clients"
+            ],
+            "properties": {
+              "clients": {
+                "required": [
+                  "claude_code"
+                ],
+                "not": {
+                  "required": [
+                    "claude_desktop"
+                  ]
+                },
+                "properties": {
+                  "claude_code": {
+                    "not": {
+                      "anyOf": [
+                        {
+                          "required": [
+                            "env"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "env_optional"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "headers"
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "launch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "stdio",
+            "http"
+          ]
+        },
+        "command": {
+          "type": "string",
+          "minLength": 1
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "env": {
+          "$ref": "#/$defs/nameList"
+        },
+        "env_optional": {
+          "$ref": "#/$defs/nameList"
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https://"
+        },
+        "headers": {
+          "$ref": "#/$defs/nameList"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "stdio"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "command"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "url"
+                  ]
+                },
+                {
+                  "required": [
+                    "headers"
+                  ]
+                }
+              ]
+            }
+          },
+          "else": {
+            "required": [
+              "url"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "command"
+                  ]
+                },
+                {
+                  "required": [
+                    "args"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tier"
+      ],
+      "properties": {
+        "tier": {
+          "enum": [
+            "core",
+            "scoped",
+            "parked",
+            "retired"
+          ]
+        },
+        "toolset": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*$"
+        },
+        "profiles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/charter"
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "read_only": {
+          "type": "boolean",
+          "description": "MCP readOnlyHint"
+        },
+        "destructive": {
+          "type": "boolean",
+          "description": "MCP destructiveHint"
+        },
+        "idempotent": {
+          "type": "boolean",
+          "description": "MCP idempotentHint"
+        },
+        "open_world": {
+          "type": "boolean",
+          "description": "MCP openWorldHint"
+        },
+        "renamed_from": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/toolName"
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "read_only": {
+                "const": true
+              }
+            },
+            "required": [
+              "read_only"
+            ]
+          },
+          "then": {
+            "not": {
+              "required": [
+                "destructive"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

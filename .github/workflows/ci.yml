@@ -101,6 +101,8 @@ jobs:
         run: uv run --no-sync pyright --verifytypes honesty_stats --ignoreexternal
       - name: pyright --verifytypes learn_kit
         run: uv run --no-sync pyright --verifytypes learn_kit --ignoreexternal
+      - name: pyright --verifytypes mcp_catalog
+        run: uv run --no-sync pyright --verifytypes mcp_catalog --ignoreexternal
 
   pytest:
     name: pytest (${{ matrix.python }})
@@ -226,6 +228,8 @@ jobs:
           # loads no fitting library.
           - package: learn-kit
             with: ./packages/honesty-stats
+          # PyYAML and jsonschema at their floors; the example catalog renders and checks green.
+          - package: mcp-catalog
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

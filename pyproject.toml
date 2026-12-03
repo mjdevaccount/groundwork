@@ -14,6 +14,7 @@ market-ports = { workspace = true }
 content-data = { workspace = true }
 honesty-stats = { workspace = true }
 learn-kit = { workspace = true }
+mcp-catalog = { workspace = true }
 
 [dependency-groups]
 dev = [
@@ -24,6 +25,7 @@ dev = [
     "content-data[all]",
     "honesty-stats[arch]",
     "learn-kit[all,optuna-dashboard]",
+    "mcp-catalog",
     "aiosqlite>=0.21",
     "asyncpg>=0.30",
     "httpx2",
@@ -48,6 +50,7 @@ lint = [
     "content-data[all]",
     "honesty-stats[arch]",
     "learn-kit[all,optuna-dashboard]",
+    "mcp-catalog",
     "twine>=7.0",
     "vulture>=2.16",
     "actionlint-py==1.7.12.25",
@@ -61,6 +64,7 @@ types = [
     "content-data[all]",
     "honesty-stats[arch]",
     "learn-kit[all,optuna-dashboard]",
+    "mcp-catalog",
     "aiosqlite>=0.21",
     "asyncpg>=0.30",
     "httpx2",
@@ -74,6 +78,7 @@ types = [
     "types-pyyaml>=6.0",
     "types-croniter>=6.0",  # platform-kit windmill.cron
     "scipy-stubs>=1.16",  # honesty-stats: scipy ships no inline types
+    "types-jsonschema>=4.23",  # mcp-catalog: jsonschema ships no inline types
 ]
 
 [tool.pytest.ini_options]
@@ -87,7 +92,7 @@ filterwarnings = ["error"]
 
 [tool.coverage.run]
 branch = true
-source = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports", "content_data", "honesty_stats", "learn_kit"]
+source = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports", "content_data", "honesty_stats", "learn_kit", "mcp_catalog"]
 
 [tool.coverage.report]
 # Raised only, never lowered. It holds every package but market-ports, which arrived at 98.9% and
@@ -148,6 +153,12 @@ runtime-evaluated-decorators = ["dataclasses.dataclass"]
 # beside `importorskip`, and table-row parameters (DTZ001, PT011, PLC0415, PLR0913/0917, PLR0133).
 "packages/learn-kit/src/**" = ["PLC0415", "PLR0913", "E501"]
 "packages/learn-kit/tests/**" = ["D", "DTZ001", "PT011", "PLC0415", "PLR0913", "PLR0917", "PLR0133"]
+# mcp-catalog: public signatures whose keyword arguments are the API (argument count; the ones past
+# the fifth are keyword-only, so PLR0917 still holds). Its fixture repository's `write` takes one
+# field per file it writes (PLR0913, PLR0917).
+"packages/mcp-catalog/src/**" = ["PLR0913"]
+"packages/mcp-catalog/tests/**" = ["D"]
+"packages/mcp-catalog/tests/mcp_catalog_tests/_fixture.py" = ["PLR0913", "PLR0917"]
 "tests/**" = ["D"]
 # Windmill infers a step's input schema from main()'s signature; the shipped templates keep the
 # `param: dict = None` form Windmill scripts use (RUF013 would rewrite the schema), and main()'s
@@ -157,7 +168,7 @@ runtime-evaluated-decorators = ["dataclasses.dataclass"]
 "packages/platform-kit/tests/lanes/*" = ["C408", "E501"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports", "content_data", "honesty_stats", "learn_kit"]
+known-first-party = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports", "content_data", "honesty_stats", "learn_kit", "mcp_catalog"]
 
 # Dead code in market-ports (its first home's gate): the package and its tests (tests count as use).
 # At 80% it reports unreachable code and unused arguments; public row fields read only by consumers
@@ -189,6 +200,8 @@ files = [
     "packages/honesty-stats/tests",
     "packages/learn-kit/src",
     "packages/learn-kit/tests",
+    "packages/mcp-catalog/src",
+    "packages/mcp-catalog/tests",
     "tests",
 ]
 plugins = ["pydantic.mypy"]
@@ -243,7 +256,7 @@ disable_error_code = ["arg-type", "attr-defined", "no-untyped-call", "no-untyped
 # other first-party package, so any library can depend on it without a cycle. A package added
 # here joins the contract in the same change that adds it.
 [tool.importlinter]
-root_packages = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports", "content_data", "honesty_stats", "learn_kit"]
+root_packages = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports", "content_data", "honesty_stats", "learn_kit", "mcp_catalog"]
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
@@ -251,7 +264,7 @@ id = "floor"
 name = "primitives_kit imports no other first-party library"
 type = "forbidden"
 source_modules = ["primitives_kit"]
-forbidden_modules = ["platform_kit", "pack_contracts", "llm_ports", "content_data", "market_ports", "honesty_stats", "learn_kit"]
+forbidden_modules = ["platform_kit", "pack_contracts", "llm_ports", "content_data", "market_ports", "honesty_stats", "learn_kit", "mcp_catalog"]
 
 # platform_kit sits on the floor and on pack_contracts (its `packs` loader is the host side of the
 # contracts a pack is written against; the reverse is the "pack-contracts" contract below).
@@ -337,6 +350,39 @@ modules = [
     "learn_kit.adapters.river",
     "learn_kit.adapters.optuna",
     "learn_kit.adapters.sksurv",
+]
+
+# mcp_catalog is a floor of its own: a developer tool over a config catalog (PyYAML + jsonschema),
+# no first-party library at all, and no library imports it back.
+[[tool.importlinter.contracts]]
+id = "mcp-catalog-alone"
+name = "mcp_catalog imports no other first-party library"
+type = "forbidden"
+source_modules = ["mcp_catalog"]
+forbidden_modules = ["primitives_kit", "platform_kit", "pack_contracts", "llm_ports", "content_data", "market_ports", "honesty_stats", "learn_kit"]
+
+[[tool.importlinter.contracts]]
+id = "mcp-catalog-unimported"
+name = "no other first-party library imports mcp_catalog"
+type = "forbidden"
+source_modules = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports", "content_data", "honesty_stats", "learn_kit"]
+forbidden_modules = ["mcp_catalog"]
+
+# Inside mcp_catalog, top -> bottom: the CLI drives a run; a run composes the checks; the checks read
+# the renders, the catalog and the layout; everything raises the errors at the floor.
+[[tool.importlinter.contracts]]
+id = "mcp-catalog-layers"
+name = "mcp_catalog's modules import only downward"
+type = "layers"
+containers = ["mcp_catalog"]
+layers = [
+    "cli",
+    "run | usage",
+    "rules | plugins | gateway",
+    "agents | clients | usage_report",
+    "render | baseline | usage_scan",
+    "catalog | layout",
+    "errors",
 ]
 
 # market_ports sits on the floor alone: a market-data library needs no service platform and no pack.
