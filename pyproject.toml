@@ -24,7 +24,7 @@ dev = [
     "market-ports[all]",
     "content-data[all]",
     "honesty-stats[arch]",
-    "learn-kit[all,optuna-dashboard]",
+    "learn-kit[all,optuna-dashboard,mlflow]",
     "mcp-catalog",
     "aiosqlite>=0.21",
     "asyncpg>=0.30",
@@ -36,6 +36,9 @@ dev = [
     "pytest-cov>=7.0",
     "pyyaml>=6.0",  # the Windmill template test reads the shipped script.yaml
     "testcontainers[postgres]>=4.10",
+    # learn-kit adapters.mlflow: its suite runs every check against a real `mlflow server` too (the
+    # REST paths a local store never reaches); the server is the full distribution, never a bound.
+    "mlflow>=3.18,<4",
     # market-ports options/black_scholes: the oracle its tests check every greek against (numpy,
     # scipy and pandas, so never a runtime dependency of the stdlib core).
     "vollib>=1.0.11",
@@ -49,7 +52,7 @@ lint = [
     "market-ports[all]",
     "content-data[all]",
     "honesty-stats[arch]",
-    "learn-kit[all,optuna-dashboard]",
+    "learn-kit[all,optuna-dashboard,mlflow]",
     "mcp-catalog",
     "twine>=7.0",
     "vulture>=2.16",
@@ -63,7 +66,7 @@ types = [
     "market-ports[all]",
     "content-data[all]",
     "honesty-stats[arch]",
-    "learn-kit[all,optuna-dashboard]",
+    "learn-kit[all,optuna-dashboard,mlflow]",
     "mcp-catalog",
     "aiosqlite>=0.21",
     "asyncpg>=0.30",
@@ -348,7 +351,7 @@ source_modules = [
     "learn_kit.forecast.combine",
 ]
 as_packages = false
-forbidden_modules = ["sklearn", "venn_abers", "river", "optuna", "optuna_dashboard", "sksurv", "sqlalchemy", "numpy", "scipy", "pandas"]
+forbidden_modules = ["sklearn", "venn_abers", "river", "optuna", "optuna_dashboard", "sksurv", "mlflow", "alembic", "sqlalchemy", "numpy", "scipy", "pandas"]
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
@@ -361,6 +364,7 @@ modules = [
     "learn_kit.adapters.river",
     "learn_kit.adapters.optuna",
     "learn_kit.adapters.sksurv",
+    "learn_kit.adapters.mlflow",
 ]
 
 # mcp_catalog is a floor of its own: a developer tool over a config catalog (PyYAML + jsonschema),
