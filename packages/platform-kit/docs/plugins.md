@@ -19,8 +19,10 @@ exists to prevent.
 - **`platform_kit.registry.Registry`** is the store: a duplicate key raises, and `freeze()` closes
   it after boot.
 - **The engine is platform-kit's; a library does not discover; code from another distribution
-  arrives as a pack.** This module is the one plugin engine, and the pack path (pack-contracts
-  manifests and hook, loaded by `platform_kit.packs`) is the one door between distributions. A
+  arrives as a pack.** This module is the one plugin engine. For a library, the pack path is the
+  one door between distributions: pack-contracts' two entry-point groups (manifest and plugin),
+  read by `platform_kit.packs` through this module's `load`. An app may still load its own group
+  with `load` (R2); what no LIBRARY does is run a discovery loop of its own. A
   library that must not depend on platform-kit (a public port library on its own release channel)
   reads no entry-point group: it takes its contributions as in-process built-ins that the host
   hands over, after the host's pack loader has loaded and reported them. Such a library keeps only
@@ -67,10 +69,11 @@ The rules are listed in the `platform_kit.plugins` docstring; the reason for eac
 4. Blocking (`pm.set_blocked`) is for tests only; production control is the pin.
 5. The pin is an ARGUMENT (`load(..., pin=)`). The consumer reads it from its own configuration;
    no library reads an environment variable for it.
-6. A library declares no entry-point group of its own and ships no entry point into another's;
-   its own parts are a built-in roster. Code from another distribution enters through the pack
-   path only. (content-data's deprecated `content_data` hook group is the one left; it goes at
-   content-data 1.0.0.)
+6. A library (other than pack-contracts, whose groups are the pack path) declares no entry-point
+   group of its own and ships no entry point into another's; its own parts are a built-in roster.
+   Code from another distribution enters through the pack path only. Two groups predate this and
+   are going: market-ports' `market_ports` (its 0.19.0 makes the adapters a roster) and
+   content-data's deprecated `content_data` hooks (its 1.0.0).
 
 ## Failure semantics
 
@@ -112,5 +115,5 @@ Production sets it explicitly; unset is for development, and the watchdog above 
 | warn and continue | a guard that cannot fire (OpenBB `provider/registry.py`; stevedore's default) |
 | class paths in config (`module:Class`) | config becomes code loading, and a typo is an import error at use time |
 | silent overwrite on a duplicate | last install wins (simonw/llm aliases; dramatiq actor redeclare) |
-| a discovery loop per library (each port reading its own entry-point group) | four wrappers over pluggy, two doors into one process, and discovery code that never found anything to load; the host's pack report cannot see what a second loader admitted |
+| a discovery loop per library (each port reading its own entry-point group) | four wrappers over pluggy (this module, content-data `registry.plugins`, market-ports `registry`, llm-ports `adapters.pluggy`), two doors into one process, and discovery code that never found a contribution from another distribution; the host's pack report cannot see what a second loader admitted |
 | `pm.load_setuptools_entrypoints` | unsorted, an unnamed failure, skips a registered name silently (pluggy 1.7 `_manager.py`) |
