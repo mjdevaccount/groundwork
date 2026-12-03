@@ -14,7 +14,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   scanners now share. A transcript only grows, and a scanner's extract of one file depends on that
   file alone, so an entry stamped with the file's (size, mtime_ns) is trusted until either changes;
   `save` keeps only the entries used this run (atomic write), and a corrupt or other-version cache
-  is a `reset (...)` note, never a crash.
+  is a `reset (...)` note, never a crash. Entries are stored zlib-compressed (`FORMAT`) and decoded
+  only when hit -- a month of transcripts as plain JSON was 231 MB on disk and ~900 MB of memory
+  to load -- and an entry that does not decode is a miss, so the file is read again.
 - `usage_scan.scan(..., cache_path=)` and `usage --cache`: the usage scan is incremental. Each file
   is reduced to a window-free `extract` (calls, results, served-tools deltas, in file order) that is
   cached and replayed through the same dedup and window rules, so the counts are identical with or

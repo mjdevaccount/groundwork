@@ -14,19 +14,41 @@ Rules:
 * `save` writes only the entries USED this run (read or hit), so a file that left the window leaves
   the cache, and the cache stays the size of the window. The write is atomic (temp file + replace).
 * An unreadable or corrupt cache is a `reset (...)` note and an empty cache -- never a crash, and
-  never silently trusted.
+  never silently trusted; an entry that does not decode is a miss (the file is read again).
+* Each entry is stored as compressed JSON (`FORMAT`): a month of transcripts reduces to ~230 MB of
+  plain JSON, most of it the same served-tool lists repeated, and a plain cache costs ~900 MB of
+  memory to load (2026-12-03). Entries are decoded only when hit.
 """
 
 from __future__ import annotations
 
+import base64
+import binascii
 import contextlib
 import json
 import os
 import tempfile
+import zlib
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     import pathlib
+
+#: How an entry is stored; a cache in another format is discarded like one of another version.
+FORMAT = "zlib-json/1"
+
+
+def _encode(data: object) -> str:
+    return base64.b64encode(zlib.compress(json.dumps(data, separators=(",", ":")).encode("utf-8"))).decode("ascii")
+
+
+def _decode(blob: object) -> Any | None:
+    if not isinstance(blob, str):
+        return None
+    try:
+        return json.loads(zlib.decompress(base64.b64decode(blob, validate=True)))
+    except (binascii.Error, zlib.error, ValueError):
+        return None
 
 
 def due_files(projects: pathlib.Path, since: float) -> list[tuple[pathlib.Path, os.stat_result]]:
@@ -65,21 +87,28 @@ class FileCache:
             return {}, "new"
         except (OSError, ValueError) as exc:
             return {}, f"reset ({type(exc).__name__})"
-        if not isinstance(doc, dict) or doc.get("version") != self.version or not isinstance(doc.get("files"), dict):
+        if (
+            not isinstance(doc, dict)
+            or doc.get("version") != self.version
+            or doc.get("format") != FORMAT
+            or not isinstance(doc.get("files"), dict)
+        ):
             return {}, "reset (another version)"
         return dict(doc["files"]), None
 
     def get(self, path: pathlib.Path, st: os.stat_result) -> Any | None:
-        """The cached extract of `path` when its size and mtime_ns still match, else None."""
+        """The cached extract of `path` when its size and mtime_ns still match and it decodes, else None."""
         hit = self._old.get(str(path))
-        if isinstance(hit, dict) and hit.get("size") == st.st_size and hit.get("mtime_ns") == st.st_mtime_ns:
+        if not (isinstance(hit, dict) and hit.get("size") == st.st_size and hit.get("mtime_ns") == st.st_mtime_ns):
+            return None
+        data = _decode(hit.get("z"))
+        if data is not None:
             self._used[str(path)] = hit
-            return hit.get("data")
-        return None
+        return data
 
     def put(self, path: pathlib.Path, st: os.stat_result, data: object) -> None:
         """Record what was extracted from `path` at stat `st`."""
-        self._used[str(path)] = {"size": st.st_size, "mtime_ns": st.st_mtime_ns, "data": data}
+        self._used[str(path)] = {"size": st.st_size, "mtime_ns": st.st_mtime_ns, "z": _encode(data)}
 
     def save(self) -> None:
         """Write the entries used this run (atomically); a no-op without a path."""
@@ -89,7 +118,7 @@ class FileCache:
         fd, tmp = tempfile.mkstemp(prefix=f".{self.path.name}.", dir=self.path.parent)
         try:
             with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
-                json.dump({"version": self.version, "files": self._used}, fh, separators=(",", ":"))
+                json.dump({"version": self.version, "format": FORMAT, "files": self._used}, fh, separators=(",", ":"))
             os.replace(tmp, self.path)
         except BaseException:
             with contextlib.suppress(OSError):

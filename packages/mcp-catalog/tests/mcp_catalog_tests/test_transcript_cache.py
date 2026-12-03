@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from mcp_catalog.transcript_cache import FileCache, due_files
+from mcp_catalog.transcript_cache import FORMAT, FileCache, due_files
 
 if TYPE_CHECKING:
     import pathlib
@@ -70,7 +70,8 @@ class TestFileCache:
         [
             ("{nope", "reset (JSONDecodeError)"),
             ('{"version": 0, "files": {}}', "reset (another version)"),
-            ('{"version": 1, "files": []}', "reset (another version)"),
+            ('{"version": 1, "format": "' + FORMAT + '", "files": []}', "reset (another version)"),
+            ('{"version": 1, "format": "plain", "files": {}}', "reset (another version)"),
             ("[1]", "reset (another version)"),
         ],
     )
@@ -78,6 +79,17 @@ class TestFileCache:
         path = tmp_path / "cache.json"
         path.write_text(body, encoding="utf-8")
         assert FileCache(path, 1).note == note
+
+    @pytest.mark.parametrize("blob", ["not base64!", "aGVsbG8=", 7, None])
+    def test_an_entry_that_does_not_decode_is_a_miss(self, tmp_path: pathlib.Path, blob: object) -> None:
+        f, path = touch(tmp_path, "a.jsonl"), tmp_path / "cache.json"
+        st = f.stat()
+        entry = {"size": st.st_size, "mtime_ns": st.st_mtime_ns, "z": blob}
+        path.write_text(json.dumps({"version": 1, "format": FORMAT, "files": {str(f): entry}}), encoding="utf-8")
+        c = FileCache(path, 1)
+        assert (c.note, c.get(f, st)) == (None, None)
+        c.save()
+        assert json.loads(path.read_text(encoding="utf-8"))["files"] == {}
 
     def test_an_unreadable_cache_is_reset(self, tmp_path: pathlib.Path) -> None:
         assert FileCache(tmp_path, 1).note in {"reset (IsADirectoryError)", "reset (PermissionError)"}
