@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import copy
 import importlib.metadata
 import json
 import logging
+import pickle
 import subprocess
 import sys
 import types
@@ -126,11 +128,35 @@ def test_a_hook_that_cannot_take_register_raises_at_register() -> None:
     assert (caught.value.plugin, caught.value.stage) == ("odd", "register")
 
 
-def test_the_error_carries_group_plugin_and_stage() -> None:
+def test_the_error_carries_group_plugin_and_stage_and_survives_pickle_and_copy() -> None:
     err = PluginLoadError("boom", plugin="p", stage="hook")
     assert (err.group, err.plugin, err.stage, err.name) == ("market_ports", "p", "hook", "p")
     assert str(err) == "plugin 'p' in group 'market_ports' failed at hook: boom"
     assert isinstance(err, ImportError)
+    for back in (pickle.loads(pickle.dumps(err)), copy.copy(err)):
+        assert (str(back), back.group, back.plugin, back.stage) == (str(err), "market_ports", "p", "hook")
+    with pytest.raises(ValueError, match="unknown plugin load stage"):
+        PluginLoadError("x", plugin="p", stage="bogus")  # type: ignore[arg-type]
+
+
+def test_an_async_or_generator_hook_raises_instead_of_registering_nothing() -> None:
+    async def coroutine_hook(register: Any) -> None:
+        return None
+
+    def generator_hook(register: Any) -> Any:
+        yield register
+
+    class Returns:
+        def register_providers(self, register: Any) -> object:
+            return iter(())
+
+    for hook in (coroutine_hook, generator_hook):
+        with pytest.raises(PluginLoadError, match="plain function") as caught:
+            load_registry(plugins=[("odd", types.SimpleNamespace(register_providers=hook))], pin="")
+        assert caught.value.stage == "register"
+    with pytest.raises(PluginLoadError, match="returned tuple_iterator, not None") as caught:
+        load_registry(plugins=[("odd", Returns())], pin="")
+    assert caught.value.stage == "register"
 
 
 def test_every_load_logs_the_loaded_set(caplog: pytest.LogCaptureFixture) -> None:

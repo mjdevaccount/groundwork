@@ -21,8 +21,8 @@ Invariants:
       those; a pinned name the roster does not hold raises. The caller's `plugins` always load. The
       library reads no environment variable.
     - Loading is strict. Every failure raises `PluginLoadError` naming its group, plugin and stage:
-      `import` (a roster module failed to import), `register` (a hook whose signature cannot take
-      `register`, or a registered object that is not a `Provider`), `hook` (the hook raised),
+      `import` (a roster module failed to import), `register` (a hook that is not a plain function
+      taking `register` and returning None, or a registered object that is not a `Provider`), `hook` (the hook raised),
       `duplicate` (two plugins with one name, or one provider name registered twice; both owners
       are named), `pin`, `pending` (the plugin has no `register_providers`). A provider that
       silently did not load is indistinguishable from one the vendor dropped.
@@ -134,6 +134,8 @@ def _hook(name: str, plugin: object) -> Callable[..., object]:
     fn = getattr(plugin, "register_providers", None)
     if not callable(fn):
         raise PluginLoadError("implements no register_providers hook", plugin=name, stage="pending")
+    if inspect.iscoroutinefunction(fn) or inspect.isgeneratorfunction(fn) or inspect.isasyncgenfunction(fn):
+        raise PluginLoadError("register_providers must be a plain function", plugin=name, stage="register")
     try:
         inspect.signature(fn).bind(register=None)
     except (TypeError, ValueError) as exc:
@@ -185,11 +187,15 @@ def load_registry(*, plugins: Iterable[tuple[str, object]] = (), pin: str | None
             owner[provider.name] = _plugin
 
         try:
-            hook(register=register)
+            returned = hook(register=register)
         except PluginLoadError:
             raise
         except Exception as exc:
             raise PluginLoadError(f"register_providers raised {exc!r}", plugin=name, stage="hook") from exc
+        if returned is not None:  # an awaitable or an iterator nothing runs would register nothing
+            raise PluginLoadError(
+                f"register_providers returned {type(returned).__name__}, not None", plugin=name, stage="register"
+            )
         origin[name] = source
     log.info(
         "plugins_loaded group=%s plugins=%s",

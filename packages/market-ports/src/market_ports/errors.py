@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Literal
+from typing import Any, Literal, get_args
 
 import primitives_kit
 
@@ -156,6 +156,7 @@ class BudgetUnavailable(BudgetError, primitives_kit.BudgetUnavailable):
 
 #: Where a plugin failed to load (`PluginLoadError.stage`).
 PluginStage = Literal["import", "register", "hook", "duplicate", "pin", "pending"]
+_PLUGIN_STAGES: frozenset[str] = frozenset(get_args(PluginStage))
 
 
 class PluginLoadError(MarketPortsError, ImportError):
@@ -168,10 +169,21 @@ class PluginLoadError(MarketPortsError, ImportError):
     """
 
     def __init__(self, detail: str, *, plugin: str, stage: PluginStage, group: str = "market_ports") -> None:
+        if stage not in _PLUGIN_STAGES:
+            raise ValueError(f"unknown plugin load stage {stage!r}")
         super().__init__(f"plugin {plugin!r} in group {group!r} failed at {stage}: {detail}", name=plugin)
+        self.detail: str = detail
         self.group: str = group
         self.plugin: str = plugin
         self.stage: PluginStage = stage
+
+    def __reduce__(self) -> tuple[Any, ...]:
+        """Pickle and copy by the constructor's own arguments (the keywords are required)."""
+        return (_plugin_load_error, (self.detail, self.plugin, self.stage, self.group))
+
+
+def _plugin_load_error(detail: str, plugin: str, stage: PluginStage, group: str) -> PluginLoadError:
+    return PluginLoadError(detail, plugin=plugin, stage=stage, group=group)
 
 
 class StreamError(MarketPortsError):

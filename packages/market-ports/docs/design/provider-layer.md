@@ -42,7 +42,8 @@ answered.
   `PaginationDrift(ContractViolation)`, `VendorError(phase)`, `ProviderMisconfigured`,
   `ChainMisconfigured`, `AllTiersFailed(failures).verdict`, `FailureReason` (`EMPTY`, `CONTRACT`,
   `VENDOR`, `RATE_LIMITED`, `BUDGET`, `QUERY`, `DEAD_SYMBOL`, `ERROR`, `UNVERIFIED`, `DRIFT`).
-- Loading (`registry.py`): `load_registry`, sorted entry points, raises (the plugin contract below).
+- Loading (`registry.py`): `load_registry`, the built-in roster then the caller's plugins, raises
+  (the plugin contract below).
 - Contract kit (`testing/`): `ContractCase`, `check_cases`, `replay_client`.
 
 ## Invariants
@@ -155,7 +156,7 @@ provider from another distribution is imported by the host and handed in: the on
 that discovers code from other distributions is the host's (groundwork
 `packages/platform-kit/docs/plugins.md`), and a public port does not import it. The rules that
 still apply from that loader contract hold here: a fixed order (R2, R10), every failure raises
-`PluginLoadError(group, plugin, stage)` with platform-kit's stage vocabulary (R4), a duplicate names
+`PluginLoadError` carrying `group`, `plugin` and `stage` (platform-kit's stage vocabulary, R4), a duplicate names
 both plugins (R5), the pin selects (R6), a plugin with no hook is `pending` (R7), and the loaded set
 is logged as `plugins_loaded` with each origin (R8). pluggy is not a dependency. A test pins the
 roster's names, so an adapter dropped from it fails CI. Known gap: there is no `freeze()`.
