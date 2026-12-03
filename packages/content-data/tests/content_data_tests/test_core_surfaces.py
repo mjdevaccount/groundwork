@@ -62,7 +62,7 @@ def test_vectors_of_an_ok_result_and_a_refused_one() -> None:
 
 
 def test_the_rendered_schema_is_the_models_and_names_the_domains_kind() -> None:
-    found = plugins.discover("", builtins=domain.BUILTINS)
+    found = plugins.discover(builtins=domain.BUILTINS)
     text = schema.render(found, domain.HouseSource)
     body = json.loads(text)
     assert text.endswith("\n")

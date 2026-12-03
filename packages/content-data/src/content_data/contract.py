@@ -16,6 +16,8 @@ Kinds in 1.0 (each already has a producer and a consumer; a kind enters the cont
 whose adoption step first uses it, never as a guess frozen in a ledger):
 
     content_config         `registry.configs.ContentConfig`: the domain's content.yaml, model, built-ins
+                           (since content-data 1.0.0 a built-in is `(name, contributions)`, not a
+                           pluggy plugin object: the release that dropped the hooks)
     content_source_kind    `registry.plugins.SourceKind`: a `kind:` content.yaml may name (was a hook)
     content_prompt_packs   `registry.plugins.PromptPacks`: a prompt-pack root (was a hook)
 
@@ -255,7 +257,7 @@ def _refusal(key: Key, pack: str | None, why: str) -> ContentRegistryError:
 
 
 def _held(key: Key, thing: object, pack: str) -> object:
-    """One contribution held to its kind's type and checks, as the hook path holds the same thing."""
+    """One contribution held to its kind's type and checks, as a built-in is held."""
     kind, name = key
     if kind == configs.KIND:
         return configs.checked(key, thing, pack)  # the deep check: the file exists, the model is a SourceBase

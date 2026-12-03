@@ -503,7 +503,7 @@ forbidden_modules = [
 # `packs`' graders import their stacks INSIDE the function.
 [[tool.importlinter.contracts]]
 id = "content-core-is-light"
-name = "content_data's registry, ports and hook import no extra's library directly"
+name = "content_data's registry and ports import no extra's library directly"
 type = "forbidden"
 source_modules = [
     "content_data.ports",
@@ -515,7 +515,6 @@ source_modules = [
     "content_data.registry.loader",
     "content_data.registry.plugins",
     "content_data.registry.kinds",
-    "content_data.registry.hookspecs",
     "content_data.registry.packs",
     "content_data.registry.configs",
     "content_data.registry.schema",
