@@ -74,7 +74,8 @@ class FileCache:
     """
 
     def __init__(self, path: pathlib.Path | None, version: object) -> None:
-        self.path, self.version = path, version
+        self.path: pathlib.Path | None = path
+        self.version: object = version
         self._old: dict[str, Any] = {}
         self._used: dict[str, Any] = {}
         self.note: str | None = "none"
