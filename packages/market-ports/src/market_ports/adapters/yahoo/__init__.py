@@ -29,7 +29,15 @@ from pyrate_limiter import Duration, Rate
 
 from market_ports.adapters.yahoo.aliases import YAHOO_ALIASES, from_yahoo, to_yahoo
 from market_ports.adapters.yahoo.fetchers import Options, TickerFactory, YahooActions, YahooBars
-from market_ports.adapters.yahoo.query import INTERVALS, INTRADAY_REACH, MAX_1M_SPAN
+from market_ports.adapters.yahoo.query import (
+    INTERVALS,
+    INTRADAY_REACH,
+    MAX_1M_SPAN,
+    MAX_START,
+    PERIODS,
+    interval_seconds,
+    period_span,
+)
 from market_ports.adapters.yahoo.reference import YahooEarnings, YahooFundamentals
 from market_ports.capabilities import Capability
 from market_ports.provider import Provider
@@ -39,6 +47,8 @@ __all__ = [
     "INTERVALS",
     "INTRADAY_REACH",
     "MAX_1M_SPAN",
+    "MAX_START",
+    "PERIODS",
     "YAHOO_ALIASES",
     "YFINANCE",
     "Options",
@@ -48,6 +58,8 @@ __all__ = [
     "YahooEarnings",
     "YahooFundamentals",
     "from_yahoo",
+    "interval_seconds",
+    "period_span",
     "register_providers",
     "to_yahoo",
     "yfinance_provider",

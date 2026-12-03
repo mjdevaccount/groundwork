@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.18.0]
+
+### Added
+
+- `market_ports.adapters.yahoo`: yfinance's interval and period vocabulary, for a consumer that
+  speaks yfinance's strings at its edge.
+  - `interval_seconds(name)`: `"5m"` -> 300, the inverse of `INTERVALS` plus `60m` (yfinance's
+    other spelling of `1h`); None for an unknown string.
+  - `PERIODS` (the `Ticker.history` periods yfinance documents), `MAX_START` (its 1900-01-01 floor
+    for `period="max"`) and `period_span(period, *, today)`: a span, None for `max`, `ytd` from
+    January 1st of `today` inclusive; any `<n>d|wk|mo|y` is read. `today` is required: nothing
+    reads a clock.
+
 ## [0.17.0]
 
 ### Added
