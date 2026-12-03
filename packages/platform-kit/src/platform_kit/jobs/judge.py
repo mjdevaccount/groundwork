@@ -1,10 +1,13 @@
-"""Pure verdicts over the job-engine types: drift against a declared tree, and silent schedules.
+"""Pure verdicts over the job-engine types: drift against a declared tree, silent schedules, and
+schedules failing run after run.
 
-Stdlib only, no I/O, no clock of its own (`now` is the caller's). Neither judge parses a cron
+Stdlib only, no I/O, no clock of its own (`now` is the caller's). No judge parses a cron
 expression: drift compares the text, and silence is read from the engine's own queue.
 
     drift(declared, live)        what the tree says vs what the engine holds (missing, extra, changed)
     silent(live, now, grace=)    enabled schedules with no queued firing, or one overdue past `grace`
+    latest(runs, n=)             each schedule's latest `n` runs that count (a skip is not a run)
+    failing(runs, is_managed_skip=)   schedules whose latest two runs both failed (or whose only run did)
     prom_lines(live, silences, now, prefix=)   the silence verdict as a Prometheus textfile
 
 WHY SILENCE IS READ FROM THE QUEUE. An engine that fires on a cron keeps the NEXT firing of every
@@ -13,15 +16,25 @@ to one weekday has a 7-day gap that is healthy); a missing or stale queued firin
 having stopped, whatever the cron. A pause the engine itself reports (`paused_until` ahead of now)
 is not silence. A caller that disables schedules on purpose for a window (a deploy hold) reads drift
 only outside that window: during it, every held schedule is `enabled` drift by construction.
+
+WHY FAILING WANTS TWO RUNS. One failed run is burst noise: a deploy cutover or a brief database
+stall fails a whole cycle of schedules at once, and alerting on each is the alarm fatigue an alert
+budget exists to prevent. A real breakage fails the next firing too. A `skipped` run is not a run
+(an overlap guard that found the previous run still going, or a gate that declined to run): counted,
+the skips between two failures would read a sustained failure as a blip. A failed run the CALLER
+knows was refused by design (a maintenance window, a hours fence) is a managed skip, not a failure;
+what marks one is the caller's, so the predicate is injected.
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Literal
+
+from . import Run
 
 if TYPE_CHECKING:
     from . import LiveSchedule, ScheduleSpec
@@ -30,9 +43,12 @@ __all__ = [
     "DEFAULT_GRACE",
     "Change",
     "Drift",
+    "Failing",
     "Silence",
     "SilenceReason",
     "drift",
+    "failing",
+    "latest",
     "prom_lines",
     "silent",
 ]
@@ -79,6 +95,14 @@ class Silence:
     path: str
     reason: SilenceReason
     next_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class Failing:
+    """A schedule failing run after run. `last` is its latest run, the one that failed."""
+
+    path: str
+    last: Run
 
 
 def _value(spec: ScheduleSpec, name: str) -> object:
@@ -167,3 +191,44 @@ def prom_lines(live: Iterable[LiveSchedule], silences: Iterable[Silence], now: d
         f"{prefix}_silent_checked_timestamp_seconds {int(now.timestamp())}",
     ]
     return "\n".join(lines) + "\n"
+
+
+def _newest_first(r: Run) -> datetime:
+    return r.started_at or r.created_at
+
+
+def latest(runs: Iterable[Run], *, n: int = 2) -> dict[str, list[Run]]:
+    """Each schedule's latest `n` runs, newest first, keyed by schedule path in the order of each
+    schedule's latest run (newest first). Only a run a schedule fired counts (an ad-hoc run is not
+    a schedule's); a `skipped` run is not a run. Runs are ordered by start (creation when the start
+    is unknown); the sort is stable, so ties keep the caller's order."""
+    if n < 1:
+        raise ValueError("n must be at least 1")
+    out: dict[str, list[Run]] = {}
+    for r in sorted(runs, key=_newest_first, reverse=True):
+        if r.schedule is None or r.state == "skipped":
+            continue
+        kept = out.setdefault(r.schedule, [])
+        if len(kept) < n:
+            kept.append(r)
+    return {path: kept for path, kept in out.items() if kept}
+
+
+def failing(runs: Iterable[Run], *, is_managed_skip: Callable[[Run], bool]) -> list[Failing]:
+    """Every schedule whose latest run did not succeed and whose run before it did not either (a
+    schedule with one run in `runs` fails on that one), minus those whose latest run
+    `is_managed_skip`. In the order of each schedule's latest run, newest first.
+
+    `is_managed_skip` is asked about a schedule's latest run only once the two-run rule has already
+    found it failing, at most once per schedule, so a predicate that reads the run's stored result
+    costs one read per failing schedule, not one per run. A predicate that cannot tell should
+    return False: the failure stands. A `canceled` run counts as not succeeding.
+    """
+    out: list[Failing] = []
+    for path, kept in latest(runs, n=2).items():
+        if any(r.state == "success" for r in kept):
+            continue
+        if is_managed_skip(kept[0]):
+            continue
+        out.append(Failing(path, kept[0]))
+    return out

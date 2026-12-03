@@ -275,6 +275,17 @@ type = "forbidden"
 source_modules = ["platform_kit"]
 forbidden_modules = ["llm_ports", "content_data", "market_ports", "learn_kit"]
 
+# The job-engine port names no engine: `platform_kit.jobs` (the value types, the `Engine` Protocol and
+# the pure judges) never imports an implementation of it, neither the Windmill adapter nor the
+# in-memory fake. An engine-specific rule in a judge would make the port Windmill's; the adapter
+# imports the port, never the reverse (library-placement AD-4).
+[[tool.importlinter.contracts]]
+id = "jobs-engine-neutral"
+name = "platform_kit.jobs imports no engine implementation"
+type = "forbidden"
+source_modules = ["platform_kit.jobs"]
+forbidden_modules = ["platform_kit.windmill", "platform_kit.testing"]
+
 # What a pack depends on: it sits on the floor and imports nothing that RUNS a pack (platform-kit's
 # loader plugs it in, C2). A pack importing platform_kit would make the implementation a contract.
 [[tool.importlinter.contracts]]
