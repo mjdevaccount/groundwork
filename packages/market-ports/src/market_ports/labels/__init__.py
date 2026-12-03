@@ -2,7 +2,8 @@
 
 `forward` is the full walk (`label` over `SettlePolicy` conventions: entry, window edges, marks,
 maturity, ties, early touches); `touch` holds the small excursion labels a caller with only a
-`(ts, high, low)` path needs (`first_touch`, `signal_excursions`, `barrier_outcome`).
+`(ts, high, low)` path needs (`first_touch`, `signal_excursions`, `barrier_outcome`); `invalidation`
+is a read's kill rule (`Invalidation`: a close beyond a level by a margin before a deadline).
 """
 
 from market_ports.labels.forward import (
@@ -22,6 +23,7 @@ from market_ports.labels.forward import (
     merge_spans,
     tape_spans,
 )
+from market_ports.labels.invalidation import Invalidation, InvalidationError, KillSide
 from market_ports.labels.touch import Excursions, PathBar, barrier_outcome, first_touch, signal_excursions
 
 __all__ = [
@@ -33,6 +35,9 @@ __all__ = [
     "Event",
     "Excursions",
     "Horizon",
+    "Invalidation",
+    "InvalidationError",
+    "KillSide",
     "Label",
     "PathBar",
     "SettlePolicy",
