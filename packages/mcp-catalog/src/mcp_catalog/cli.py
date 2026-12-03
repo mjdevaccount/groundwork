@@ -7,6 +7,7 @@
     mcp-catalog render-gateway --server S
     mcp-catalog strays [--config P]
     mcp-catalog usage --projects DIR [--days N] [--tool-days N] [--per-tool] [--json]
+                      [--toolsearch [--toolsearch-cache P] [--toolsearch-budget S] ...]
 
 Exit 0 clean, 1 findings or a refused write (nothing written), 2 could not look. The repository is
 the current directory (`--root` to change it) and its `mcp-catalog.toml` says where things are.

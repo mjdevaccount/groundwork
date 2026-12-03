@@ -6,6 +6,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.2.0]
+
+### Added
+
+- `toolsearch_scan` and `toolsearch`: the ToolSearch meter. Each deferred-tool search in the
+  transcripts is classified from what the same transcript does next -- `zero` (matched nothing),
+  `called`, `miss` (a keyword search whose turn then called a deferred tool it did not match:
+  `wanted`), `unused`, `unknown`, `error` -- with re-searches counted. `summarize` reports keyword
+  searches and `select:` loads apart (a search that matches nothing returns success, so a failure
+  rate never saw a miss): hit and miss rates (None, never 0, with nothing to rate), per server,
+  per query term, the most-missed queries and the `select:` names not found. The scan is
+  incremental (a per-file cache keyed by size and mtime; an unchanged transcript is not read
+  again) and bounded (`budget_s`; files left over are `pending` and the report says `complete:
+  false`). `judge` makes findings only against thresholds the caller sets; unreadable
+  transcripts are always a finding.
+- `usage --toolsearch [--toolsearch-cache P] [--toolsearch-budget S] [--toolsearch-miss-max R]
+  [--toolsearch-unused-max R]`: the meter beside the usage report (JSON key `toolsearch`).
+- `usage_scan.parse_records` and `MARKERS`: the transcript line reader, public for the meter.
+
 ## [0.1.0]
 
 ### Added

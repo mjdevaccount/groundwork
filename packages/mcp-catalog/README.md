@@ -19,6 +19,9 @@ everything else a render of it or a check against it.
   matchers and a gateway's served profile, each against the catalog; naming conventions.
 - **Baseline**: accepted findings in a shrink-only file; `--against REF` refuses one that grew.
 - **Usage meter**: calls per server and tool from Claude Code transcripts, against each tier.
+- **ToolSearch meter**: how often a deferred-tool search finds the tool the session then calls
+  (keyword hit and miss rates, `select:` loads unused or not found, per server and per query term);
+  incremental and time-bounded over the transcripts.
 
 Exit codes everywhere: **0** clean, **1** findings or a refused write (nothing written), **2** could
 not look. A check that could not read its input never reports clean.
@@ -45,6 +48,7 @@ mcp-catalog check --live             # plus this machine's client configs
 mcp-catalog render --client claude_code --server notes
 mcp-catalog render-gateway --server notes
 mcp-catalog usage --projects ~/.claude/projects --days 30
+mcp-catalog usage --projects ~/.claude/projects --days 30 --toolsearch --toolsearch-cache ts-cache.json --toolsearch-budget 120
 ```
 
 `examples/` is a complete worked repository (made-up servers) with the golden renders committed;
