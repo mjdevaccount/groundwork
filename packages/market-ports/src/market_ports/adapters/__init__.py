@@ -1,4 +1,4 @@
-"""Vendor adapters shipped with market-ports. Each is a `market_ports` entry-point plugin.
+"""Vendor adapters shipped with market-ports. Each is a plugin in the built-in roster (`registry.BUILTINS`).
 
 | plugin | provider(s) | capabilities | extra |
 |---|---|---|---|

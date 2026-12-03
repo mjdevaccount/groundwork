@@ -235,5 +235,5 @@ TRADIER = tradier_provider()
 
 @hookimpl
 def register_providers(register: Any) -> None:
-    """Register `TRADIER` (entry point `market_ports` -> `tradier`)."""
+    """Register `TRADIER` (roster plugin `tradier`)."""
     register(TRADIER)

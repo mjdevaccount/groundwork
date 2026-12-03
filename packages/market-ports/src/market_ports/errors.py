@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Literal
+from typing import Any, Literal, get_args
 
 import primitives_kit
 
@@ -25,6 +25,7 @@ __all__ = [
     "MissingCredential",
     "PaginationDrift",
     "PluginLoadError",
+    "PluginStage",
     "ProviderMisconfigured",
     "RateLimited",
     "StreamError",
@@ -153,8 +154,36 @@ class BudgetUnavailable(BudgetError, primitives_kit.BudgetUnavailable):
     """
 
 
+#: Where a plugin failed to load (`PluginLoadError.stage`).
+PluginStage = Literal["import", "register", "hook", "duplicate", "pin", "pending"]
+_PLUGIN_STAGES: frozenset[str] = frozenset(get_args(PluginStage))
+
+
 class PluginLoadError(MarketPortsError, ImportError):
-    """A provider plugin failed to load, or a pinned plugin is not installed."""
+    """A provider plugin failed to load, or a pinned plugin is not in the roster.
+
+    Attributes:
+        group: the registry's name (`market_ports`).
+        plugin: the plugin's name (comma-joined for several pinned names that are missing).
+        stage: where it failed: `import`, `register`, `hook`, `duplicate`, `pin` or `pending`.
+    """
+
+    def __init__(self, detail: str, *, plugin: str, stage: PluginStage, group: str = "market_ports") -> None:
+        if stage not in _PLUGIN_STAGES:
+            raise ValueError(f"unknown plugin load stage {stage!r}")
+        super().__init__(f"plugin {plugin!r} in group {group!r} failed at {stage}: {detail}", name=plugin)
+        self.detail: str = detail
+        self.group: str = group
+        self.plugin: str = plugin
+        self.stage: PluginStage = stage
+
+    def __reduce__(self) -> tuple[Any, ...]:
+        """Pickle and copy by the constructor's own arguments (the keywords are required)."""
+        return (_plugin_load_error, (self.detail, self.plugin, self.stage, self.group))
+
+
+def _plugin_load_error(detail: str, plugin: str, stage: PluginStage, group: str) -> PluginLoadError:
+    return PluginLoadError(detail, plugin=plugin, stage=stage, group=group)
 
 
 class StreamError(MarketPortsError):

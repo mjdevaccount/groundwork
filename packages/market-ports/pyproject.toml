@@ -1,7 +1,7 @@
 [project]
 name = "market-ports"
-version = "0.18.0"
-description = "Typed market-data ports: frozen pydantic rows, a three-step Fetcher, capability-mapped Providers, fallback chains that name the answering tier, stamina retries, pyrate-limiter budgets, a pluggy provider registry and a recorded-payload contract kit."
+version = "0.19.0"
+description = "Typed market-data ports: frozen pydantic rows, a three-step Fetcher, capability-mapped Providers, fallback chains that name the answering tier, stamina retries, pyrate-limiter budgets, a built-in provider roster and a recorded-payload contract kit."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"
@@ -28,7 +28,6 @@ dependencies = [
     "httpx>=0.28",
     "stamina>=26.1",
     "pyrate-limiter>=4.5",
-    "pluggy>=1.7",
     # The shared budget contract (RateBudget, BudgetError tree, QuotaReading); stdlib + pydantic only.
     "primitives-kit @ git+https://github.com/mjdevaccount/groundwork@primitives-kit-v0.1.0#subdirectory=packages/primitives-kit",
     "tzdata>=2025.2 ; sys_platform == 'win32'",
@@ -53,17 +52,6 @@ atlantafed = ["openpyxl>=3.1.5"]
 # `market_ports.time`: session days and their real bells (half days included) over exchange_calendars.
 calendars = ["exchange-calendars>=4.13.3"]
 all = ["market-ports[cache,ws,yfinance,ssga,atlantafed,calendars]"]
-
-# The public adapters, each a plugin of the `market_ports` group. A plugin imports its vendor
-# library only when it first fetches, so every entry point loads on a core-only install.
-[project.entry-points.market_ports]
-tradier = "market_ports.adapters.tradier.plugin"
-yfinance = "market_ports.adapters.yahoo"
-fred = "market_ports.adapters.fred"
-cboe = "market_ports.adapters.cboe"
-ssga = "market_ports.adapters.ssga"
-forexfactory = "market_ports.adapters.forexfactory"
-atlantafed = "market_ports.adapters.atlantafed"
 
 [build-system]
 requires = ["hatchling>=1.27"]
