@@ -58,6 +58,11 @@ MODULE_EXTRA: dict[str, str] = {
     "budget": "sql",
     "notify/ledger": "sql",
     "watch/state": "sql",
+    "jobs/queue/store": "sql",
+    "jobs/queue/journal": "sql",
+    "jobs/queue/client": "sql",
+    "jobs/queue/worker": "sql",
+    "jobs/queue/background": "sql",
     "config/": "config",
     "service/auth/jwks": "auth",
     # under `service/`, so they sit beside it: "a+b" = a module that needs both extras installed

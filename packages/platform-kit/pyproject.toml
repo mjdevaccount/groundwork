@@ -1,7 +1,7 @@
 [project]
 name = "platform-kit"
-version = "0.23.0"
-description = "The general service platform: typed config knobs, a duplicate-guarded registry, a strict plugin loader, the push-notification pipeline and its quota-policy reader, the watchdog plane, a shared Postgres rate window, ingest lanes, a daemon run-loop kit, a job-engine port with a Windmill adapter, shipped Windmill step templates, a FastAPI service chassis and OpenTelemetry tracing with a per-trace span budget."
+version = "0.24.0"
+description = "The general service platform: typed config knobs, a duplicate-guarded registry, a strict plugin loader, the push-notification pipeline and its quota-policy reader, the watchdog plane, a shared Postgres rate window, ingest lanes, a daemon run-loop kit, a job-engine port with a Windmill adapter, a Postgres job queue, shipped Windmill step templates, a FastAPI service chassis and OpenTelemetry tracing with a per-trace span budget."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
@@ -28,7 +28,8 @@ classifiers = [
 dependencies = ["tzdata>=2025.2 ; sys_platform == 'win32'"]
 
 [project.optional-dependencies]
-# platform_kit.budget, platform_kit.notify.ledger, platform_kit.watch.state: the async-SQL stores.
+# platform_kit.budget, platform_kit.notify.ledger, platform_kit.watch.state, and the job queue's
+# store, journal, client, worker and background runs (platform_kit.jobs.queue.*): the async-SQL stores.
 # Table names are the consumer's. The budget's errors are primitives-kit's shared tree.
 sql = [
     "sqlalchemy[asyncio]>=2.0.36",
