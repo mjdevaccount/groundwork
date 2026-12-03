@@ -34,13 +34,10 @@ an entry for a file that left the window is dropped, so the cache stays the size
 
 from __future__ import annotations
 
-import contextlib
-import json
-import os
-import tempfile
 import time
 from typing import TYPE_CHECKING, Any, NamedTuple
 
+from mcp_catalog.transcript_cache import FileCache, due_files
 from mcp_catalog.usage_scan import MARKERS, canonical_tool, iso, parse_records
 
 if TYPE_CHECKING:
@@ -50,7 +47,7 @@ if TYPE_CHECKING:
 #: The built-in tool that loads deferred tools.
 SEARCH = "ToolSearch"
 #: Bump when an event's meaning changes: a cache of another version is discarded, never read.
-CACHE_VERSION = 2
+CACHE_VERSION = 3
 #: A query is stored at most this long; a match list at most this many names.
 QUERY_CAP = 200
 MATCH_CAP = 25
@@ -218,33 +215,6 @@ def read_file(path: pathlib.Path) -> list[Event]:
     return classify(parse_records(data.splitlines(), _MARKERS))
 
 
-def _load_cache(path: pathlib.Path | None) -> tuple[dict[str, Any], str | None]:
-    if path is None:
-        return {}, "none"
-    try:
-        doc = json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return {}, "new"
-    except (OSError, ValueError) as exc:
-        return {}, f"reset ({type(exc).__name__})"
-    if not isinstance(doc, dict) or doc.get("version") != CACHE_VERSION or not isinstance(doc.get("files"), dict):
-        return {}, "reset (another version)"
-    return dict(doc["files"]), None
-
-
-def _save_cache(path: pathlib.Path, files: dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
-            json.dump({"version": CACHE_VERSION, "files": files}, fh, separators=(",", ":"))
-        os.replace(tmp, path)
-    except BaseException:
-        with contextlib.suppress(OSError):
-            os.unlink(tmp)
-        raise
-
-
 def scan_searches(
     projects: pathlib.Path,
     days: int,
@@ -258,25 +228,15 @@ def scan_searches(
     start = clock()
     now = time.time() if now is None else now
     cutoff_t, cutoff = now - days * 86400, iso(now - days * 86400)
-    due: list[tuple[float, pathlib.Path, os.stat_result]] = []
-    for path in projects.rglob("*.jsonl"):
-        try:
-            st = path.stat()
-        except OSError:  # pragma: no cover - a file removed mid-walk
-            continue
-        if st.st_mtime >= cutoff_t:
-            due.append((st.st_mtime, path, st))
-    due.sort(key=lambda x: (-x[0], str(x[1])))
-    old, note = _load_cache(cache_path)
-    fresh: dict[str, Any] = {}
+    due = due_files(projects, cutoff_t)
+    cache = FileCache(cache_path, CACHE_VERSION)
     read = cached = pending = unreadable = 0
     events: list[Event] = []
     seen: set[str] = set()
-    for _, path, st in due:
-        key = str(path)
-        hit = old.get(key)
-        if isinstance(hit, dict) and hit.get("size") == st.st_size and hit.get("mtime_ns") == st.st_mtime_ns:
-            got: list[Event] = list(hit.get("events") or [])
+    for path, st in due:
+        hit = cache.get(path, st)
+        if hit is not None:
+            got: list[Event] = list(hit)
             cached += 1
         elif budget_s is not None and clock() - start > budget_s:
             pending += 1
@@ -288,11 +248,10 @@ def scan_searches(
                 unreadable += 1
                 continue
             read += 1
-        fresh[key] = {"size": st.st_size, "mtime_ns": st.st_mtime_ns, "events": got}
+            cache.put(path, st, got)
         for ev in got:  # a resumed session copies its history: the newest file owns a shared search
             if ev["id"] not in seen and str(ev["ts"]) >= cutoff:
                 seen.add(ev["id"])
                 events.append(ev)
-    if cache_path is not None:
-        _save_cache(cache_path, fresh)
-    return SearchScan(events, len(due), read, cached, pending, unreadable, round(clock() - start, 1), note)
+    cache.save()
+    return SearchScan(events, len(due), read, cached, pending, unreadable, round(clock() - start, 1), cache.note)
