@@ -8,7 +8,6 @@ from typing import Any
 import pytest
 
 from platform_kit.jobs.queue.background import BackgroundRuns, GateHeld, OtherRunOpen, Progress
-from platform_kit.jobs.queue.heartbeat import Heartbeat
 
 from .rig import Rec, Tel, age_heartbeat, hold_gate, queue, row, tables
 
@@ -21,11 +20,7 @@ class _W:
         return None
 
 
-def _beat(job_id: int, kind: str) -> Heartbeat:
-    return Heartbeat(job_id, kind, writer=_W(), heartbeat_s=0.01, sample_s=0.01).start()
-
-
-def _no_beat(job_id: int, kind: str) -> Heartbeat:
+def _no_writer() -> _W:
     raise RuntimeError("no thread")
 
 
@@ -42,7 +37,7 @@ async def test_accept_answers_at_once_and_the_row_carries_the_verdict() -> None:
         tel = Tel()
         tel.current = Rec(name="request")
         q = queue(maker, schema, tel)
-        runs = BackgroundRuns(q, beat=_beat, kind_prefix="run:", expect_s=lambda kind: 0.0, overran_event="ran_long")
+        runs = BackgroundRuns(q, writer=_W, kind_prefix="run:", expect_s=lambda kind: 0.0, overran_event="ran_long")
         release = asyncio.Event()
 
         async def work(p: Progress) -> dict[str, Any]:
@@ -70,7 +65,7 @@ async def test_a_failed_an_interrupted_and_an_unbeatable_run_all_fail_the_row() 
     async with tables() as (maker, schema):
         tel = Tel()
         q = queue(maker, schema, tel)
-        runs = BackgroundRuns(q, beat=_beat)
+        runs = BackgroundRuns(q, writer=_W)
 
         async def boom(p: Progress) -> dict[str, Any]:
             raise ValueError("bad")
@@ -90,7 +85,7 @@ async def test_a_failed_an_interrupted_and_an_unbeatable_run_all_fail_the_row() 
         await asyncio.gather(*runs.live, return_exceptions=True)
         assert (await row(maker, schema, b.job_id))["error"] == "interrupted: the service stopped mid-run"
 
-        no_beat = BackgroundRuns(q, beat=_no_beat)
+        no_beat = BackgroundRuns(q, writer=_no_writer)
         c = await no_beat.accept("x", {}, boom)
         await _settle(no_beat)
         assert "heartbeat thread could not start" in (await row(maker, schema, c.job_id))["error"]
@@ -102,7 +97,7 @@ async def test_a_held_gate_refuses_and_a_dead_run_is_reaped_not_joined() -> None
     async with tables() as (maker, schema):
         tel = Tel()
         q = queue(maker, schema, tel)
-        runs = BackgroundRuns(q, beat=_beat, kind_prefix="run:")
+        runs = BackgroundRuns(q, writer=_W, kind_prefix="run:")
 
         async def quick(p: Progress) -> dict[str, Any]:
             return {}

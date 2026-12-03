@@ -28,11 +28,12 @@ import time
 from typing import TYPE_CHECKING, Any
 
 from . import Hooks, JobCanceled, JobEnqueueFailed
-from .eta import EtaTracker, PhaseState
+from .eta import EtaTracker, PhaseState, _no_history
+from .heartbeat import HEARTBEAT_S, MEM_SAMPLE_S, STALL_S, Heartbeat, Writer, cgroup_mem
 from .store import JobStore
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable
+    from collections.abc import Awaitable, Callable, Iterable, Mapping
 
     from . import SessionFactory
 
@@ -92,7 +93,9 @@ class JobQueue:
         retry_safe: Iterable[str] = (),
         retry_attempts: int = 2,
         hooks: Hooks | None = None,
-        eta: EtaTracker | None = None,
+        stall_s: int = STALL_S,
+        heartbeat_s: float = HEARTBEAT_S,
+        eta_history: Callable[[str], Awaitable[Iterable[Mapping[str, float | None]]]] = _no_history,
         phases: PhaseClock | None = None,
     ) -> None:
         self.sessions = sessions
@@ -102,13 +105,41 @@ class JobQueue:
         self.retry_safe: frozenset[str] = frozenset(retry_safe)
         self.retry_attempts = retry_attempts
         self.hooks: Hooks = hooks or Hooks()
-        self.eta: EtaTracker = eta or EtaTracker(hooks=self.hooks)
+        if stall_s < 2 * heartbeat_s:
+            raise ValueError(f"stall_s={stall_s} must be at least two beats ({heartbeat_s}s each)")
+        #: ONE stall line for every reaper over this table (the worker's and `BackgroundRuns`'s):
+        #: `reap_stalled` sweeps the whole table, so two lines would let the shorter one fail the
+        #: other's healthy jobs.
+        self.stall_s: int = stall_s
+        self.heartbeat_s: float = heartbeat_s
+        self.eta: EtaTracker = EtaTracker(eta_history, hooks=self.hooks)
         self.phases: PhaseClock = phases or PhaseClock()
         JobStore(None, table, gate_table=gate_table)  # validate the names now, not at first use
 
     def store(self, session: Any) -> JobStore:
         """A `JobStore` over `session`, with this queue's tables and trace hook."""
         return JobStore(session, self.table, gate_table=self.gate_table, trace_id=self.hooks.trace_id)
+
+    def beat(
+        self,
+        job_id: int,
+        kind: str,
+        writer: Writer,
+        *,
+        sample: Callable[[], tuple[int, int] | None] = cgroup_mem,
+        sample_s: float = MEM_SAMPLE_S,
+    ) -> Heartbeat:
+        """Start a heartbeat for `job_id` at this queue's interval, logging through this queue's hooks.
+        Raises when the thread cannot start (the caller falls back or refuses the run)."""
+        return Heartbeat(
+            job_id,
+            kind,
+            writer=writer,
+            hooks=self.hooks,
+            sample=sample,
+            heartbeat_s=self.heartbeat_s,
+            sample_s=sample_s,
+        ).start()
 
     def default_attempts(self, kind: str) -> int:
         """How many times `kind` may be attempted before a stall is terminal."""

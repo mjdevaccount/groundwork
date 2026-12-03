@@ -120,8 +120,8 @@ class MemoryWatch:
                 rss_gb=round(current / 2**30, 2),
                 cap_gb=round(limit / 2**30, 2),
                 pct=round(pct * 100, 1),
-                note="approaching the container memory cap -- an OOM kill here surfaces as "
-                "'stalled: no heartbeat', NOT as an error from this job",
+                note="approaching the container memory cap — an OOM kill here surfaces "
+                "as 'stalled: no heartbeat', NOT as an error from this job",
             )
         elif pct < self._pressure:
             self._warned = False
@@ -154,7 +154,12 @@ def beat_statement(table: str) -> str:
 class DbapiWriter:
     """One short UPDATE per beat on a connection this writer owns; connects lazily, reconnects after
     a failure (a job can run for hours, and a connection that died in between must not take the rest
-    of the beats with it). `connect` returns an AUTOCOMMIT DB-API connection, `pyformat` paramstyle."""
+    of the beats with it). `connect` returns a DB-API connection with the `pyformat` paramstyle.
+
+    EVERY BEAT COMMITS. Under autocommit that is a no-op; without it the first beat's UPDATE would
+    hold the job row's lock in an idle transaction, so the handler's next progress write (or the
+    finalize) waits on it forever, the beats stay invisible, and the reaper's SKIP LOCKED skips the
+    row: a job stuck `running` that nothing reaps or reports."""
 
     def __init__(self, connect: Callable[[], Any], table: str) -> None:
         self._connect = connect
@@ -170,6 +175,7 @@ class DbapiWriter:
             cur.execute(self.sql, {"id": int(job_id), "rss": int(peak_rss_bytes)})
         finally:
             cur.close()
+        self._conn.commit()
 
     def close(self) -> None:
         """Drop the connection; the next beat reconnects. Closing a broken one is the normal path."""

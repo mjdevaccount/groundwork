@@ -9,7 +9,6 @@ from typing import Any
 
 from platform_kit.jobs.queue import Hooks, JobCanceled, KindRegistry
 from platform_kit.jobs.queue.client import JobQueue
-from platform_kit.jobs.queue.heartbeat import Heartbeat
 from platform_kit.jobs.queue.worker import Worker, queue_wait_ms
 
 from .rig import Tel, age_heartbeat, broken_sessions, queue, row, tables
@@ -26,16 +25,12 @@ class _NullWriter:
         self.closes += 1
 
 
-def _beat(failures: int = 1) -> Any:
-    def start(job_id: int, kind: str) -> Heartbeat:
-        hb = Heartbeat(job_id, kind, writer=_NullWriter(), heartbeat_s=0.01, sample_s=0.01).start()
-        hb.write_failures = failures  # what the worker carries onto the unit at stop
-        return hb
-
-    return start
+class _BadWriter(_NullWriter):
+    def beat(self, job_id: int, peak_rss_bytes: int) -> None:
+        raise OSError("connection refused")
 
 
-def _no_beat(job_id: int, kind: str) -> Heartbeat:
+def _no_writer() -> Any:
     raise RuntimeError("cannot start a thread")
 
 
@@ -51,12 +46,13 @@ def test_queue_wait_is_measured_or_absent_never_zero() -> None:
 async def test_each_outcome_finalizes_the_row_and_states_itself_on_the_unit() -> None:
     async with tables() as (maker, schema):
         tel = Tel()
-        q = queue(maker, schema, tel)
+        q = queue(maker, schema, tel, heartbeat_s=0.01)
         reg = KindRegistry()
 
         @reg.register("ok")
         async def ok(session: Any, args: dict[str, Any], job_id: int) -> dict[str, Any] | None:
             await q.checkpoint(job_id, step=1, total=1, phase="only")
+            await asyncio.sleep(0.05)  # long enough for the failing writer to miss a beat
             return {"args": args}
 
         @reg.register("plain")
@@ -72,7 +68,7 @@ async def test_each_outcome_finalizes_the_row_and_states_itself_on_the_unit() ->
             raise JobCanceled
 
         ids = {k: await q.enqueue(k, args={"k": k}) for k in ("ok", "plain", "boom", "stop", "nobody")}
-        w = Worker(q, reg, beat=_beat())
+        w = Worker(q, reg, writer=_BadWriter, sample_s=0.01)
         for _ in ids:
             assert await w.claim_one() is True
         assert await w.claim_one() is False
@@ -84,13 +80,13 @@ async def test_each_outcome_finalizes_the_row_and_states_itself_on_the_unit() ->
         units = {u.name: u for u in tel.units}
         assert units["ok"].ref == f"{schema}.jobs:{ids['ok']}" and units["ok"].attrs["job.kind"] == "ok"
         assert "queue_wait_ms" in units["ok"].notes and set(units["ok"].notes["phase_ms"]) == {"only"}
-        assert units["ok"].notes["heartbeat.write_failures"] == 1 and not units["ok"].failed
+        assert units["ok"].notes["heartbeat.write_failures"] >= 1 and not units["ok"].failed
         assert units["boom"].failed == ["bad input"] and units["stop"].canceled and units["nobody"].failed
         assert [t for _, t in tel.failures] == [None, "no_handler"]
         assert (await row(maker, schema, ids["ok"]))["exec_trace_id"] == "trace-1"
         assert {"job_done", "job_failed", "job_canceled", "job_no_handler"} <= set(tel.log.events())
         clean = await q.enqueue("plain")
-        assert await Worker(q, reg, beat=_beat(failures=0)).claim_one()
+        assert await Worker(q, reg, writer=_NullWriter, sample_s=0.01).claim_one()
         assert "heartbeat.write_failures" not in tel.units[-1].notes  # a clean beat notes nothing
         assert (await row(maker, schema, clean))["status"] == "succeeded"
 
@@ -98,7 +94,7 @@ async def test_each_outcome_finalizes_the_row_and_states_itself_on_the_unit() ->
 async def test_a_heartbeat_that_cannot_start_falls_back_to_the_loop_ticker() -> None:
     async with tables() as (maker, schema):
         tel = Tel()
-        q = queue(maker, schema, tel)
+        q = queue(maker, schema, tel, heartbeat_s=0.04)
         reg = KindRegistry()
         jid = await q.enqueue("slow")
 
@@ -108,7 +104,7 @@ async def test_a_heartbeat_that_cannot_start_falls_back_to_the_loop_ticker() -> 
             return {}
 
         readings = iter([(90, 100)])
-        w = Worker(q, reg, beat=_no_beat, heartbeat_s=0.04, sample_s=0.02, sample=lambda: next(readings, None))
+        w = Worker(q, reg, writer=_no_writer, sample_s=0.02, sample=lambda: next(readings, None))
         assert await w.claim_one()
         assert tel.units[0].notes["heartbeat.mode"].startswith("asyncio-ticker")
         r = await row(maker, schema, jid)
@@ -118,8 +114,8 @@ async def test_a_heartbeat_that_cannot_start_falls_back_to_the_loop_ticker() -> 
 
 async def test_a_ticker_write_that_fails_is_logged_and_the_job_still_finishes() -> None:
     tel = Tel()
-    q = JobQueue(broken_sessions(), "app.jobs", worker_id="w", hooks=tel.hooks())
-    w = Worker(q, KindRegistry(), beat=_no_beat, heartbeat_s=0.01, sample_s=0.01, sample=lambda: None)
+    q = JobQueue(broken_sessions(), "app.jobs", worker_id="w", hooks=tel.hooks(), heartbeat_s=0.01)
+    w = Worker(q, KindRegistry(), writer=_no_writer, sample_s=0.01, sample=lambda: None)
     task = asyncio.create_task(w._ticker(1, "k"))
     await asyncio.sleep(0.08)
     task.cancel()
@@ -151,7 +147,7 @@ async def test_run_waits_reaps_claims_and_stops() -> None:
             ready.append(True)
 
         stop = asyncio.Event()
-        w = Worker(q, reg, beat=_beat(), kinds=["k"], poll_s=0.01, reap_every_s=0.0, ready=wait_ready)
+        w = Worker(q, reg, writer=_NullWriter, kinds=["k"], poll_s=0.01, reap_every_s=0.0, ready=wait_ready)
         runner = asyncio.create_task(w.run(stop))
         for _ in range(500):
             if ran:
@@ -171,7 +167,7 @@ async def test_a_loop_error_and_a_failed_reap_never_stop_the_worker() -> None:
     tel = Tel()
     q = JobQueue(broken_sessions(), "app.jobs", worker_id="w", hooks=tel.hooks())
     stop = asyncio.Event()
-    w = Worker(q, KindRegistry(), beat=_beat(), poll_s=0.01)  # the periodic reap is not due yet
+    w = Worker(q, KindRegistry(), writer=_NullWriter, poll_s=0.01)  # the periodic reap is not due yet
     assert await w.reap() is None
     runner = asyncio.create_task(w.run(stop))
     await asyncio.sleep(0.05)
@@ -183,5 +179,5 @@ async def test_a_loop_error_and_a_failed_reap_never_stop_the_worker() -> None:
 async def test_an_exec_trace_stamp_that_fails_never_fails_the_job() -> None:
     tel = Tel()
     q = JobQueue(broken_sessions(), "app.jobs", worker_id="w", hooks=Hooks(log=tel.log))
-    await Worker(q, KindRegistry(), beat=_beat())._stamp_exec_trace(5)
+    await Worker(q, KindRegistry(), writer=_NullWriter)._stamp_exec_trace(5)
     assert tel.log.events() == ["exec_trace_stamp_failed"]

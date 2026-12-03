@@ -65,10 +65,13 @@ class _Conn:
         self.calls: list[dict[str, Any]] = []
         self.closed = False
         self.fail, self.close_raises = fail, close_raises
-        self.cursors_closed = 0
+        self.cursors_closed = self.commits = 0
 
     def cursor(self) -> _Cursor:
         return _Cursor(self)
+
+    def commit(self) -> None:
+        self.commits += 1
 
     def close(self) -> None:
         self.closed = True
@@ -88,7 +91,7 @@ def test_dbapi_writer_connects_lazily_reconnects_and_closes_quietly() -> None:
     w.beat(5, 123)
     w.beat(5, 124)
     assert len(made) == 1 and made[0].calls == [{"id": 5, "rss": 123}, {"id": 5, "rss": 124}]
-    assert made[0].cursors_closed == 2
+    assert made[0].cursors_closed == 2 and made[0].commits == 2  # every beat commits
     made[0].closed = True  # the server dropped it
     w.beat(5, 1)
     assert len(made) == 2
@@ -102,7 +105,7 @@ def test_dbapi_writer_closes_the_cursor_when_execute_fails() -> None:
     w = DbapiWriter(lambda: conn, "app.jobs")
     with pytest.raises(OSError, match="gone"):
         w.beat(1, 0)
-    assert conn.cursors_closed == 1
+    assert conn.cursors_closed == 1 and conn.commits == 0
 
 
 class _ListWriter:

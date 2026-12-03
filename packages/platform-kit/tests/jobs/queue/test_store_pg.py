@@ -7,10 +7,11 @@ import pytest
 from sqlalchemy import text
 
 from platform_kit.jobs.queue.gate import plane
+from platform_kit.jobs.queue.heartbeat import DbapiWriter
 from platform_kit.jobs.queue.journal import StepJournal
 from platform_kit.jobs.queue.store import COLUMNS, GateStore, JobStore, ddl
 
-from ...pg import scratch_schema
+from ...pg import dsn, scratch_schema
 from .rig import Tel, age_heartbeat, broken_sessions, hold_gate, row, tables
 
 
@@ -189,3 +190,24 @@ async def test_journal_fails_open_and_marks_the_run_degraded() -> None:
     assert tel.log.events() == ["job_journal_unreadable", "job_journal_write_failed"] and len(tel.degraded) == 2
     async with StepJournal(broken_sessions(), "app.steps").step(1, "a") as todo:  # default hooks
         assert todo
+
+
+async def test_a_dbapi_beat_lands_and_never_holds_the_row_on_a_non_autocommit_connection() -> None:
+    psycopg2 = pytest.importorskip("psycopg2")
+    async with tables() as (maker, schema):
+        async with maker() as s:
+            st = JobStore(s, f"{schema}.jobs")
+            jid = await st.create("k")
+            await st.claim_next(worker_id="w")
+            await s.commit()
+        url = dsn().replace("postgresql+asyncpg://", "postgresql://", 1)
+        w = DbapiWriter(lambda: psycopg2.connect(url, connect_timeout=10), f"{schema}.jobs")  # NOT autocommit
+        try:
+            w.beat(jid, 900)
+            async with maker() as s:  # the handler's next progress write must not wait on the beat's lock
+                await s.execute(text("SET LOCAL lock_timeout = '2s'"))
+                assert await JobStore(s, f"{schema}.jobs").report(jid, step=1) is False
+                await s.commit()
+        finally:
+            w.close()
+        assert (await row(maker, schema, jid))["peak_rss_bytes"] == 900

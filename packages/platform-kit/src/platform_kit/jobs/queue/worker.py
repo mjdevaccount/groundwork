@@ -13,7 +13,7 @@ WHAT EACH RUN GETS:
     covering the handler AND the finalize, with `queue_wait_ms` (the row's `created_at` is ENQUEUE,
     and "waited 3s for a worker" and "ran for 3s" have different fixes) and `phase_ms`.
   * the execution trace stamped on the row (the enqueueing trace is a different question).
-  * a heartbeat started by the caller's `beat` (a thread a CPU-bound handler cannot starve); if
+  * a heartbeat over a fresh `writer()` (a thread a CPU-bound handler cannot starve); if
     it cannot start, an event-loop ticker instead, and the unit says so, because a later "stalled"
     stamp on this job would otherwise be misread.
   * a failure stated on the unit and the span: the worker catches in order to finalize the row,
@@ -36,7 +36,7 @@ import time
 from typing import TYPE_CHECKING, Any
 
 from . import JobCanceled
-from .heartbeat import HEARTBEAT_S, MEM_SAMPLE_S, STALL_S, Heartbeat, MemoryWatch, cgroup_mem
+from .heartbeat import MEM_SAMPLE_S, Heartbeat, MemoryWatch, Writer, cgroup_mem
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -73,24 +73,21 @@ class Worker:
         queue: JobQueue,
         registry: KindRegistry,
         *,
-        beat: Callable[[int, str], Heartbeat],
+        writer: Callable[[], Writer],
         kinds: list[str] | None = None,
         poll_s: float = 3.0,
         reap_every_s: float = 60.0,
-        stall_s: int = STALL_S,
         ready: Callable[[], Awaitable[object]] = _no_wait,
         sample: Callable[[], tuple[int, int] | None] = cgroup_mem,
-        heartbeat_s: float = HEARTBEAT_S,
         sample_s: float = MEM_SAMPLE_S,
     ) -> None:
         self.queue: JobQueue = queue
         self.registry: KindRegistry = registry
         self.kinds: list[str] | None = kinds
-        self._beat, self._ready, self._sample = beat, ready, sample
+        self._writer, self._ready, self._sample = writer, ready, sample
         self.poll_s: float = poll_s
         self.reap_every_s: float = reap_every_s
-        self.stall_s: int = stall_s
-        self._heartbeat_s, self._sample_s = heartbeat_s, sample_s
+        self._sample_s = sample_s
         self._log = queue.hooks.log
 
     async def run(self, stop: asyncio.Event) -> None:
@@ -118,7 +115,7 @@ class Worker:
     async def reap(self) -> dict[str, int] | None:
         """One stall sweep; logs `reaped_stalled_jobs` when it moved anything. Never raises."""
         try:
-            out = await self.queue.reap_stalled(self.stall_s)
+            out = await self.queue.reap_stalled(self.queue.stall_s)
         except Exception:
             self._log.warning("reap_failed")
             return None
@@ -175,14 +172,14 @@ class Worker:
         self._log.info("job_claimed", id=jid, kind=kind)
         beat: Heartbeat | asyncio.Task[None]
         try:
-            beat = self._beat(jid, kind)
+            beat = q.beat(jid, kind, self._writer(), sample=self._sample, sample_s=self._sample_s)
         except Exception:
             self._log.exception(
                 "heartbeat_thread_start_failed",
                 id=jid,
                 kind=kind,
-                note="falling back to the event-loop ticker -- a CPU-bound handler can still starve it, "
-                "which surfaces as 'stalled: no heartbeat'",
+                note="falling back to the event-loop ticker — a CPU-bound handler can "
+                "still starve it, which surfaces as 'stalled: no heartbeat'",
             )
             w.note(**{"heartbeat.mode": "asyncio-ticker (thread start failed)"})
             beat = asyncio.create_task(self._ticker(jid, kind))
@@ -219,7 +216,7 @@ class Worker:
             await asyncio.sleep(self._sample_s)
             since_beat += self._sample_s
             watch.tick()
-            if since_beat < self._heartbeat_s:
+            if since_beat < self.queue.heartbeat_s:
                 continue
             since_beat = 0.0
             try:

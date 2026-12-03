@@ -18,7 +18,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   the consumer's migration; `jobs.queue.store.ddl()` documents the shape.
   - `KindRegistry` (strict, over `registry`), `JobCanceled`, `JobEnqueueFailed`, `parse_lane()`.
   - `heartbeat`: `Heartbeat` beats from its own OS thread behind a `Writer` protocol, so a CPU-bound
-    handler cannot starve it; `DbapiWriter` (any autocommit `pyformat` DB-API connection factory);
+    handler cannot starve it; `DbapiWriter` (any `pyformat` DB-API connection factory; every beat
+    commits, so a non-autocommit connection cannot hold the job row's lock in an idle transaction);
     `MemoryWatch` (the cgroup-v2 peak rides the beat with GREATEST; `job_memory_pressure` on the
     rising edge). Standard library.
   - `store` (`[sql]`): `JobStore` (create; `claim_next`, `start` and `open_running`, each honouring
@@ -27,8 +28,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   - `journal` (`[sql]`): `StepJournal`, the completed-step record a retry skips; a raised step is
     unrecorded and the skip is a whitelist of states.
   - `client` (`[sql]`): `JobQueue` (enqueue raises when nothing was recorded; progress and the
-    finalizers never raise; retry-safe kinds) and `PhaseClock`, per-phase totals.
-  - `worker` (`[sql]`): `Worker`, the serial claim-run-finalize loop with an event-loop ticker as
+    finalizers never raise; retry-safe kinds; ONE `stall_s` for every reaper over the table, at
+    least two beats; `beat()` builds every heartbeat with the queue's hooks; `eta_history` feeds
+    the ETA tracker) and `PhaseClock`, per-phase totals.
+  - `worker` (`[sql]`): `Worker(writer=)`, the serial claim-run-finalize loop with an event-loop ticker as
     the heartbeat's fallback and the stall reaper at start and while idle.
   - `background` (`[sql]`): `BackgroundRuns`, accept-then-run in process with single-flight per
     kind, `GateHeld` and `OtherRunOpen`.

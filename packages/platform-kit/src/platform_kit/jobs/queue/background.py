@@ -31,12 +31,10 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from .heartbeat import STALL_S
-
 if TYPE_CHECKING:
     from . import Unit
     from .client import JobQueue
-    from .heartbeat import Heartbeat
+    from .heartbeat import Heartbeat, Writer
 
 __all__ = ["Accepted", "BackgroundRuns", "GateHeld", "OtherRunOpen", "Progress", "Work"]
 
@@ -110,17 +108,15 @@ class BackgroundRuns:
         self,
         queue: JobQueue,
         *,
-        beat: Callable[[int, str], Heartbeat],
+        writer: Callable[[], Writer],
         kind_prefix: str = "background:",
-        stall_s: int = STALL_S,
         expect_s: Callable[[str], float | None] = _no_expectation,
         progress_every_s: float = 15.0,
         overran_event: str = "background_run_overran",
     ) -> None:
         self.queue: JobQueue = queue
         self.kind_prefix: str = kind_prefix
-        self.stall_s: int = stall_s
-        self._beat, self._expect_s, self._every_s = beat, expect_s, progress_every_s
+        self._writer, self._expect_s, self._every_s = writer, expect_s, progress_every_s
         self._overran_event = overran_event
         self.live: set[asyncio.Task[None]] = set()
 
@@ -130,7 +126,7 @@ class BackgroundRuns:
         job_kind = self.kind_prefix + kind
         async with q.sessions() as s:
             store = q.store(s)
-            reaped = await store.reap_stalled(max_age_s=self.stall_s)
+            reaped = await store.reap_stalled(max_age_s=q.stall_s)
             if reaped["requeued"] or reaped["failed"]:
                 log.warning("background_run_reaped_stalled", kind=kind, **reaped)
             jid, created, open_args = await store.open_running(
@@ -158,7 +154,7 @@ class BackgroundRuns:
         try:
             async with hooks.unit(kind, f"{q.table}:{jid}", {}) as w:
                 try:
-                    beat = self._beat(jid, self.kind_prefix + kind)
+                    beat = q.beat(jid, self.kind_prefix + kind, self._writer())
                 except Exception:
                     # No beat = the reaper fails a live run at the stall line; say so on the row
                     # AND the unit instead of finding out at the reap.

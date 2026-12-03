@@ -85,3 +85,6 @@ def test_queue_defaults_and_name_validation() -> None:
     assert q.gate_table is None and q.retry_safe == frozenset() and q.store(None).table == "app.jobs"
     with pytest.raises(ValueError, match="gate table"):
         JobQueue(broken_sessions(), "app.jobs", worker_id="w", gate_table="nope")
+    with pytest.raises(ValueError, match="at least two beats"):
+        JobQueue(broken_sessions(), "app.jobs", worker_id="w", stall_s=50, heartbeat_s=30.0)
+    assert (q.stall_s, q.heartbeat_s) == (120, 30.0)
