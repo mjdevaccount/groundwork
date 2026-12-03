@@ -45,7 +45,7 @@ def _contrib(*things: object) -> dict[tuple[str, str], object]:
 
 def test_a_contributed_config_loads_exactly_as_the_direct_call() -> None:
     cfg = configs.select(_contrib(_house()))
-    got = configs.load_config(cfg, spec=domain.HouseSpec, pin="")
+    got = configs.load_config(cfg, spec=domain.HouseSpec)
     want = domain.load()
     assert [s.id for s in got.specs] == [s.id for s in want.specs] and got.specs
 
@@ -118,6 +118,6 @@ def test_load_config_takes_a_path_override_and_prediscovered_plugins(tmp_path: P
 
     copy = tmp_path / "copy.yaml"
     copy.write_bytes(domain.CONTENT_YAML.read_bytes())
-    found = _plugins.discover("", builtins=domain.BUILTINS)
+    found = _plugins.discover(builtins=domain.BUILTINS)
     got = configs.load_config(_house(content_yaml=Path("unused")), spec=domain.HouseSpec, path=copy, plugins=found)
     assert [s.id for s in got.specs] == [s.id for s in domain.load().specs] and got.specs

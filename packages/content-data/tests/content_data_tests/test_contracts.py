@@ -70,7 +70,7 @@ def test_the_package_keeps_every_content_contract(tmp_path: Path) -> None:
     [
         ("registry/loader.py", "import market_ports  # noqa", "content_data imports no first-party library"),
         ("rag/vectors.py", "import numpy  # noqa", "content_data imports no market-data, numeric"),
-        ("registry/model.py", "import sqlalchemy  # noqa", "content_data's registry, ports and hook import no extra"),
+        ("registry/model.py", "import sqlalchemy  # noqa", "content_data's registry and ports import no extra"),
     ],
 )
 def test_a_planted_import_breaks_its_contract(tmp_path: Path, rel: str, line: str, contract: str) -> None:

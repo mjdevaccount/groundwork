@@ -1,11 +1,11 @@
 [project]
 name = "content-data"
-version = "0.19.0"
-description = "A content-source registry as data: content.yaml validated against kinds that plugins register, prompt-pack pins with one fingerprint, a conformance kit a domain runs over its own registry, a Gmail source, embed-result helpers and a session-bound SQL repository base."
+version = "1.0.0"
+description = "A content-source registry as data: content.yaml validated against built-in and pack-contributed kinds, prompt-pack pins with one fingerprint, a conformance kit a domain runs over its own registry, a Gmail source, embed-result helpers and a session-bound SQL repository base."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"
-keywords = ["content", "ingest", "registry", "rag", "gmail", "pluggy", "pydantic"]
+keywords = ["content", "ingest", "registry", "rag", "gmail", "pydantic"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Framework :: Pydantic :: 2",
@@ -25,9 +25,10 @@ classifiers = [
 dependencies = [
     "pydantic>=2.14",
     "pyyaml>=6.0.1",  # 6.0 has no 3.12 wheel and no longer builds
-    # The plugin loader, the Registry and the lane core (`platform_kit.lanes`); `packs` brings
-    # pack-contracts, whose rule versions the content contract (`content_data.contract`).
-    "platform-kit[packs,plugins] @ git+https://github.com/mjdevaccount/groundwork@platform-kit-v0.8.0#subdirectory=packages/platform-kit",
+    # The lane core (`platform_kit.lanes`), `PluginLoadError` (`plugins`, which imports pluggy) and
+    # `packs`, which brings pack-contracts, whose rule versions the content contract
+    # (`content_data.contract`).
+    "platform-kit[packs,plugins] @ git+https://github.com/mjdevaccount/groundwork@platform-kit-v0.23.0#subdirectory=packages/platform-kit",
     # Content items and data classes, prompt packs, the Embedder port.
     "llm-ports>=1.26.0",
 ]

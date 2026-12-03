@@ -6,6 +6,41 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.0.0]
+
+### Removed
+
+- The deprecated `content_data` entry-point hooks (`register_sources`, `register_packs`) and the
+  module that declared them (`registry.hookspecs`, with `hookimpl`). The registry discovers nothing:
+  a host's own kinds and prompt-pack roots are BUILT-INS, and code from another distribution arrives
+  through the pack path (`content_source_kind`, `content_prompt_packs`) -- the one door platform-kit
+  owns (platform-kit `docs/plugins.md`, invariant 6).
+- `Plugins.via_hooks` (it named the plugins still on the hooks; none were left), `plugins.installed()`
+  and `plugins.CORE_BUILTINS`.
+- The `pin` and `extra_plugins` / `extra` arguments of `plugins.discover`, `loader.load` and
+  `configs.load_config`: with no entry-point group there is nothing to pin or add.
+
+### Changed
+
+- `plugins.discover(*, builtins=(), pack_report=None)`: a built-in is a `(name, contributions)` pair,
+  `contributions` an iterable of `SourceKind` and `PromptPacks` (was a pluggy plugin object). A
+  contribution of any other type, a non-iterable, or two built-ins with one name raises
+  `ContentPluginError` (stage `register` / `duplicate`). The core's own kinds come first, named
+  `plugins.CORE` (`kinds.builtin_kinds()` replaces the `register_sources` hook implementation).
+- `configs.load_config` takes `builtins=` (added after the configuration's own).
+- The same meaning for a pack's `content_config` `builtins`: `(name, contributions)` pairs, no longer
+  pluggy plugin objects. The ledgered type (`Sequence[tuple[str, object]]`) is unchanged, so the
+  contract stays 1.13; a pack still handing a plugin object is refused at boot, loudly.
+- A built-in `PromptPacks` with `golden` is refused (the golden hand-off arrives by the pack path).
+- The pip pin on platform-kit moves to `platform-kit-v0.23.0`, the code uv installs.
+
+### Migration
+
+- `pin=` / `extra_plugins=`: drop them.
+- A built-in plugin object with `@hookimpl register_sources(register)`: hand in
+  `(name, (SourceKind(...), ...))` instead; a `register_packs` root becomes `PromptPacks(name, root)`.
+- An entry point in the `content_data` group: ship it as a pack contribution instead.
+
 ## [0.19.0]
 
 ### Added

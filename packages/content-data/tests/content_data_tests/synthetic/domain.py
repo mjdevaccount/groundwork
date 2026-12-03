@@ -9,7 +9,7 @@ installed. Everything here is the DOMAIN's; nothing in `content_data` names it.
 from __future__ import annotations
 
 import datetime as dt
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -18,7 +18,6 @@ from llm_ports.provenance import ContentItem, DataClass
 from pydantic import Field
 
 from content_data.registry import loader, plugins
-from content_data.registry.hookspecs import hookimpl
 from content_data.registry.kinds import KindAttributes
 from content_data.registry.model import SourceBase
 from platform_kit.lanes.spec import LaneSpec
@@ -61,17 +60,12 @@ def normalize_meter(raw: Mapping[str, Any], *, source_id: str, data_class: DataC
     )
 
 
-class _HouseKinds:
-    """The domain's built-in plugin: one kind, `meter`."""
-
-    @hookimpl
-    def register_sources(self, register: Callable[..., Any]) -> None:
-        register(plugins.SourceKind("meter", MeterAttributes, transport="api", normalize=normalize_meter))
-
-
-BUILTINS: tuple[tuple[str, object], ...] = (("house_kinds", _HouseKinds()),)
+#: The domain's built-in contributions: one kind, `meter`.
+BUILTINS: tuple[tuple[str, object], ...] = (
+    ("house_kinds", (plugins.SourceKind("meter", MeterAttributes, transport="api", normalize=normalize_meter),)),
+)
 
 
 def load(path: Path = CONTENT_YAML) -> loader.Loaded:
-    """The house registry, pinned to no entry point ("" = none): only the core's and its own kinds."""
-    return loader.load(path, base=HouseSource, spec=HouseSpec, pin="", builtins=BUILTINS)
+    """The house registry: only the core's and its own kinds."""
+    return loader.load(path, base=HouseSource, spec=HouseSpec, builtins=BUILTINS)
