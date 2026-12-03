@@ -182,11 +182,12 @@ SELECT domain, knob, set_by, reason, set_at
         """Name who/why for every ledger row the triggers write in THIS transaction. Call it in the
         same transaction as the write, before it. Transaction-local: it lapses at COMMIT/ROLLBACK, so
         one write's actor never leaks into the next transaction on a pooled connection."""
+        # the setting names are literals (validated `ns.name` in LedgerSpec), so the statement reads
+        # exactly as a hand-written one would; only the actor's values are binds
         await self._exec(
-            "SELECT set_config(:kb, :b, true), set_config(:kr, :r, true)",
-            kb=self.spec.set_by_setting,
+            f"SELECT set_config('{self.spec.set_by_setting}', :b, true), "
+            f"set_config('{self.spec.reason_setting}', :r, true)",
             b=actor.set_by,
-            kr=self.spec.reason_setting,
             r=actor.reason,
         )
 
