@@ -44,6 +44,8 @@ __all__ = [
     "OptionQuote",
     "OptionRight",
     "Quote",
+    "RateBucket",
+    "RateDistribution",
     "ReleaseDate",
     "Row",
     "SeriesVintage",
@@ -617,3 +619,85 @@ class EarningsEvent(Row):
     eps_estimate: Decimal | None = None
     eps_reported: Decimal | None = None
     surprise_pct: Decimal | None = None
+
+
+class RateBucket(BaseModel):
+    """One range of a rate distribution and the probability the rate falls in it.
+
+    Attributes:
+        low_bps: the range's lower edge, in basis points.
+        high_bps: its upper edge, in basis points (equal to `low_bps` for a point).
+        prob_pct: the probability, in PERCENT (0-100) as the vendor wrote it.
+    """
+
+    model_config: ClassVar[ConfigDict] = ConfigDict(frozen=True, extra="forbid", allow_inf_nan=False)
+
+    low_bps: int
+    high_bps: int
+    prob_pct: Decimal = Field(ge=0)
+
+    @model_validator(mode="after")
+    def _ordered(self) -> Self:
+        if self.high_bps < self.low_bps:
+            raise ValueError(f"range {self.low_bps}-{self.high_bps} bps is reversed")
+        return self
+
+
+class RateDistribution(Row):
+    """A market-implied distribution of a short-term rate over one future reference window.
+
+    One row per observation date and window. Rates are in basis points and probabilities in
+    PERCENT, as the vendor publishes them; a statistic the vendor did not publish is None.
+
+    Attributes:
+        observed: the date the distribution was estimated (the observation date).
+        window_start: the first day of the reference window the distribution describes. It is a
+            window, not a policy meeting: a consumer that wants meetings maps windows to them.
+        target_low_bps: the lower edge of the policy target range in force on `observed`, None
+            when not published. Likewise `target_high_bps` (both or neither).
+        rate_p25_bps: the distribution's 25th percentile. Likewise `rate_mean_bps`,
+            `rate_mode_bps`, `rate_p75_bps`.
+        prob_below_pct: the probability the rate falls below the target range in force on
+            `observed`. Likewise `prob_above_pct`, above it.
+        buckets: the probability of each published range, ordered by `low_bps`, one per range.
+    """
+
+    observed: dt.date
+    window_start: dt.date
+    target_low_bps: int | None = None
+    target_high_bps: int | None = None
+    rate_p25_bps: Decimal | None = None
+    rate_mean_bps: Decimal | None = None
+    rate_mode_bps: Decimal | None = None
+    rate_p75_bps: Decimal | None = None
+    prob_below_pct: Decimal | None = Field(default=None, ge=0)
+    prob_above_pct: Decimal | None = Field(default=None, ge=0)
+    buckets: tuple[RateBucket, ...] = ()
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        if (self.target_low_bps is None) != (self.target_high_bps is None):
+            raise ValueError("target_low_bps and target_high_bps are both set or both None")
+        lows = [b.low_bps for b in self.buckets]
+        if lows != sorted(set(lows)):
+            raise ValueError("buckets are ordered by low_bps, one per range")
+        return self
+
+    @property
+    def prob_within_pct(self) -> Decimal | None:
+        """The probability the rate stays inside the target range: 100 minus below and above.
+
+        None when either side is unpublished, never a guess.
+        """
+        if self.prob_below_pct is None or self.prob_above_pct is None:
+            return None
+        return Decimal(100) - self.prob_below_pct - self.prob_above_pct
+
+    @property
+    def modal(self) -> RateBucket | None:
+        """The most probable bucket (a tie goes to the lower range); None with no buckets."""
+        best: RateBucket | None = None
+        for b in self.buckets:
+            if best is None or b.prob_pct > best.prob_pct:
+                best = b
+        return best

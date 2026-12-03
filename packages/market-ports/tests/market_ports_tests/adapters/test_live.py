@@ -31,10 +31,11 @@ from market_ports import (
     Observation,
     Provider,
     Quote,
+    RateDistribution,
     ReleaseDate,
     SeriesVintage,
 )
-from market_ports.adapters import cboe, forexfactory, fred, ssga, tradier, yahoo
+from market_ports.adapters import atlantafed, cboe, forexfactory, fred, ssga, tradier, yahoo
 from market_ports.adapters.forexfactory import covered_week
 
 pytestmark = pytest.mark.skipif(
@@ -116,6 +117,15 @@ async def test_forexfactory_week() -> None:
     assert len(rows) > 20 and all(isinstance(r, CalendarEvent) for r in rows)
     assert any(r.impact == "High" for r in rows)
     assert covered_week([{"date": rows[0].ts_event.isoformat()}]) is not None
+
+
+async def test_atlantafed_recent_distributions() -> None:
+    q = {"start": TODAY - dt.timedelta(days=14), "end": TODAY + dt.timedelta(days=1)}
+    rows = await _fetch(atlantafed.ATLANTAFED, Capability.RATE_PROBABILITIES, q)
+    assert len(rows) > 5 and all(isinstance(r, RateDistribution) for r in rows)
+    assert all(r.target_low_bps is not None and r.rate_mean_bps for r in rows)
+    # the published buckets cover the bulk of the mass, not the far tails (89-98% on 2026-12-02)
+    assert all(r.prob_within_pct is not None and 50 < sum(b.prob_pct for b in r.buckets) <= 101 for r in rows)
 
 
 @pytest.mark.skipif(not os.environ.get("TRADIER_TOKEN"), reason="TRADIER_TOKEN not set")

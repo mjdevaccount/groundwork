@@ -8,6 +8,7 @@
 | `cboe` | `cboe` | `BARS_DAILY` (index history files) | none |
 | `ssga` | `ssga` | `FUND_HOLDINGS` | `ssga` |
 | `forexfactory` | `forexfactory` | `ECONOMIC_CALENDAR` | none |
+| `atlantafed` | `atlantafed` | `RATE_PROBABILITIES` (the probability-tracker history workbook) | `atlantafed` |
 
 A vendor library (yfinance, openpyxl, websockets) is imported when its adapter first uses it, never
 at import time, so the registry loads every plugin on a core-only install and a missing extra

@@ -29,6 +29,9 @@ class Capability(StrEnum):
             an `InstrumentStatus` for a symbol the vendor says it does not know.
         EARNINGS: `EarningsEvent` rows (scheduled and reported), plus an `InstrumentStatus` for a
             symbol that produced none when the vendor says why.
+        RATE_PROBABILITIES: `RateDistribution` rows: a market-implied probability distribution of
+            a short-term rate over a future reference window, one row per observation date and
+            window.
 
     Every capability with a row in `market_ports.queries.QUERY_FOR` takes that one query model, so
     any providers serving it can sit in one `FallbackChain` and answer the same parameters.
@@ -48,3 +51,4 @@ class Capability(StrEnum):
     ECON_CALENDAR = "econ_calendar"
     FUNDAMENTALS = "fundamentals"
     EARNINGS = "earnings"
+    RATE_PROBABILITIES = "rate_probabilities"

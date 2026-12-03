@@ -38,6 +38,7 @@ __all__ = [
     "FundamentalsQuery",
     "InstrumentsQuery",
     "QuotesQuery",
+    "RateProbabilitiesQuery",
     "ReleaseDatesQuery",
     "SeriesId",
     "SeriesQuery",
@@ -294,6 +295,14 @@ class CalendarQuery(_DateRange):
         return self.contains(ts.astimezone(dt.UTC).date())
 
 
+class RateProbabilitiesQuery(_DateRange):
+    """`RATE_PROBABILITIES`: the distributions observed on a date in `[start, end)`.
+
+    Every reference window the vendor published on those dates is returned; choosing windows is
+    the consumer's call.
+    """
+
+
 #: The query model each capability takes, total over `Capability`. `Provider` refuses any other.
 QUERY_FOR: Mapping[Capability, type[BaseModel]] = MappingProxyType(
     {
@@ -311,5 +320,6 @@ QUERY_FOR: Mapping[Capability, type[BaseModel]] = MappingProxyType(
         Capability.ECON_CALENDAR: CalendarQuery,
         Capability.FUNDAMENTALS: FundamentalsQuery,
         Capability.EARNINGS: EarningsQuery,
+        Capability.RATE_PROBABILITIES: RateProbabilitiesQuery,
     }
 )

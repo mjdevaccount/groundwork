@@ -2067,7 +2067,7 @@ wheels = [
 
 [[package]]
 name = "market-ports"
-version = "0.16.0"
+version = "0.17.0"
 source = { editable = "packages/market-ports" }
 dependencies = [
     { name = "httpx" },
@@ -2086,6 +2086,9 @@ all = [
     { name = "openpyxl" },
     { name = "websockets" },
     { name = "yfinance", extra = ["repair"] },
+]
+atlantafed = [
+    { name = "openpyxl" },
 ]
 cache = [
     { name = "hishel", extra = ["async"] },
@@ -2108,7 +2111,8 @@ requires-dist = [
     { name = "exchange-calendars", marker = "extra == 'calendars'", specifier = ">=4.13.3" },
     { name = "hishel", extras = ["async"], marker = "extra == 'cache'", specifier = ">=2.0" },
     { name = "httpx", specifier = ">=0.28" },
-    { name = "market-ports", extras = ["cache", "ws", "yfinance", "ssga", "calendars"], marker = "extra == 'all'", editable = "packages/market-ports" },
+    { name = "market-ports", extras = ["cache", "ws", "yfinance", "ssga", "atlantafed", "calendars"], marker = "extra == 'all'", editable = "packages/market-ports" },
+    { name = "openpyxl", marker = "extra == 'atlantafed'", specifier = ">=3.1.5" },
     { name = "openpyxl", marker = "extra == 'ssga'", specifier = ">=3.1.5" },
     { name = "pluggy", specifier = ">=1.7" },
     { name = "primitives-kit", editable = "packages/primitives-kit" },
@@ -2119,7 +2123,7 @@ requires-dist = [
     { name = "websockets", marker = "extra == 'ws'", specifier = ">=17.0" },
     { name = "yfinance", extras = ["repair"], marker = "extra == 'yfinance'", specifier = ">=1.8.0" },
 ]
-provides-extras = ["cache", "ws", "yfinance", "ssga", "calendars", "all"]
+provides-extras = ["cache", "ws", "yfinance", "ssga", "atlantafed", "calendars", "all"]
 
 [[package]]
 name = "markupsafe"
