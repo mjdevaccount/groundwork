@@ -6,6 +6,31 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.1.0]
+
+### Added
+
+- `sources.telegram` and the `telegram` extra (Telethon): a public channel read as a logged-in user
+  over MTProto, which a channel switching its web preview off cannot stop. `fetch_since(api_id=,
+  api_hash=, session=, channel=, min_id=, since=, limit=, client_factory=None)` returns
+  `ChannelMessage(id, date, text)`s oldest first (ids past `min_id`, else posts after a tz-aware
+  `since`); `read_channel(client, ...)` does the read over any `ChannelClient` (the slice of
+  `telethon.TelegramClient` it calls). The module never logs in: the host hands in a `StringSession`
+  string made once by an interactive login.
+- `TelegramNotAuthorized`: raised for EVERY shape of a session Telegram no longer honours -- an empty
+  credential (before any client is built), `is_user_authorized()` False on connect, and the 401
+  family (SESSION_REVOKED, AUTH_KEY_UNREGISTERED, ...) or 406 AUTH_KEY_DUPLICATED mid-read
+  (`session_refused()`), chained from Telethon's error. It never reads as "no new messages". Any
+  other error propagates as Telethon raised it; the client disconnects either way.
+- Text-less posts (a bare photo, a service message) are skipped and COUNTED:
+  `observe.note(telegram_fetched=, telegram_textless=)`.
+
+### Changed
+
+- The pip pin on platform-kit moves to `platform-kit-v0.30.0`, the code uv installs.
+- The docstring of `market` names `llm_ports.market.load_packs`, not the removed `adapters.pluggy`
+  (docs only, #98).
+
 ## [1.0.0]
 
 ### Removed

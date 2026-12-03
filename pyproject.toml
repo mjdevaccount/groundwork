@@ -250,6 +250,11 @@ ignore_missing_imports = true
 module = ["googleapiclient.*", "httplib2.*"]
 ignore_missing_imports = true
 
+# content-data's Telegram reader rides Telethon, which ships no types (no py.typed in 1.46).
+[[tool.mypy.overrides]]
+module = ["telethon.*"]
+ignore_missing_imports = true
+
 # content-data's suite came over from its first home with its tests outside mypy --strict. They are
 # checked now, with the error codes they still raise switched off for that suite alone. Ratchet:
 # fix a code's findings and drop it from the list; this override shrinks, never grows.
@@ -525,5 +530,5 @@ source_modules = [
 ]
 # A direct import only: grimp cannot tell module scope from a lazy import, so the module-scope
 # rule is test_core_imports.py, run by a core-only test-lowest leg.
-forbidden_modules = ["sqlalchemy", "dlt", "google", "googleapiclient", "httplib2", "tenacity", "structlog"]
+forbidden_modules = ["sqlalchemy", "dlt", "google", "googleapiclient", "httplib2", "tenacity", "structlog", "telethon"]
 allow_indirect_imports = true

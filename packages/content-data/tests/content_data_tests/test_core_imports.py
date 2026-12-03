@@ -12,7 +12,7 @@ from __future__ import annotations
 import content_data
 from platform_kit.testing.imports import loaded_vendors, walk_modules
 
-#: Vendor modules only an extra installs (db, gmail, evals).
+#: Vendor modules only an extra installs (db, gmail, telegram, evals).
 EXTRA_VENDORS = (
     "sqlalchemy",
     "dlt",
@@ -22,6 +22,7 @@ EXTRA_VENDORS = (
     "httplib2",
     "tenacity",
     "structlog",
+    "telethon",
     "pydantic_evals",
     "pydantic_ai",
 )
