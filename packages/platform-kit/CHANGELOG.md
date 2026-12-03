@@ -6,6 +6,30 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.30.0]
+
+### Added
+
+- `config.overrides`, the runtime side of typed config beside `config.knobs`. Every table, trigger,
+  setting and graded-table name is an argument; the DDL is the consumer's migration, and each store
+  documents the shape it reads with a `*_ddl()`.
+  - `ledger`: `OverrideActor` (who/why; the `sql:` unattributed mark is reserved), `LedgerSpec`, and
+    the attribution watch `judge()`: a missing, disabled or re-argued audit trigger, or a table value
+    out of step with its newest ledger row, is DOWN; a write in the window with no actor is WARN.
+    `listing()` is the ledger as an operator reads it, carrying that verdict from the same read.
+  - `view`: `view(domains)`, every knob's effective value and source, the fingerprints and the
+    source roll-ups; `judge_drift()`, a TUNABLE the deployment sets by env held against the
+    consumer's declared overrides (UNDECLARED / MOVED / STALE).
+  - `graded`: `domains_for()` (the stamp set, derived from `affects`), `stamp()` (fingerprint over
+    the fingerprinted classes + the values it stands for), `judge_unstamped()` (a row written after
+    the stamp shipped with no fingerprint, a fingerprint that does not resolve, a writer that does
+    not stamp).
+  - `store` (`[config]` + `[sql]`): `OverrideLedgerStore` (transaction-local attribution, active,
+    recent, between, diverged, triggers, unattributed), `ConfigVersionStore` (record, resolve, audit
+    per graded table), `FlagStore` (named on/off switches). Tested against a real Postgres.
+- `sqlkit.identifier(name, what)`: a consumer-supplied bare column or trigger name, validated because
+  it is interpolated (the `qualified` twin for a name with no schema).
+
 ## [0.29.0]
 
 ### Added

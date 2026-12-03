@@ -67,6 +67,7 @@ MODULE_EXTRA: dict[str, str] = {
     "queue/pgmq": "sql",
     "sqlkit/migrations/ledger_store": "sql",
     "sqlkit/migrations/catalog_store": "sql",
+    "config/overrides/store": "config+sql",
     "config/": "config",
     "service/auth/jwks": "auth",
     # under `service/`, so they sit beside it: "a+b" = a module that needs both extras installed

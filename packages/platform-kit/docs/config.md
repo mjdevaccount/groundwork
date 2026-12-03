@@ -84,7 +84,8 @@ row per (domain, knob) wins. Their names are the consumer's.
 |---|---|---|
 | `config_loaded` per domain (fingerprint + every value with its source, secrets masked) | the boot log | a daily diff of fingerprints names the knobs that moved |
 | `effective()` | the consumer's config endpoint | a config-drift watchdog: any TUNABLE from `ENV`; any override with no expiry older than a stated age; any override by an unknown actor |
-| rows with a NULL fingerprint written after stamping shipped | the consumer's graded tables | an unstamped-rows watchdog (a writer forgot the stamp) |
+| rows with a NULL fingerprint written after stamping shipped | the consumer's graded tables | an unstamped-rows watchdog (a writer forgot the stamp): `config.overrides.graded.judge_unstamped` over `ConfigVersionStore.audit` |
+| an OPERATIONAL write with no history (trigger missing or disabled), a table out of step with its ledger, a write with no actor | the consumer's override ledger | `config.overrides.ledger.judge` over `OverrideLedgerStore` (`triggers`, `diverged`, `unattributed`) |
 
 ## Acceptance tests (`tests/config/`)
 

@@ -3,6 +3,7 @@
     qualified(name, what)   a consumer-supplied `schema.table`, validated because it is INTERPOLATED
                             into SQL (a bind cannot name a table). The library names no
                             table; every tenant that writes one takes its name from the consumer.
+    identifier(name, what)  a consumer-supplied bare column / trigger name, validated for the same reason.
     savepoint(session)      one SAVEPOINT per member of a fan-out over a SHARED session.
     json_text(value)        a python value as the text a `CAST(:x AS jsonb)` bind takes.
     sqlstate(exc)           the SQLSTATE an error carries, directly or through a wrapper's driver error.
@@ -34,12 +35,20 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
 _QUALIFIED = re.compile(r"^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$")
+_IDENTIFIER = re.compile(r"^[a-z_][a-z0-9_]*$")
 
 
 def qualified(name: str, what: str = "table") -> str:
     """`name` when it is a lower-case `schema.table`, else ValueError naming `what`."""
     if not isinstance(name, str) or not _QUALIFIED.match(name):
         raise ValueError(f"{what} {name!r} must be a lower-case schema.table")
+    return name
+
+
+def identifier(name: str, what: str = "column") -> str:
+    """`name` when it is a bare lower-case identifier (a column, a trigger), else ValueError naming `what`."""
+    if not isinstance(name, str) or not _IDENTIFIER.match(name):
+        raise ValueError(f"{what} {name!r} must be a lower-case identifier")
     return name
 
 
