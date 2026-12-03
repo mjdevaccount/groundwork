@@ -26,15 +26,14 @@ xlsx reader; read-only mode streams rows).
 from __future__ import annotations
 
 import datetime as dt
-import io
 import re
-import zipfile
 from collections.abc import Mapping, Sequence
 from typing import Any, ClassVar, override
 
 from pydantic import BaseModel
 
-from market_ports.adapters._util import dec, drift, refuse, require_extra
+from market_ports.adapters import _xlsx
+from market_ports.adapters._util import dec, drift, refuse
 from market_ports.capabilities import Capability
 from market_ports.errors import DeadSymbol, VendorError
 from market_ports.fetcher import Fetcher, Receipt
@@ -48,7 +47,7 @@ __all__ = ["HOST", "SSGA", "URL", "SsgaHoldings", "register_providers", "workboo
 
 HOST = "www.ssga.com"
 URL = f"https://{HOST}/library-content/products/fund-data/etfs/us/holdings-daily-us-en-{{fund}}.xlsx"
-MAX_INFLATED = 64 * 1024 * 1024
+MAX_INFLATED = _xlsx.MAX_INFLATED
 _ASOF = re.compile(r"As of (\d{1,2})-([A-Za-z]{3})-(\d{4})")
 _MONTHS = {
     m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1)
@@ -57,14 +56,6 @@ _BLANK = ("", "-")
 
 #: A fund ticker is a path segment of the URL: letters only.
 _FUND = re.compile(r"^[A-Z]{1,6}$")
-
-
-def _plain(value: Any) -> Any:
-    if isinstance(value, float):
-        return dec(value)
-    if isinstance(value, dt.datetime | dt.date):
-        return value.isoformat()
-    return value
 
 
 def workbook_grid(content: bytes, *, max_inflated: int = MAX_INFLATED) -> list[list[Any]]:
@@ -76,26 +67,7 @@ def workbook_grid(content: bytes, *, max_inflated: int = MAX_INFLATED) -> list[l
         ValueError: not an xlsx (zip) body, or it would inflate past `max_inflated` bytes.
         ImportError: the `ssga` extra is not installed.
     """
-    if not content.startswith(b"PK"):
-        raise ValueError("not an xlsx body")
-    with zipfile.ZipFile(io.BytesIO(content)) as z:
-        if sum(i.file_size for i in z.infolist()) > max_inflated:
-            raise ValueError(f"xlsx inflates past {max_inflated} bytes")
-    openpyxl = require_extra("openpyxl", "ssga")
-    wb = openpyxl.load_workbook(io.BytesIO(content), read_only=True, data_only=True)
-    try:
-        sheet = wb.worksheets[0]
-        grid: list[list[Any]] = []
-        for row in sheet.iter_rows(values_only=True):
-            cells = [_plain(v) for v in row]
-            while cells and cells[-1] is None:
-                cells.pop()
-            grid.append(cells)
-    finally:
-        wb.close()
-    while grid and not grid[-1]:
-        grid.pop()
-    return grid
+    return _xlsx.workbook_grid(content, extra="ssga", max_inflated=max_inflated)
 
 
 def _text(value: Any) -> str | None:

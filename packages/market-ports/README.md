@@ -9,10 +9,10 @@ and HTTP caching come from small, well-known libraries rather than hand-rolled l
 >
 > ```toml
 > [tool.uv.sources]
-> market-ports = { git = "https://github.com/mjdevaccount/groundwork", tag = "market-ports-v0.16.0", subdirectory = "packages/market-ports" }
+> market-ports = { git = "https://github.com/mjdevaccount/groundwork", tag = "market-ports-v0.17.0", subdirectory = "packages/market-ports" }
 > ```
 >
-> or, for pip: `market-ports @ git+https://github.com/mjdevaccount/groundwork@market-ports-v0.16.0#subdirectory=packages/market-ports`.
+> or, for pip: `market-ports @ git+https://github.com/mjdevaccount/groundwork@market-ports-v0.17.0#subdirectory=packages/market-ports`.
 
 ## The pieces
 
@@ -46,6 +46,7 @@ the provider is built, so each tier's price basis is stated once (`Fetcher.basis
 | `cboe` | `cboe` | `bars_daily` (`raw`) from the index history CSVs (VIX family and other Cboe indexes) | — | — | — |
 | `ssga` | `ssga` | `index_weights` from the SPDR daily holdings workbook | — | `ssga` | — |
 | `forexfactory` | `forexfactory` | `econ_calendar` (this week's file; a range outside it is `Unverified`, never empty) | — | — | — |
+| `atlantafed` | `atlantafed` | `rate_probabilities`: one `RateDistribution` per observation date and three-month reference window (rate percentiles in bps, below / above / within the target range, the 25 bp buckets); a moved workbook is re-found from the tracker page and reported as an `AttemptFailedEvent` | `workbook_url` | `atlantafed` | — |
 
 A symbol a vendor answered for with nothing comes back as one `InstrumentStatus` row (`no_data`:
 known, nothing in the range; `not_found`: no such symbol), which a fallback chain treats as

@@ -468,6 +468,7 @@ modules = [
     "market_ports.adapters.cboe",
     "market_ports.adapters.ssga",
     "market_ports.adapters.forexfactory",
+    "market_ports.adapters.atlantafed",
 ]
 
 # content_data sits on platform_kit (the plugin loader, the Registry, the lane core) and on

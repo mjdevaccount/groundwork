@@ -6,6 +6,33 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.17.0]
+
+### Added
+
+- `market_ports.adapters.atlantafed` (extra `atlantafed`, openpyxl): the Atlanta Fed Market
+  Probability Tracker's history workbook as `Capability.RATE_PROBABILITIES`.
+  - One `RateDistribution` per observation date and three-month reference window, over the new
+    `RateProbabilitiesQuery(start, end)` (observation dates, half-open). Fields: the target range
+    in force (`target_low_bps` / `target_high_bps`), the rate's 25th percentile, mean, mode and
+    75th percentile in bps, `prob_below_pct` / `prob_above_pct`, and the 25 bp `RateBucket`s;
+    `prob_within_pct` and `modal` (ties to the lower range) are derived, None when unpublished.
+  - `window_start` is the vendor's `reference_start`, the start of a window, not a meeting date.
+  - A moved workbook (an HTML "not found" answered with 200) is re-found from the tracker page,
+    same host only, and reported as one `AttemptFailedEvent(error="WorkbookMoved")`; nothing
+    better on the page is a `VendorError` naming what the page links.
+  - Decoding runs off the event loop; only rows observed inside the query are kept.
+  - An unknown field is counted (`unknown_field`), a blank bucket too (`blank_bucket`); two values
+    for one statistic, or two target ranges in one window, fail the contract.
+- `market_ports.adapters._xlsx`: the openpyxl decoder the workbook adapters share (a named sheet,
+  a row filter applied while reading, a caller's inflate cap).
+
+### Fixed
+
+- The SSGA adapter's decoder (now the shared one) resets a sheet's declared dimension before
+  reading. openpyxl's read-only mode trusts `<dimension>`, so a file declaring `A1` read as ONE
+  row, silently (the tracker workbook declares exactly that over 328,038 rows).
+
 ## [0.16.0]
 
 ### Added

@@ -4,11 +4,12 @@ The names most code needs are re-exported here; each lives in its own module:
 
 - `models`: `Bar` (with its `Adjustment` basis), `Quote`, `Trade`, `OptionQuote`, `ChainSnapshot`,
   `Expiration`, `Instrument`, `CorporateAction`, `InstrumentStatus`, `Observation`, `SeriesVintage`,
-  `ReleaseDate`, `FundHolding`, `CalendarEvent`, `Fundamentals`, `EarningsEvent`.
+  `ReleaseDate`, `FundHolding`, `CalendarEvent`, `Fundamentals`, `EarningsEvent`,
+  `RateDistribution` (with its `RateBucket`s).
 - `queries`: the ONE query model per capability (`BarsQuery`, `SeriesQuery`, ...), ranges
   half-open `[start, end)`; every provider serving a capability takes it.
-- `adapters`: the public vendor adapters (yfinance, FRED/ALFRED, Cboe, SSGA, ForexFactory), each
-  an entry-point plugin; a vendor library is imported only when its adapter first fetches.
+- `adapters`: the public vendor adapters (yfinance, FRED/ALFRED, Cboe, SSGA, ForexFactory, the
+  Atlanta Fed probability tracker), each an entry-point plugin; a vendor library is imported only when its adapter first fetches.
 - `fetcher`: `Fetcher[Q, R]` (transform_query -> extract -> transform, optional stream), and
   `Fetcher.reach`, how far back the vendor serves.
 - `incremental`: pure window planning (`plan_window`) and the overlap basis check
@@ -72,6 +73,8 @@ from market_ports.models import (
     OptionQuote,
     OptionRight,
     Quote,
+    RateBucket,
+    RateDistribution,
     ReleaseDate,
     Row,
     SeriesVintage,
@@ -90,6 +93,7 @@ from market_ports.queries import (
     FundamentalsQuery,
     InstrumentsQuery,
     QuotesQuery,
+    RateProbabilitiesQuery,
     ReleaseDatesQuery,
     SeriesQuery,
     VintagesQuery,
@@ -157,7 +161,10 @@ __all__ = [
     "QuotaEvent",
     "Quote",
     "QuotesQuery",
+    "RateBucket",
+    "RateDistribution",
     "RateLimited",
+    "RateProbabilitiesQuery",
     "Receipt",
     "RedactQueryFilter",
     "ReleaseDate",
