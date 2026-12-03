@@ -2,7 +2,7 @@
 
 A pack (groundwork pack-contracts) declares `content_config = ["<name>"]` under its manifest's
 `provides` and registers one contribution of kind `content_config`: the ARGUMENTS `loader.load`
-takes -- the file, the domain's source model, its built-in content plugins. The HOST loads packs once,
+takes -- the file, the domain's source model, its built-in contributions. The HOST loads packs once,
 at boot, with `platform_kit.packs.load_packs` and hands this module the REPORT (its pins are
 read: a pack that does not pin `content` is refused). Nothing here loads anything: one loader per
 process (the packs are the host's call), and this package does not import the pack loader, so a
@@ -10,7 +10,7 @@ domain that runs no packs pays nothing.
 
     found = configs(report)                        # {name: ContentConfig}, every one checked (contract.check)
     cfg = select(report, "flavour")                # exactly one (name None = the only one)
-    loaded = load_config(cfg, spec=SourceSpec, pin=content_plugins_pin, pack_report=report)
+    loaded = load_config(cfg, spec=SourceSpec, pack_report=report)
 
 A contribution of kind `content_config` that does not conform raises ContentRegistryError naming
 it, as does a selection that finds none or more than one: a content flavour that silently did not
@@ -20,7 +20,7 @@ arrive is a registry nobody notices is empty.
 from __future__ import annotations
 
 import os
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, cast, runtime_checkable
 
@@ -77,7 +77,7 @@ def checked(key: tuple[str, str], thing: object, pack: str | None = None) -> Con
     if not (
         isinstance(b, (tuple, list)) and all(isinstance(e, tuple) and len(e) == 2 and isinstance(e[0], str) for e in b)
     ):
-        raise refuse("builtins must be a sequence of (name, plugin) pairs")
+        raise refuse("builtins must be a sequence of (name, contributions) pairs")
     return thing
 
 
@@ -116,22 +116,20 @@ def load_config(
     config: ContentConfig,
     *,
     spec: Callable[..., Any],
-    pin: str | None = None,
     path: Path | None = None,
     plugins: _plugins.Plugins | None = None,
-    extra_plugins: Iterable[tuple[str, object]] = (),
+    builtins: Sequence[tuple[str, object]] = (),
     pack_report: PackReport | None = None,
 ) -> _loader.Loaded:
     """`loader.load` over a contributed configuration (`path` overrides its file; `plugins` is an
-    already-discovered set, as `loader.load` takes). Raises ContentRegistryError on any defect."""
+    already-collected set, as `loader.load` takes; `builtins` are added after the configuration's
+    own). Raises ContentRegistryError on any defect."""
     return _loader.load(
         path or Path(config.content_yaml),
         base=config.source_model,
         spec=spec,
-        pin=pin,
-        builtins=tuple(config.builtins),
+        builtins=(*config.builtins, *builtins),
         plugins=plugins,
-        extra_plugins=extra_plugins,
         pack_report=pack_report,
     )
 
