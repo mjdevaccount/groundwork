@@ -71,9 +71,9 @@ The rules are listed in the `platform_kit.plugins` docstring; the reason for eac
    no library reads an environment variable for it.
 6. A library (other than pack-contracts, whose groups are the pack path) declares no entry-point
    group of its own and ships no entry point into another's; its own parts are a built-in roster.
-   Code from another distribution enters through the pack path only. Two groups predate this and
-   are going: market-ports' `market_ports` (its 0.19.0 makes the adapters a roster) and
-   content-data's deprecated `content_data` hooks (its 1.0.0).
+   Code from another distribution enters through the pack path only. market-ports' `market_ports`
+   group went at its 0.19.0 (the adapters are a roster); content-data's deprecated `content_data`
+   hooks go at its 1.0.0.
 
 ## Failure semantics
 
