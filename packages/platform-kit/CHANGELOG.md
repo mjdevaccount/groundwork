@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.31.0]
+
+### Added
+
+- `daemon.publish` (`[daemon]`): `ThreadedPublisher`, a best-effort side publisher for a SYNC,
+  latency-sensitive caller. Its own asyncio loop on a daemon thread, fed through a bounded queue:
+  `publish(subject, payload)` never blocks and never raises, and every copy that does not reach the
+  wire is counted in `dropped` (a full queue, a publish before the loop is up, the message in hand
+  when the link fails, what is still queued at `stop()`, a publish after it). The connection factory
+  is the caller's (`functools.partial(nats.connect, url, ...)`); `None` is the disabled publisher, a
+  no-op that spawns nothing. Reconnects on any error `retry_s` apart, closing the old connection.
+  `stats()` -> `PublishStats(enabled, published, dropped, queued)`. Event names:
+  `<prefix>_connected`, `<prefix>_reconnect` (`err`), `<prefix>_dropping` (`dropped`, on the first
+  drop and every `drop_log_every` after).
+
 ## [0.30.0]
 
 ### Added
