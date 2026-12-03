@@ -22,6 +22,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   them). MLflow's own tracking and registry are what it drives; the adapter adds only the mapping
   of the two ports onto them.
 
+The adapter arrives from llm-ports 1.62.0 (`llm_ports.adapters.mlflow`), unchanged in behaviour but
+for the fix under Fixed, with its suite: every check runs against a real `mlflow server` and a
+SQLite store, including the run-ledger and model-registry contracts
+(`tests/learn_kit_tests/_store_contract.py`, the same checks llm-ports' `testing.conformance` runs,
+held against this package's own stores too). Its
+tags read `learn_kit.*` here and `llm_ports.*` there; llm-ports' copy becomes a re-export of this
+one with `namespace="llm_ports"`, so a store it wrote stays readable.
+
+One test there never fired: its "another writer created the experiment first" case found the
+experiment on the first look, so the race branch went unrun. It is rewritten here to miss once,
+then read the other writer's experiment.
+
 ### Changed
 
 - honesty-stats is required at 0.5.0 (was 0.3.0): the release this package's suite runs against in
@@ -35,17 +47,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   registry write it with sorted keys, which raises: the JSON-lines registry raised `TypeError` from
   `register` (and `MemoryModelRegistry` stored what no other registry could). The registry
   contract checks this case now.
-
-The adapter arrives from llm-ports 1.62.0 (`llm_ports.adapters.mlflow`), unchanged in behaviour,
-with its suite: every check runs against a real `mlflow server` and a SQLite store, including the
-run-ledger and model-registry contracts (`tests/learn_kit_tests/_store_contract.py`, the same
-checks llm-ports' `testing.conformance` runs, held against this package's own stores too). Its
-tags read `learn_kit.*` here and `llm_ports.*` there; llm-ports' copy becomes a re-export of this
-one with `namespace="llm_ports"`, so a store it wrote stays readable.
-
-One test there never fired: its "another writer created the experiment first" case found the
-experiment on the first look, so the race branch went unrun. It is rewritten here to miss once,
-then read the other writer's experiment.
 
 ## [0.3.0]
 
