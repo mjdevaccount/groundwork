@@ -10,7 +10,7 @@ plugin that fails to load stops the process. A plugin that silently did not load
 indistinguishable from one nobody installed, so "warn and continue" is the defect this module
 exists to prevent.
 
-## Decision: pluggy is the transport, `Registry` is the store, the contract is shared
+## Decision: pluggy is the transport, `Registry` is the store, the engine is this one
 
 - **pluggy (>= 1.7)** does hook dispatch and validates a hookimpl's arguments against its hookspec.
   Discovery is NOT pluggy's `load_setuptools_entrypoints`: that walks distributions unsorted, its
@@ -18,10 +18,14 @@ exists to prevent.
   own sorted loop over `importlib.metadata.entry_points`.
 - **`platform_kit.registry.Registry`** is the store: a duplicate key raises, and `freeze()` closes
   it after boot.
-- **What is shared is the contract and its conformance suite, not one package.** A library that
-  must not depend on platform-kit (a public port library on its own release channel) keeps a small
-  loader of its own and subclasses `PluginConformance` in its tests, so every implementation is held
-  to the same ten rules.
+- **The engine is platform-kit's; a library does not discover; code from another distribution
+  arrives as a pack.** This module is the one plugin engine, and the pack path (pack-contracts
+  manifests and hook, loaded by `platform_kit.packs`) is the one door between distributions. A
+  library that must not depend on platform-kit (a public port library on its own release channel)
+  reads no entry-point group: it takes its contributions as in-process built-ins that the host
+  hands over, after the host's pack loader has loaded and reported them. Such a library keeps only
+  the rules that still apply to built-ins (a fixed order, a loud failure naming plugin and stage, a
+  duplicate naming both, a pin over its own roster), not a second discovery loop.
 - Checked and not chosen: stevedore 5.9 (logs and continues on a load failure, warns on a name
   conflict unless two callbacks are passed, reads entry points only, so in-repo built-ins would
   need distribution metadata); raw `importlib.metadata.entry_points` alone (it is what the sorted
@@ -63,8 +67,10 @@ The rules are listed in the `platform_kit.plugins` docstring; the reason for eac
 4. Blocking (`pm.set_blocked`) is for tests only; production control is the pin.
 5. The pin is an ARGUMENT (`load(..., pin=)`). The consumer reads it from its own configuration;
    no library reads an environment variable for it.
-6. A public library ships no entry point for a private package, and its CI runs with `pin=""` at
-   least once.
+6. A library declares no entry-point group of its own and ships no entry point into another's;
+   its own parts are a built-in roster. Code from another distribution enters through the pack
+   path only. (content-data's deprecated `content_data` hook group is the one left; it goes at
+   content-data 1.0.0.)
 
 ## Failure semantics
 
@@ -106,4 +112,5 @@ Production sets it explicitly; unset is for development, and the watchdog above 
 | warn and continue | a guard that cannot fire (OpenBB `provider/registry.py`; stevedore's default) |
 | class paths in config (`module:Class`) | config becomes code loading, and a typo is an import error at use time |
 | silent overwrite on a duplicate | last install wins (simonw/llm aliases; dramatiq actor redeclare) |
+| a discovery loop per library (each port reading its own entry-point group) | four wrappers over pluggy, two doors into one process, and discovery code that never found anything to load; the host's pack report cannot see what a second loader admitted |
 | `pm.load_setuptools_entrypoints` | unsorted, an unnamed failure, skips a registered name silently (pluggy 1.7 `_manager.py`) |
