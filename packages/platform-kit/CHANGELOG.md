@@ -28,6 +28,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
     (capped, so not a table size), one `EXISTS` per column (none under the floor), the undeclared-producer
     EXISTS (a NULL producer counts as undeclared), the reopened read bound at `day_end(last_day)` (default:
     the next UTC midnight). Table names pass `sqlkit.qualified`; columns are quoted; values are bound.
+
 ## [0.27.0]
 
 ### Added
