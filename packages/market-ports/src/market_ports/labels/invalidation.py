@@ -52,7 +52,12 @@ class InvalidationError(MarketPortsError, ValueError):
 
 
 def _is_number(x: object) -> bool:
-    return isinstance(x, int | float) and not isinstance(x, bool) and math.isfinite(x)
+    if not isinstance(x, int | float) or isinstance(x, bool):
+        return False
+    try:
+        return math.isfinite(x)
+    except OverflowError:  # an int too large for a float is no price
+        return False
 
 
 def _read_clock(value: object) -> dt.datetime:
@@ -108,7 +113,11 @@ class Invalidation:
         return self.level - self.margin if self.kill_side == "below" else self.level + self.margin
 
     def crossed(self, price: float) -> bool:
-        """Whether `price` is strictly beyond `kill_price` on the kill side (the price leg only)."""
+        """Whether `price` is strictly beyond `kill_price` on the kill side (the price leg only).
+
+        An unknown side never kills. Level and margin are assumed numbers: run it on a clause from
+        `from_mapping` or one that passed `validate()`.
+        """
         if self.kill_side == "below":
             return price < self.level - self.margin
         if self.kill_side == "above":

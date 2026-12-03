@@ -142,3 +142,32 @@ def test_a_clause_is_frozen() -> None:
     inv = Invalidation(100.0, 0.0, "below", CLOSE)
     with pytest.raises(AttributeError):
         inv.level = 1.0  # type: ignore[misc]
+
+
+def test_an_unknown_side_never_kills() -> None:
+    inv = Invalidation(100.0, 0.0, "sideways", CLOSE)  # type: ignore[arg-type]
+    assert not inv.crossed(-1e9)
+    assert not inv.crossed(1e9)
+
+
+def test_an_int_too_large_for_a_float_is_refused_not_overflowed() -> None:
+    with pytest.raises(InvalidationError) as err:
+        Invalidation(10**400, 0.0, "below", CLOSE).validate()
+    assert err.value.reason == "lacks a concrete level"
+    with pytest.raises(InvalidationError):
+        Invalidation.from_mapping(_clause(margin=10**400))
+
+
+@pytest.mark.parametrize(
+    ("clause", "reason"),
+    [
+        (_clause(level=True), "lacks a concrete level"),
+        (_clause(level=math.nan), "lacks a concrete level"),
+        (_clause(margin=-math.inf), "lacks a concrete margin"),
+        (_clause(deadline=""), "has an unreadable clock"),
+    ],
+)
+def test_from_mapping_refuses_what_validate_refuses(clause: dict[str, Any], reason: str) -> None:
+    with pytest.raises(InvalidationError) as err:
+        Invalidation.from_mapping(clause)
+    assert err.value.reason == reason
