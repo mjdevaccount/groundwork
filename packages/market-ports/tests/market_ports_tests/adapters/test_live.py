@@ -26,6 +26,7 @@ from market_ports import (
     Expiration,
     FallbackChain,
     FundHolding,
+    Instrument,
     InstrumentState,
     InstrumentStatus,
     Observation,
@@ -35,7 +36,7 @@ from market_ports import (
     ReleaseDate,
     SeriesVintage,
 )
-from market_ports.adapters import atlantafed, cboe, forexfactory, fred, ssga, tradier, yahoo
+from market_ports.adapters import atlantafed, cboe, financedatabase, forexfactory, fred, ssga, tradier, yahoo
 from market_ports.adapters.forexfactory import covered_week
 
 pytestmark = pytest.mark.skipif(
@@ -153,3 +154,12 @@ async def test_one_daily_query_through_tradier_then_yfinance() -> None:
         week = BarsQuery.daily(["AAPL"], TODAY - dt.timedelta(days=10), TODAY)
         result = await FallbackChain(Capability.BARS_DAILY, [t, y]).fetch(week.model_dump())
     assert result.tier == 0 and result.provider == "tradier"
+
+
+@pytest.mark.filterwarnings("ignore:The funds database is no longer maintained:FutureWarning")
+async def test_financedatabase_one_listed_one_unknown() -> None:
+    rows = await _fetch(financedatabase.FINANCEDATABASE, Capability.INSTRUMENTS, {"symbols": ["AAPL", "ZZZQQ"]})
+    assert [(r.symbol, r.asset_class.value) for r in rows if isinstance(r, Instrument)] == [("AAPL", "equity")]
+    assert [(r.symbol, r.state) for r in rows if isinstance(r, InstrumentStatus)] == [
+        ("ZZZQQ", InstrumentState.NOT_FOUND)
+    ]

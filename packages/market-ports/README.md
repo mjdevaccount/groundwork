@@ -47,6 +47,7 @@ the provider is built, so each tier's price basis is stated once (`Fetcher.basis
 | `ssga` | `ssga` | `index_weights` from the SPDR daily holdings workbook | — | `ssga` | — |
 | `forexfactory` | `forexfactory` | `econ_calendar` (this week's file; a range outside it is `Unverified`, never empty) | — | — | — |
 | `atlantafed` | `atlantafed` | `rate_probabilities`: one `RateDistribution` per observation date and three-month reference window (rate percentiles in bps, below / above / within the target range, the 25 bp buckets); a moved workbook is re-found from the tracker page and reported as an `AttemptFailedEvent` | `workbook_url` | `atlantafed` | — |
+| `financedatabase` | `financedatabase` | `instruments`: one `Instrument` per symbol (asset class, name, exchange, currency, country, sector / industry or fund category and family, ISIN, website, summary) from the first of equities, ETFs, indices, funds, currencies, cryptos that lists it; an `InstrumentStatus` `not_found` for one none lists. The library downloads its files on first use; they load once per provider, off the loop | `loader` (test seam) | `reference` | — |
 
 A symbol a vendor answered for with nothing comes back as one `InstrumentStatus` row (`no_data`:
 known, nothing in the range; `not_found`: no such symbol), which a fallback chain treats as

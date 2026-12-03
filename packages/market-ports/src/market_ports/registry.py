@@ -65,6 +65,7 @@ BUILTINS: Mapping[str, str] = MappingProxyType(
         "ssga": "market_ports.adapters.ssga",
         "forexfactory": "market_ports.adapters.forexfactory",
         "atlantafed": "market_ports.adapters.atlantafed",
+        "financedatabase": "market_ports.adapters.financedatabase",
     }
 )
 

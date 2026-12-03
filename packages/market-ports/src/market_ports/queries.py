@@ -50,10 +50,10 @@ __all__ = [
 #: `BarsQuery.interval_s` of a session (daily) bar.
 DAILY = 86_400
 
-#: A canonical symbol: stripped, upper-cased, one token (letters, digits and `. - / _ ^ $ :`).
+#: A canonical symbol: stripped, upper-cased, one token (letters, digits and `. - / _ ^ $ : =`).
 Symbol = Annotated[
     str,
-    StringConstraints(strip_whitespace=True, to_upper=True, pattern=r"^[A-Za-z0-9^$][A-Za-z0-9.\-/_^$:]{0,39}$"),
+    StringConstraints(strip_whitespace=True, to_upper=True, pattern=r"^[A-Za-z0-9^$][A-Za-z0-9.\-/_^$:=]{0,39}$"),
 ]
 #: A reference-series identifier: stripped, upper-cased, one token.
 SeriesId = Annotated[str, StringConstraints(strip_whitespace=True, to_upper=True, pattern=r"^[A-Za-z0-9_.\-]{1,40}$")]

@@ -45,5 +45,7 @@ def test_require_extra_names_the_extra() -> None:
 
 def test_every_adapter_registers_through_the_roster() -> None:
     r = load_registry()
-    assert {"yfinance", "fred", "cboe", "ssga", "forexfactory", "atlantafed"} <= set(r.plugins)
-    assert {"yfinance", "fred", "fred_graph", "cboe", "ssga", "forexfactory", "atlantafed"} <= set(r.providers)
+    assert {"yfinance", "fred", "cboe", "ssga", "forexfactory", "atlantafed", "financedatabase"} <= set(r.plugins)
+    assert {"yfinance", "fred", "fred_graph", "cboe", "ssga", "forexfactory", "atlantafed", "financedatabase"} <= set(
+        r.providers
+    )

@@ -6,6 +6,30 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.21.0]
+
+### Added
+
+- `market_ports.adapters.financedatabase` (extra `reference`: financedatabase, polars), the first
+  `INSTRUMENTS` adapter, in the built-in roster as `financedatabase`. One `Instrument` per symbol
+  from the first of equities, ETFs, indices, funds, currencies and cryptos that lists it (a
+  symbol listed twice in one class answers with its first row; delisted rows excluded); an
+  `InstrumentStatus` `not_found` for a symbol no class lists. A class that fails to load is a
+  `VendorError` and nothing partial is kept, so `not_found` always means every class was searched.
+  The six classes load once per fetcher, off the event loop, under a lock, keeping only the
+  columns `COLUMNS` maps (about 130 MB as Polars frames on financedatabase 2.5.2);
+  `financedatabase_provider(loader=...)` is the test seam. The library downloads its files from
+  GitHub on first use and caches them itself; its retired funds class warns on load
+  (`FutureWarning`), which the adapter does not hide.
+- `Instrument` reference data, every field optional text: `currency`, `country`, `state`, `city`,
+  `sector`, `industry_group`, `industry`, `category_group`, `category`, `family`, `market`,
+  `market_cap_class` (a size label, never a number), `isin`, `website`, `summary`.
+
+### Changed
+
+- `Symbol` (every symbols query) also accepts `=` after the first character, so a currency pair
+  written `EURUSD=X` is a symbol.
+
 ## [0.20.0]
 
 ### Added

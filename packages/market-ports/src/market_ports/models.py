@@ -356,6 +356,19 @@ class Instrument(Row):
         strike: for an option, its strike.
         right: for an option, call or put.
         multiplier: the deliverable multiplier (100 for a standard equity option).
+
+    Reference data, all optional (a vendor that does not classify leaves them None):
+        currency: the currency the instrument is quoted in.
+        country: the issuer's country (an equity) or the fund's domicile.
+        state: the issuer's state or region. Likewise `city`.
+        sector: the issuer's sector. Likewise `industry_group` and `industry`, finer each.
+        category_group: a fund's or index's broad category. Likewise `category`, finer.
+        family: a fund's family (its sponsor's product line).
+        market: the vendor's market grouping (`us_market`, ...).
+        market_cap_class: the vendor's size class (`Large Cap`, ...): a label, never a number.
+        isin: the ISIN, as the vendor wrote it.
+        website: the issuer's or sponsor's website.
+        summary: the vendor's prose description.
     """
 
     symbol: str = Field(min_length=1)
@@ -368,6 +381,21 @@ class Instrument(Row):
     strike: Price | None = Field(default=None, gt=0)
     right: OptionRight | None = None
     multiplier: Count | None = None
+    currency: str | None = None
+    country: str | None = None
+    state: str | None = None
+    city: str | None = None
+    sector: str | None = None
+    industry_group: str | None = None
+    industry: str | None = None
+    category_group: str | None = None
+    category: str | None = None
+    family: str | None = None
+    market: str | None = None
+    market_cap_class: str | None = None
+    isin: str | None = None
+    website: str | None = None
+    summary: str | None = None
 
     @model_validator(mode="after")
     def _option_terms(self) -> Self:

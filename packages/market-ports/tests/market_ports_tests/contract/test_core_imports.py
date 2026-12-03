@@ -26,6 +26,8 @@ EXTRA_VENDORS = (
     "curl_cffi",
     "openpyxl",
     "exchange_calendars",
+    "financedatabase",
+    "polars",
 )
 #: Modules whose import needs an extra (none may be reached from the core).
 NEEDS_AN_EXTRA: tuple[str, ...] = ()
