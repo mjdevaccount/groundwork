@@ -29,7 +29,8 @@ dependencies = ["tzdata>=2025.2 ; sys_platform == 'win32'"]
 
 [project.optional-dependencies]
 # platform_kit.budget, platform_kit.notify.ledger, platform_kit.watch.state, and the job queue's
-# store, journal, client, worker and background runs (platform_kit.jobs.queue.*): the async-SQL stores.
+# store, journal, client, worker and background runs (platform_kit.jobs.queue.*), and the pgmq message
+# operations and queue metrics (platform_kit.queue.pgmq): the async-SQL stores.
 # Table names are the consumer's. The budget's errors are primitives-kit's shared tree.
 sql = [
     "sqlalchemy[asyncio]>=2.0.36",
