@@ -1,6 +1,6 @@
 [project]
 name = "mcp-catalog"
-version = "0.2.0"
+version = "0.2.1"
 description = "One declarative catalog for every MCP server and tool a Claude session can load: a JSON schema, a renderer that turns the catalog into each client's config (Claude Code, Claude Desktop, an agentgateway authorization profile), checks that hold every other place naming a tool to the catalog (agent charters, hook scripts, live client configs, plugin hooks, C# tool sources, a gateway's served profile), a shrink-only baseline, and a usage meter over Claude Code transcripts."
 readme = "README.md"
 license = "MIT"

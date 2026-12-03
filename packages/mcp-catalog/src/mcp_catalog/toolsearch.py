@@ -24,7 +24,7 @@ from collections import Counter, defaultdict
 from typing import TYPE_CHECKING, Any
 
 from mcp_catalog.toolsearch_scan import scan_searches
-from mcp_catalog.usage_scan import canonical_tool, server_of
+from mcp_catalog.usage_scan import server_of
 
 if TYPE_CHECKING:
     import pathlib
@@ -59,12 +59,6 @@ def _norm(query: str) -> str:
 def terms(query: str) -> list[str]:
     """A keyword query's terms: lower-case alphanumeric runs of two characters or more, each once."""
     return list(dict.fromkeys(t for t in re.findall(r"[a-z0-9]+", query.lower()) if len(t) > 1))
-
-
-def requested(query: str) -> list[str]:
-    """The canonical tool names a `select:a,b` query asks for."""
-    body = query.split(":", 1)[1] if ":" in query else ""
-    return [canonical_tool(n.strip()) for n in body.split(",") if n.strip()]
 
 
 def _kind(evs: list[Event]) -> Json:
@@ -133,8 +127,7 @@ def summarize(events: list[Event]) -> Json:
     not_found: Counter[str] = Counter()
     for e in select:
         if e["outcome"] in RATED:
-            got = set(e.get("matched") or [])
-            not_found.update(n for n in requested(str(e["query"])) if n not in got)
+            not_found.update(e.get("not_found") or [])
     return {
         "searches": len(events),
         "keyword": _kind(keyword),

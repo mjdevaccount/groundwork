@@ -230,7 +230,32 @@ class TestSummary:
 
     def test_terms_and_requested(self) -> None:
         assert toolsearch.terms("+slack Send a slack-msg") == ["slack", "send", "msg"]
-        assert toolsearch.requested("select:A, mcp__X_Y__t,") == ["A", "mcp__x-y__t"]
+        assert toolsearch_scan.requested("select:A, mcp__X_Y__t,") == ["A", "mcp__x-y__t"]
+
+
+class TestNotFound:
+    """`not_found` is computed from the full query and match list, never the capped copies."""
+
+    def test_a_select_cut_at_query_cap_counts_no_fragment(self) -> None:
+        names = [f"mcp__server_number_{i:02d}__some_long_tool_name" for i in range(8)]
+        q = "select:" + ",".join(names)
+        assert len(q) > toolsearch_scan.QUERY_CAP
+        ev = one(search("s", q, names) + call("c", names[0]))
+        assert len(ev["query"]) == toolsearch_scan.QUERY_CAP and ev["not_found"] == []
+        assert toolsearch.summarize([ev])["select"]["not_found"] == []
+
+    def test_a_name_past_match_cap_is_not_missing(self) -> None:
+        names = [f"mcp__s__t{i}" for i in range(toolsearch_scan.MATCH_CAP + 5)]
+        ev = one(search("s", "select:" + ",".join(names), names) + call("c", names[-1]))
+        assert len(ev["matched"]) == toolsearch_scan.MATCH_CAP and ev["not_found"] == []
+
+    def test_a_name_really_missing_is_still_counted_and_keyword_has_none(self) -> None:
+        sel = one(search("s", f"select:{LOKI},mcp__gone__x", [LOKI]))
+        kw = one(search("k", "gone x", [LOKI]))
+        assert sel["not_found"] == ["mcp__gone__x"] and kw["not_found"] == []
+
+    def test_an_errored_select_reports_nothing_not_found(self) -> None:
+        assert one(search("s", "select:mcp__gone__x", [], err=True))["not_found"] == []
 
 
 class TestCli:

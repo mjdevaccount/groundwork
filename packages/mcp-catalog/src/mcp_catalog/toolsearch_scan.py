@@ -13,6 +13,11 @@ retrieval miss. Each search is classified from what the SAME transcript does aft
 * `unused`  -- it matched something and nothing above happened;
 * `unknown` / `error` -- no result in the file, or the result is an error (left out of every rate).
 
+A `select:` event records `not_found`: the names it asked for that the result did not return,
+computed from the FULL query and match list before either is capped for storage (a query cut at
+QUERY_CAP ends mid-name, and a name past MATCH_CAP is not missing -- counting either as not found
+made up most of the column on live data, 2026-12-03).
+
 A `zero` keyword search records `wanted` the same way. A search that is not `called` and is followed,
 in the same turn, by another search before any deferred tool is called is a RE-SEARCH (`research`).
 
@@ -45,7 +50,7 @@ if TYPE_CHECKING:
 #: The built-in tool that loads deferred tools.
 SEARCH = "ToolSearch"
 #: Bump when an event's meaning changes: a cache of another version is discarded, never read.
-CACHE_VERSION = 1
+CACHE_VERSION = 2
 #: A query is stored at most this long; a match list at most this many names.
 QUERY_CAP = 200
 MATCH_CAP = 25
@@ -146,6 +151,12 @@ def _calls(recs: Iterable[dict[str, Any]]) -> tuple[list[_Call], dict[str, tuple
     return calls, results, deferred
 
 
+def requested(query: str) -> list[str]:
+    """The canonical tool names a `select:a,b` query asks for."""
+    body = query.split(":", 1)[1] if ":" in query else ""
+    return [canonical_tool(n.strip()) for n in body.split(",") if n.strip()]
+
+
 def classify(recs: Iterable[dict[str, Any]]) -> list[Event]:
     """One event per search call in one transcript's records (in file order); see the module docstring."""
     calls, results, deferred = _calls(recs)
@@ -162,13 +173,16 @@ def classify(recs: Iterable[dict[str, Any]]) -> list[Event]:
             continue
         q = c.query.strip()
         kind = "select" if q.lower().startswith("select:") else "keyword"
-        ev: Event = {"id": c.uid, "ts": c.ts, "query": q[:QUERY_CAP], "kind": kind, "matched": [],
+        ev: Event = {"id": c.uid, "ts": c.ts, "query": q[:QUERY_CAP], "kind": kind, "matched": [], "not_found": [],
                      "outcome": "unknown", "used": None, "wanted": None, "research": False}  # fmt: skip
         events.append(ev)
         if c.uid not in results:
             continue
         err, matched = results[c.uid]
         ev["matched"] = matched[:MATCH_CAP]
+        if kind == "select" and not err:
+            got = set(matched)
+            ev["not_found"] = [n for n in requested(q) if n not in got]
         if err:
             ev["outcome"] = "error"
             continue
