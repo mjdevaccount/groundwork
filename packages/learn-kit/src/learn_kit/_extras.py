@@ -13,6 +13,12 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
 
+#: Where learn-kit is released. It is NOT on PyPI, and the name is unclaimed there: an install
+#: line naming only `learn-kit[x]` sends pip to PyPI, where anyone who registers the name is
+#: installed instead. So the hint always carries the git source (pin a `learn-kit-vX.Y.Z` tag).
+SOURCE = "git+https://github.com/mjdevaccount/groundwork#subdirectory=packages/learn-kit"
+
+
 @contextmanager
 def extra(name: str) -> Iterator[None]:
     """Re-raise a `ModuleNotFoundError` inside the block with the extra that installs the module.
@@ -28,7 +34,8 @@ def extra(name: str) -> Iterator[None]:
         yield
     except ModuleNotFoundError as exc:
         raise ModuleNotFoundError(
-            f"{exc.name} is not installed; install learn-kit with its `{name}` extra (`learn-kit[{name}]`)",
+            f"{exc.name} is not installed; install learn-kit with its `{name}` extra from its git "
+            f"source, not PyPI: `learn-kit[{name}] @ {SOURCE}`",
             name=exc.name,
         ) from exc
 

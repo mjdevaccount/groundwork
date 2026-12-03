@@ -71,3 +71,6 @@ def test_a_missing_module_names_the_extra() -> None:
     with pytest.raises(ModuleNotFoundError, match=r"learn-kit\[sklearn\]") as caught, extra("sklearn"):
         import a_module_no_one_installs  # type: ignore[import-not-found]  # noqa: F401
     assert caught.value.name == "a_module_no_one_installs"
+    # learn-kit is not on PyPI and the name is unclaimed there: the hint must carry the git
+    # source, or a user following it installs whoever registers `learn-kit` on PyPI.
+    assert "@ git+https://github.com/mjdevaccount/groundwork#subdirectory=packages/learn-kit" in str(caught.value)
