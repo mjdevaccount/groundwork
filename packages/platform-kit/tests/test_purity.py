@@ -84,6 +84,7 @@ MODULE_EXTRA: dict[str, str] = {
     "notify/ntfy": "http",
     "daemon/loop": "daemon",
     "daemon/wake": "daemon",
+    "daemon/publish": "daemon",
     "daemon/contention": "daemon",
     "daemon/gauge_session": "sql",
     "windmill/tree": "windmill",
