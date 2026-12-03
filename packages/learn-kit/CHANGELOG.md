@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.4.1]
+
+### Fixed
+
+- The missing-extra error now names the git source
+  (`learn-kit[x] @ git+https://github.com/mjdevaccount/groundwork#subdirectory=packages/learn-kit`).
+  It used to say only `learn-kit[x]`, which pip resolves on PyPI. learn-kit is not published
+  there and the name is unclaimed, so anyone who registered it would have been installed instead.
+
 ## [0.4.0]
 
 ### Added
