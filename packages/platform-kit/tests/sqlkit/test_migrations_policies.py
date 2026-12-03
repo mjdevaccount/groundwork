@@ -54,6 +54,12 @@ def test_a_missing_directory_is_empty_not_an_error(tmp_path: pathlib.Path) -> No
     assert declared_policies(tmp_path / "absent") == {"retention": set(), "compression": set()}
 
 
+def test_an_unreadable_migration_is_skipped_not_raised(tmp_path: pathlib.Path) -> None:
+    (tmp_path / "001_odd.sql").mkdir()  # a name the rule matches that cannot be read as a file
+    _write(tmp_path, "002_add.sql", "SELECT add_retention_policy('app.t', interval '1 d');")
+    assert declared_policies(tmp_path)["retention"] == {"app.t"}
+
+
 DECL = {"retention": {"app.a"}, "compression": {"app.b"}}
 
 

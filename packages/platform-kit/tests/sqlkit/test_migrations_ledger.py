@@ -95,6 +95,13 @@ def test_a_clean_ledger_exits_0_and_a_hashless_row_is_not_a_finding() -> None:
             "rows at/after 20 with no sha256 (the tool skipped the columns?): [20]; legacy files never "
             "recorded, below the live max so never applied: [2]",
         ),
+        (
+            [F(20, "c", "s")],
+            [R(20, "c", None, None)],
+            {"contract_from": 20},
+            Status.WARN,
+            "rows at/after 20 with no sha256 (the migrator skipped the columns?): [20]",
+        ),
     ],
 )
 def test_the_watch_names_each_finding(files, rows, kw, status, detail) -> None:
