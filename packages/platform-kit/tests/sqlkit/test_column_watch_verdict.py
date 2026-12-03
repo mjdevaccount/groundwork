@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from platform_kit.sqlkit.column_watch import (
+    DEFAULT_ALSO,
     ROWS,
     Findings,
     Window,
@@ -169,6 +170,18 @@ def test_the_wording_is_the_callers_and_the_ladder_is_not() -> None:
     assert p.detail == "1 dead in 30d (floor 100): s.a.c. ALSO 1 gone: s.x."
     p = verdict({}, _found(allowed=["s.a.c"]), window=W, wording=Wording(ok_allowed="; {n} excused"))
     assert p.detail.endswith("; 1 excused")
+
+
+def test_a_partial_also_keeps_the_default_label_for_every_kind_it_leaves_out() -> None:
+    words = Wording(also={"absent": "gone"})
+    p = verdict({}, _found(dead=["s.a.c"], absent=["s.x"], unreadable=["s.u"]), window=W, wording=words)
+    assert p.detail.endswith(f" ALSO 1 gone: s.x. ALSO 1 {DEFAULT_ALSO['unreadable']}: s.u.")
+
+
+def test_configuration_objects_hash_by_identity() -> None:
+    words, found = Wording(), _found()
+    assert hash(words) == hash(words) and words != Wording()
+    assert hash(found) == hash(found)
 
 
 def test_the_metrics_ride_on_the_probe_unchanged() -> None:

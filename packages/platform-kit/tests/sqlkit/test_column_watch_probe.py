@@ -6,6 +6,8 @@ import asyncio
 import datetime as dt
 from typing import Any
 
+import pytest
+
 from platform_kit.sqlkit.column_watch import ROWS, Closure, ColumnWatch, Io, Window, run
 from platform_kit.watch.spec import Status
 
@@ -155,3 +157,9 @@ def test_a_partitioned_table_that_is_thin_is_never_asked_per_producer() -> None:
     p = _go(ColumnWatch({LV: "ts"}, W, partition={LV: ("source", ("x",))}), fake)
     assert p.status is Status.INSUFFICIENT and p.metrics["partitioned"][LV]["closed"] == []
     assert [c[0] for c in fake.calls] == ["counts"]
+
+
+def test_a_watched_name_no_read_could_interpolate_is_refused_at_configuration() -> None:
+    with pytest.raises(ValueError, match="watched table"):
+        ColumnWatch({"s.ok": "ts", "S.Mixed": "ts"}, W)
+    assert hash(ColumnWatch({"s.ok": "ts"}, W)) is not None

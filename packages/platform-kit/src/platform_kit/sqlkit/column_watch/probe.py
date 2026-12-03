@@ -19,6 +19,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+from platform_kit.sqlkit import qualified
 from platform_kit.sqlkit.column_watch.producers import (
     Closure,
     CountsFn,
@@ -75,7 +76,7 @@ class Io:
     scope: ScopeFn | None = None
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class ColumnWatch:
     """What to watch and what has been decided about it -- the host's declarations, as data.
 
@@ -93,6 +94,10 @@ class ColumnWatch:
         not_written: table -> producer -> {column: why it cannot write it}.
         closed: table -> its closed producer eras.
         wording: the rung sentences.
+
+    Every watched table must be a lower-case `schema.table` (`sqlkit.qualified`): the SQL reads
+    interpolate it, so a name that cannot be read is refused HERE, at configuration, rather than
+    halfway through a run. Compared and hashed by identity (`eq=False`): it holds mappings.
     """
 
     watched: Mapping[str, str]
@@ -102,6 +107,10 @@ class ColumnWatch:
     not_written: NotWritten = field(default_factory=dict)
     closed: Mapping[str, tuple[Closure, ...]] = field(default_factory=dict)
     wording: Wording = field(default_factory=Wording)
+
+    def __post_init__(self) -> None:
+        for table in self.watched:
+            qualified(table, "watched table")
 
 
 @dataclass
@@ -223,7 +232,8 @@ async def run(session: Any, watch: ColumnWatch, io: Io) -> Probe:
     """One column-watch run: gather every watched table, then judge.
 
     A table that does not exist never takes the others with it: an empty column list is classified
-    (absent or unreadable) before any read interpolates its name.
+    (absent or unreadable) before any read interpolates its name, and a name no read could
+    interpolate was refused when the `ColumnWatch` was built.
 
     Args:
         session: passed to every read.

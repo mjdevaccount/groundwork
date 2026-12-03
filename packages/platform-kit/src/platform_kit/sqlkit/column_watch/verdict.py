@@ -25,6 +25,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from types import MappingProxyType
 from typing import Any
 
 from platform_kit.watch.spec import Probe, Status
@@ -55,8 +56,9 @@ class Window:
             raise ValueError(f"a column watch needs a positive window and floor, got {self}")
 
 
-def _default_also() -> dict[str, str]:
-    return {
+#: the ride-along labels a host's `Wording.also` falls back to, key by key
+DEFAULT_ALSO: Mapping[str, str] = MappingProxyType(
+    {
         "absent": "watched table(s) do not exist",
         "unreadable": "watched table(s) unreadable by this role",
         "undeclared": "table(s) carry a producer value nobody declared",
@@ -65,9 +67,14 @@ def _default_also() -> dict[str, str]:
         "reopened": "CLOSED era(s) carry rows after their end",
         "contradicted": "not-written declaration(s) no longer hold",
     }
+)
 
 
-@dataclass(frozen=True)
+def _default_also() -> dict[str, str]:
+    return dict(DEFAULT_ALSO)
+
+
+@dataclass(frozen=True, eq=False)
 class Wording:
     """The sentence each rung says. Each template is `str.format`-ed with `n` (how many), `shown`
     (the names, capped as the rung caps them), `days` and `min_rows`.
@@ -89,7 +96,10 @@ class Wording:
         unreadable: tables that exist and yield no readable value column (INSUFFICIENT).
         all_thin: every watched table under the floor (INSUFFICIENT).
         ok_allowed: the OK line's clause for suppressed columns.
-        also: per finding kind, the label its ride-along clause carries on a dead-column sentence.
+        also: per finding kind, the label its ride-along clause carries on a dead-column sentence;
+            a kind the host leaves out keeps its `DEFAULT_ALSO` label.
+
+    A configuration object: compared and hashed by identity (`eq=False`), since it holds a mapping.
     """
 
     dead: str = (
@@ -138,7 +148,7 @@ class Wording:
     also: Mapping[str, str] = field(default_factory=_default_also)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class Findings:
     """What one run gathered, handed to `verdict`. Every list holds finding keys
     (`schema.table`, `schema.table.column` or a `partition_key`).
@@ -158,6 +168,8 @@ class Findings:
         contradicted: not-written declarations that no longer hold.
         scope: the scope reader's verdict (`stale_backlog`, `undecided`, `n_backlog`), or None
             when the caller reads no scope.
+
+    Compared and hashed by identity (`eq=False`): it holds mappings.
     """
 
     watched: Mapping[str, str]
@@ -270,7 +282,11 @@ def _ride_along(found: Findings, wording: Wording) -> str:
         ("reopened", found.reopened),
         ("contradicted", found.contradicted),
     )
-    return "".join(f" ALSO {len(v)} {wording.also[k]}: {', '.join(sorted(v)[:_ALSO_SHOW])}." for k, v in pairs if v)
+    return "".join(
+        f" ALSO {len(v)} {wording.also.get(k, DEFAULT_ALSO[k])}: {', '.join(sorted(v)[:_ALSO_SHOW])}."
+        for k, v in pairs
+        if v
+    )
 
 
 def _scope_down(found: Findings, window: Window, wording: Wording) -> str | None:

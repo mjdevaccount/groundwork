@@ -46,7 +46,8 @@ def test_a_whole_run_over_real_tables() -> None:
                 await s.execute(text(f"INSERT INTO {t} VALUES (now(), NULL, 1, 1, 'x', NULL)"))
                 await s.commit()
 
-            reads = Reads(days=30, min_rows=10)
+            window = Window(days=30, min_rows=10)
+            reads = Reads(window)
             async with maker() as s:
                 assert await reads.columns(s, t) == ["ts", "load", "vol", "never"]  # text skipped
                 assert await reads.columns(s, f"{schema}.nope") == []
@@ -59,7 +60,7 @@ def test_a_whole_run_over_real_tables() -> None:
 
                 watch = ColumnWatch(
                     {t: "ts", empty: "ts", f"{schema}.nope": "ts"},
-                    Window(days=30, min_rows=10),
+                    window,
                     allow={f"{t}.never": "no producer yet"},
                     partition={t: ("source", ("measured", "projected", "eod"))},
                     not_written={t: {"projected": {"vol": "projections observe no volume"}}},

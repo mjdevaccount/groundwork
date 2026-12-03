@@ -30,7 +30,7 @@ from sqlalchemy import text
 
 from platform_kit.sqlkit import qualified
 from platform_kit.sqlkit.column_watch.probe import Io, ScopeFn
-from platform_kit.sqlkit.column_watch.verdict import ROWS
+from platform_kit.sqlkit.column_watch.verdict import ROWS, Window
 
 if TYPE_CHECKING:
     from platform_kit.sqlkit.column_watch.producers import Closure
@@ -101,15 +101,18 @@ def _split(table: str) -> tuple[str, str]:
 class Reads:
     """The SQL `Io` over one window. Every method matches its `Io` slot's call shape.
 
+    The window is the SAME `Window` the `ColumnWatch` judges with, never a second pair of numbers:
+    a read that stops counting at one floor while the verdict judges at another turns a dead column
+    into a clean one (the read returns no column keys under its own floor, and the run, judging at
+    a lower one, would read every column as carrying values).
+
     Attributes:
-        days: the window, in days.
-        min_rows: the row floor; the presence read stops counting there.
+        window: the window and row floor, shared with the `ColumnWatch`.
         skip_types: the `information_schema` data types never judged.
         day_end: a closure's last day -> the instant its era ends (default: UTC midnight after).
     """
 
-    days: int
-    min_rows: int
+    window: Window
     skip_types: Collection[str] = DEFAULT_SKIP_TYPES
     day_end: Callable[[dt.date], dt.datetime] = field(default=utc_day_end)
 
@@ -136,7 +139,8 @@ class Reads:
         partition every row exactly once).
         """
         where = f"{quote(tcol)} > now() - make_interval(days => :d)"
-        params: dict[str, Any] = {"d": self.days}
+        days, floor = self.window.days, self.window.min_rows
+        params: dict[str, Any] = {"d": days}
         if part is not None:
             pcol, pval = part
             if pval is None:
@@ -145,10 +149,10 @@ class Reads:
                 where += f" AND {quote(pcol)} = :pv"
                 params["pv"] = pval
         src = qualified(table)
-        floor_sql = f'SELECT count(*) AS "{ROWS}" FROM (SELECT 1 FROM {src} WHERE {where} LIMIT {int(self.min_rows)}) q'
+        floor_sql = f'SELECT count(*) AS "{ROWS}" FROM (SELECT 1 FROM {src} WHERE {where} LIMIT {int(floor)}) q'
         res = await session.execute(text(floor_sql), params)
         out: dict[str, int] = {ROWS: int(res.scalar() or 0)}
-        if out[ROWS] < self.min_rows:
+        if out[ROWS] < floor:
             return out
         for c in cols:
             q = f'SELECT EXISTS (SELECT 1 FROM {src} WHERE {where} AND {quote(c)} IS NOT NULL) AS "p"'
@@ -159,7 +163,7 @@ class Reads:
     async def has_undeclared(self, session: Any, table: str, pcol: str, tcol: str, declared: tuple[str, ...]) -> bool:
         """Is any row in the window written by a producer value nobody declared (NULL included)?"""
         q = SQL_UNDECLARED.format(table=qualified(table), tcol=quote(tcol), pcol=quote(pcol))
-        res = await session.execute(text(q), {"d": self.days, "declared": list(declared)})
+        res = await session.execute(text(q), {"d": self.window.days, "declared": list(declared)})
         return bool(res.scalar())
 
     async def closed_reopened(self, session: Any, table: str, tcol: str, closure: Closure) -> bool:

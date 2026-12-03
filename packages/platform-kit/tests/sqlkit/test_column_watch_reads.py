@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from platform_kit.sqlkit.column_watch import ROWS, Closure
+from platform_kit.sqlkit.column_watch import ROWS, Closure, Window
 from platform_kit.sqlkit.column_watch.reads import DEFAULT_SKIP_TYPES, SQL_UNDECLARED, Reads, quote, utc_day_end
 
 
@@ -37,7 +37,7 @@ class _Session:
         return _Res(self.answer(sql))
 
 
-R = Reads(days=30, min_rows=100)
+R = Reads(Window(days=30, min_rows=100))
 
 
 def test_the_row_floor_stops_at_the_floor_and_each_column_is_one_exists() -> None:
@@ -83,7 +83,7 @@ def test_the_catalog_reads_bind_schema_table_and_the_skipped_types() -> None:
     assert s.seen[0][1] == {"s": "s", "t": "t", "skip": sorted(DEFAULT_SKIP_TYPES)}
     assert asyncio.run(R.table_visible(s, "s.t")) is False
     assert asyncio.run(R.table_visible(_Session(lambda _sql: 1), "s.t")) is True
-    custom = Reads(days=7, min_rows=10, skip_types=frozenset({"text"}))
+    custom = Reads(Window(days=7, min_rows=10), skip_types=frozenset({"text"}))
     s = _Session(lambda _sql: [])
     asyncio.run(custom.columns(s, "s.t"))
     assert s.seen[0][1]["skip"] == ["text"]
@@ -104,7 +104,7 @@ def test_the_reopened_read_binds_the_end_of_the_last_day() -> None:
     ((sql, params),) = s.seen
     assert params == {"pv": "eod", "after": dt.datetime(2026, 6, 13, tzinfo=dt.UTC)}
     assert "eod" not in sql and '"snapshot_ts" >= :after' in sql
-    zoned = Reads(days=30, min_rows=100, day_end=lambda d: dt.datetime.combine(d, dt.time(23), tzinfo=dt.UTC))
+    zoned = Reads(Window(days=30, min_rows=100), day_end=lambda d: dt.datetime.combine(d, dt.time(23), tzinfo=dt.UTC))
     s = _Session(lambda _sql: True)
     assert asyncio.run(zoned.closed_reopened(s, "s.t", "ts", cl)) is True
     assert s.seen[0][1]["after"] == dt.datetime(2026, 6, 12, 23, tzinfo=dt.UTC)

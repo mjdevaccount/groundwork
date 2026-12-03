@@ -38,6 +38,7 @@ from platform_kit.sqlkit.column_watch.producers import (
     watch_closures,
 )
 from platform_kit.sqlkit.column_watch.verdict import (
+    DEFAULT_ALSO,
     ROWS,
     Findings,
     Window,
@@ -48,6 +49,7 @@ from platform_kit.sqlkit.column_watch.verdict import (
 )
 
 __all__ = [
+    "DEFAULT_ALSO",
     "ROWS",
     "Closure",
     "ColumnWatch",
