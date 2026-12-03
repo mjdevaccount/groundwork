@@ -82,7 +82,9 @@ class TestFileCache:
     def test_an_unreadable_cache_is_reset(self, tmp_path: pathlib.Path) -> None:
         assert FileCache(tmp_path, 1).note in {"reset (IsADirectoryError)", "reset (PermissionError)"}
 
-    def test_a_write_that_fails_leaves_no_temp_file(self, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_a_write_that_fails_leaves_no_temp_file(
+        self, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         def refuse(src: str, dst: object) -> None:
             raise PermissionError(dst)
 

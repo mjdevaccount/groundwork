@@ -6,6 +6,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.3.0]
+
+### Added
+
+- `transcript_cache`: the transcript walk (`due_files`) and the per-file cache (`FileCache`) the
+  scanners now share. A transcript only grows, and a scanner's extract of one file depends on that
+  file alone, so an entry stamped with the file's (size, mtime_ns) is trusted until either changes;
+  `save` keeps only the entries used this run (atomic write), and a corrupt or other-version cache
+  is a `reset (...)` note, never a crash.
+- `usage_scan.scan(..., cache_path=)` and `usage --cache`: the usage scan is incremental. Each file
+  is reduced to a window-free `extract` (calls, results, served-tools deltas, in file order) that is
+  cached and replayed through the same dedup and window rules, so the counts are identical with or
+  without a cache (every scan test runs plain, cold and warm and must agree). `Scan` gains `read`,
+  `cached` and `cache` (defaulted, so positional construction still works), and the JSON report a
+  `scan` block with them. An unreadable file is not cached. The cache version folds in
+  `subcommands`, since the command shapes depend on it.
+
+### Changed
+
+- `toolsearch_scan` uses `transcript_cache`; its private `_load_cache`/`_save_cache` are gone and
+  `CACHE_VERSION` is 3 (entry key `events` -> `data`), so a 0.2.x cache is discarded once.
+
 ## [0.2.1]
 
 ### Fixed

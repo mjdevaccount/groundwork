@@ -120,6 +120,7 @@ def json_report(sc: Scan, report: Json, findings: list[str], cfg_status: dict[st
         "window_days": days,
         "sessions": sc.sessions,
         "files": sc.files,
+        "scan": {"read": sc.read, "cached": sc.cached, "cache": sc.cache},
         "calls": sum(_total(s) for s in sc.stats.values()),
         "findings": findings,
         "top": [{"tool": k, "calls": _total(v), "err": v["err"]} for k, v in ranked],

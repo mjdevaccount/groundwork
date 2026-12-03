@@ -286,6 +286,7 @@ def add_arguments(p: argparse.ArgumentParser) -> None:
     p.add_argument("--tool-days", type=int, default=90)
     p.add_argument("--per-tool", action="store_true")
     p.add_argument("--json", action="store_true", help="print findings and the report as JSON")
+    p.add_argument("--cache", type=pathlib.Path, help="per-file scan cache (unchanged transcripts are not re-read)")
     ts = p.add_argument_group("ToolSearch meter (mcp_catalog.toolsearch)")
     ts.add_argument("--toolsearch", action="store_true", help="also meter deferred-tool searches (days window)")
     ts.add_argument("--toolsearch-cache", type=pathlib.Path, help="per-file cache (unchanged files are not re-read)")
@@ -299,7 +300,7 @@ def main(a: argparse.Namespace, out: Callable[[str], None] = print) -> int:
     if not a.projects.is_dir():
         print(f"usage: {a.projects} not found -- usage UNKNOWN, not clean", file=sys.stderr)
         return EXIT_BLIND
-    sc = scan(a.projects, a.days, a.tool_days)
+    sc = scan(a.projects, a.days, a.tool_days, cache_path=getattr(a, "cache", None))
     if not sc.stats:
         print(f"usage: no tool calls in {a.days}d across {sc.files} file(s) -- UNKNOWN", file=sys.stderr)
         return EXIT_BLIND

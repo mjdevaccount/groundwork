@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import time
 from collections import Counter
 from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from mcp_catalog import usage
+from mcp_catalog import usage, usage_scan
 from mcp_catalog.usage_scan import Scan, canonical_tool, command_shape, scan, server_of
 
 if TYPE_CHECKING:
@@ -18,6 +19,30 @@ if TYPE_CHECKING:
 
 
 NOW = time.time()
+
+
+@pytest.fixture(autouse=True)
+def _through_the_cache(monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory) -> None:
+    """Every scan in this module also runs cold and then warm through a cache, and must equal the plain scan."""
+    plain = usage_scan.scan
+
+    def checked(projects: pathlib.Path, *a: Any, **kw: Any) -> Scan:
+        want = plain(projects, *a, **kw)
+        cache = tmp_path_factory.mktemp("cache") / "usage.json"
+        cold = plain(projects, *a, cache_path=cache, **kw)
+        warm = plain(projects, *a, cache_path=cache, **kw)
+        assert cold[:7] == want[:7] == warm[:7]
+        assert (want.cache, cold.cache, cold.cached, warm.cache, warm.read, warm.cached) == (
+            "none",
+            "new",
+            0,
+            None,
+            0,
+            cold.read,
+        )
+        return want
+
+    monkeypatch.setattr(sys.modules[__name__], "scan", checked)
 
 
 def stamp(age_days: float = 0.0) -> str:
@@ -204,3 +229,21 @@ class TestScan:
         rec = {"timestamp": stamp(), "message": {"content": [{"type": "tool_use"}, {"type": "tool_use"}]}}
         write(tmp_path, "n.jsonl", [json.dumps(rec)])
         assert scan(tmp_path, 1).stats == {"?": {"ok": 0, "err": 0, "unknown": 2}}
+
+
+class TestCache:
+    def test_other_subcommands_reset_the_cache(self, tmp_path: pathlib.Path) -> None:
+        write(tmp_path, "s.jsonl", pair("b1", "Bash", input={"command": "kubectl get pods"}))
+        cache = tmp_path / "c.json"
+        assert usage_scan.scan(tmp_path, 1, now=NOW, cache_path=cache).shapes == Counter({"kubectl get": 1})
+        narrow = usage_scan.scan(tmp_path, 1, now=NOW, subcommands=frozenset({"git"}), cache_path=cache)
+        assert (narrow.cache, narrow.read, narrow.shapes) == ("reset (another version)", 1, Counter({"kubectl": 1}))
+
+    def test_an_unreadable_file_is_not_cached(self, tmp_path: pathlib.Path) -> None:
+        (tmp_path / "dir.jsonl").mkdir()
+        write(tmp_path, "s.jsonl", pair("t1"))
+        cache = tmp_path / "c.json"
+        cold = usage_scan.scan(tmp_path, 1, now=NOW, cache_path=cache)
+        warm = usage_scan.scan(tmp_path, 1, now=NOW, cache_path=cache)
+        assert (cold.files, cold.read, warm.read, warm.cached) == (2, 1, 0, 1)
+        assert list(json.loads(cache.read_text(encoding="utf-8"))["files"]) == [str(tmp_path / "s.jsonl")]
