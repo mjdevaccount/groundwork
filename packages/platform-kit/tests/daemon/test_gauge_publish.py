@@ -27,6 +27,7 @@ class Db:
         self.answers: list[list[dict[str, Any]]] = []
         self.fail: BaseException | None = None
         self.fail_on_commit = False
+        self.fail_on_exit = False
 
     def run(self, sql: str, params: Any) -> list[dict[str, Any]]:
         if self.fail is not None:
@@ -48,6 +49,8 @@ class Db:
                     raise OSError("commit lost")
 
         yield Txn()
+        if self.fail_on_exit:
+            raise OSError("close lost")
 
     @contextmanager
     def sync_unit(self) -> Iterator[Any]:
@@ -106,6 +109,18 @@ async def test_a_lost_commit_is_given_back_too() -> None:
     db.fail_on_commit = False
     assert await pub.write("w", [Total(EV, 3.0)])
     assert db.values() == [(EV, 3.0)]
+
+
+async def test_a_write_that_fails_after_its_commit_keeps_the_landed_count() -> None:
+    """The commit landed, the session's close did not: the count is IN the row, so giving it back
+    would add it twice on the next write."""
+    db = Db()
+    pub = _pub(db)
+    db.fail_on_exit = True
+    assert await pub.write("w", [Total(EV, 3.0)]) is False
+    db.fail_on_exit = False
+    assert await pub.write("w", [Total(EV, 3.0)])
+    assert db.values() == [(EV, 0.0)]
 
 
 async def test_a_cancelled_write_gives_the_increment_back_and_propagates() -> None:
@@ -178,6 +193,14 @@ def test_the_sync_write_sets_local_timeouts_first_and_raises_after_the_rest_land
     assert len(db.txns) == n, "nothing renderable: no connection opened"
 
 
+def test_no_sync_timeout_runs_no_set_config() -> None:
+    db = Db()
+    pub = GaugePublisher(TABLE, sync_unit=db.sync_unit)
+    assert pub.write_sync("w", [Gauge("svc_x", 1.0)]) == 1
+    assert not any("set_config" in sql for sql, _ in db.txns[-1])
+    pub.note_failure("w", OSError("x"))  # the default hooks hear it and say nothing
+
+
 def test_a_failed_sync_write_raises_and_gives_the_increment_back() -> None:
     db = Db()
     pub = _pub(db)
@@ -190,9 +213,10 @@ def test_a_failed_sync_write_raises_and_gives_the_increment_back() -> None:
 
 
 async def test_a_publisher_without_the_unit_a_write_needs_says_so_and_the_table_is_validated() -> None:
-    pub = GaugePublisher(TABLE)
-    with pytest.raises(RuntimeError, match="unit="):
-        await pub.write("w", [Gauge("svc_x", 1.0)])
+    heard = Heard()
+    pub = GaugePublisher(TABLE, hooks=heard.hooks())
+    assert await pub.write("w", [Gauge("svc_x", 1.0)]) is False, "write never raises, even misconfigured"
+    assert heard.events[0][:2] == ("failed", "w") and "unit=" in heard.events[0][2]
     with pytest.raises(RuntimeError, match="sync_unit="):
         pub.write_sync("w", [Gauge("svc_x", 1.0)])
     with pytest.raises(ValueError, match="gauge table"):

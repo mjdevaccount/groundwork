@@ -130,8 +130,9 @@ class GaugePublisher:
         `retire` names series (name + labels; the value is ignored) this writer has MOVED elsewhere:
         deleted in the same transaction and forgotten by the re-vouch and the increments. A series
         also in `gauges` is written, never retired."""
-        if self._unit is None:
-            raise RuntimeError("GaugePublisher.write needs `unit=` (an async transaction factory)")
+        if self._unit is None:  # a setup error, still reported the one way a failed write is
+            self.note_failure(daemon, RuntimeError("GaugePublisher.write needs `unit=` (an async transaction factory)"))
+            return False
         good, refused = self._split(daemon, gauges)
         if refused and not good:
             return False
