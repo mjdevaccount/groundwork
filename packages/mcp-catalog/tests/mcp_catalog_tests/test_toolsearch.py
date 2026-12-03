@@ -319,14 +319,3 @@ class TestEdges:
     def test_a_non_object_block_is_skipped(self) -> None:
         rec = {"timestamp": T, "type": "assistant", "message": {"content": ["tool_use", 3]}}
         assert one([json.dumps(rec), *search("s", "x", [])])["outcome"] == "zero"
-
-    def test_a_cache_write_that_fails_leaves_no_temp_file(
-        self, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        def refuse(src: str, dst: object) -> None:
-            raise PermissionError(dst)
-
-        monkeypatch.setattr("mcp_catalog.toolsearch_scan.os.replace", refuse)
-        with pytest.raises(PermissionError):
-            toolsearch_scan._save_cache(tmp_path / "c" / "ts.json", {})
-        assert list((tmp_path / "c").iterdir()) == []

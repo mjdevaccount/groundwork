@@ -25,11 +25,11 @@ A "deferred tool" is one the transcript's `deferred_tools_delta` attachments ser
 the file matched; a tool loaded at session start (`mcp__` or not) is neither, so it is never
 `wanted`. A turn ends at a user prompt (a `user` record that is not a tool result).
 
-INCREMENTAL AND BOUNDED. A file's events depend on that file alone, so they are cached by (size,
-mtime): an unchanged file is never read again. Files are read newest first until `budget_s` runs
-out; the rest are counted as `pending`, and the next run continues from the cache. The window is
-applied to the events' own timestamps when they are returned, so a cached entry never goes stale;
-an entry for a file that left the window is dropped, so the cache stays the size of the window.
+INCREMENTAL AND BOUNDED. A file's events depend on that file alone, so they live in a
+`transcript_cache.FileCache` (trust, reset and pruning rules there): an unchanged file is never read
+again. Files are read newest first until `budget_s` runs out; the rest are counted as `pending`,
+and the next run continues from the cache. The window is applied to the events' own timestamps when
+they are returned, so a cached entry never goes stale.
 """
 
 from __future__ import annotations
