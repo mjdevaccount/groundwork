@@ -25,6 +25,17 @@ def test_anything_else_is_refused_naming_the_knob(name) -> None:
         sqlkit.qualified(name, "state table")
 
 
+@pytest.mark.parametrize("name", ["enabled", "_x1"])
+def test_a_bare_identifier_passes(name) -> None:
+    assert sqlkit.identifier(name) == name
+
+
+@pytest.mark.parametrize("name", ["a.b", "Enabled", "x; drop", "", None, '"x"', "1x"])
+def test_anything_else_is_refused_as_an_identifier(name) -> None:
+    with pytest.raises(ValueError, match="trigger"):
+        sqlkit.identifier(name, "trigger")
+
+
 def test_json_text_never_raises_and_never_writes_nan() -> None:
     class Odd:
         def __str__(self) -> str:

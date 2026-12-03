@@ -19,23 +19,14 @@ The caller owns the transaction: nothing here commits.
 from __future__ import annotations
 
 import json
-import re
 from collections.abc import Mapping
 from typing import Any
 
 from sqlalchemy import text
 
-from platform_kit.sqlkit import qualified
+from platform_kit.sqlkit import identifier, qualified
 
 from .ledger import UNATTRIBUTED_PREFIX, LedgerSpec, OverrideActor
-
-_IDENT = re.compile(r"^[a-z_][a-z0-9_]*$")
-
-
-def _ident(name: str, what: str) -> str:
-    if not isinstance(name, str) or not _IDENT.match(name):
-        raise ValueError(f"{what} {name!r} must be a lower-case identifier")
-    return name
 
 
 class _Sql:
@@ -59,12 +50,13 @@ class _Sql:
 
 def ledger_ddl(spec: LedgerSpec) -> list[str]:
     """The ledger table (operational columns only, by CHECK), its append-only guard, the audit trigger
-    function and one trigger per table -- one statement per item. A baseline (the values in force
-    when the ledger began) and the grants are the consumer's."""
+    function and one trigger per table -- one statement per item. The functions are named after the
+    ledger (`<ledger>_audit`, `<ledger>_append_only`), so two ledgers in one schema never share one. A
+    baseline (the values in force when the ledger began) and the grants are the consumer's."""
     led = spec.ledger
-    schema, name = led.split(".")
+    name = led.split(".")[1]
     pairs = ", ".join(f"('{t}', '{c}')" for t, (_k, cols) in spec.tables.items() for c in cols)
-    fn, guard = f"{schema}.{spec.trigger}", f"{led}_append_only"
+    fn, guard = f"{led}_audit", f"{led}_append_only"
     out = [
         f"""
 CREATE TABLE IF NOT EXISTS {led} (
@@ -128,10 +120,10 @@ def _live(spec: LedgerSpec) -> str:
     """Every live operational value as (domain, knob, value), keyed exactly as the trigger keys it."""
     branches = []
     for table, (keys, cols) in spec.tables.items():
-        key = " || '.' || ".join(f"(to_jsonb(t) ->> '{k}')" for k in keys)
+        key = " || '.' || ".join(f"(to_jsonb(t.*) ->> '{k}')" for k in keys)
         values = ", ".join(f"('{c}')" for c in cols)
         branches.append(
-            f"SELECT '{table}'::text AS domain, {key} || '.' || c.col AS knob, to_jsonb(t) -> c.col AS value\n"
+            f"SELECT '{table}'::text AS domain, {key} || '.' || c.col AS knob, to_jsonb(t.*) -> c.col AS value\n"
             f"      FROM {table} t CROSS JOIN (VALUES {values}) c(col)"
         )
     return "\n    UNION ALL\n    ".join(branches)
@@ -259,11 +251,11 @@ class ConfigVersionStore(_Sql):
     def __init__(self, session: Any, table: str, graded: Mapping[str, str], *, fp_column: str = "config_fp") -> None:
         super().__init__(session)
         self.table: str = qualified(table, "config versions table")
-        fp = _ident(fp_column, "stamp column")
+        fp = identifier(fp_column, "stamp column")
         self._audit: dict[str, str] = {}
         for g, ts in graded.items():
             qualified(g, "graded table")
-            _ident(ts, f"{g} time column")
+            identifier(ts, f"{g} time column")
             # `stamp_since` = when this table's first fingerprint was recorded (the stamp shipped);
             # NULL rows before it are history (unknown), after it a writer forgot.
             self._audit[g] = f"""

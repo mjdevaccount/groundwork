@@ -46,7 +46,7 @@ async def _setup(session: Any, schema: str) -> LedgerSpec:
     spec = _spec(schema)
     stmts = [
         *flags_ddl(f"{schema}.flags"),
-        f"CREATE TABLE {schema}.actions (feature text, action text, enabled boolean, lane int, handler text, "
+        f"CREATE TABLE {schema}.actions (feature text, action text, enabled boolean, lane int, handler text, t int, "
         "PRIMARY KEY (feature, action))",
         *ledger_ddl(spec),
     ]
@@ -67,13 +67,15 @@ def test_the_ledger_records_attributes_and_audits_both_ways() -> None:
             # attributed: the actor lands on every row the trigger writes in this transaction
             await ledger.attribute(ACTOR)
             await FlagStore(s, f"{schema}.flags").set("work", True, note="n")
-            await s.execute(text(f"INSERT INTO {schema}.actions VALUES ('f', 'a', true, 1, 'x.y')"))
+            await s.execute(text(f"INSERT INTO {schema}.actions VALUES ('f', 'a', true, 1, 'x.y', 7)"))
             await s.commit()
             active = {(r["domain"], r["knob"]): r for r in await ledger.active()}
             assert set(active) == {(f"{schema}.flags", "work.enabled"), (f"{schema}.actions", "f.a.enabled"),
                                    (f"{schema}.actions", "f.a.lane")}  # fmt: skip
-            assert {(r["value"], r["set_by"], r["reason"]) for r in active.values()} >= {
-                (True, ACTOR.set_by, ACTOR.reason), (1, ACTOR.set_by, ACTOR.reason)}  # fmt: skip
+            assert {k: (type(r["value"]), r["value"], r["set_by"], r["reason"]) for (_d, k), r in active.items()} == {
+                "work.enabled": (bool, True, ACTOR.set_by, ACTOR.reason),
+                "f.a.enabled": (bool, True, ACTOR.set_by, ACTOR.reason),
+                "f.a.lane": (int, 1, ACTOR.set_by, ACTOR.reason)}  # fmt: skip
             assert await ledger.diverged() == []
             assert judge(spec, await ledger.triggers(), [], []).status.value == "ok"
 
@@ -130,10 +132,17 @@ def test_a_disabled_trigger_diverges_and_the_ledger_refuses_what_it_must() -> No
                     await s.execute(text(f"UPDATE {schema}.overrides SET reason = 'x'"))
             await s.rollback()
 
-            # a spec with no baseline lists every row
-            bare = OverrideLedgerStore(s, dataclasses.replace(spec, baseline_actor=None))
+            # the baseline is not a change; a spec with no baseline lists every row
+            seed = (f"INSERT INTO {schema}.overrides (domain, knob, value, set_by, reason) "
+                    f"VALUES ('{schema}.flags', :k, 'true', :b, 'r')")  # fmt: skip
+            await s.execute(text(seed), {"k": "seeded.enabled", "b": "baseline"})
+            await s.execute(text(seed), {"k": "moved.enabled", "b": "human:x"})
+            await s.commit()
             now = dt.datetime.now(dt.UTC)
-            assert await bare.between(since=now - dt.timedelta(hours=1), until=now) == []
+            window = {"since": now - dt.timedelta(hours=1), "until": now + dt.timedelta(minutes=1)}
+            assert [r["knob"] for r in await ledger.between(**window)] == ["moved.enabled"]
+            bare = OverrideLedgerStore(s, dataclasses.replace(spec, baseline_actor=None))
+            assert [r["knob"] for r in await bare.between(**window)] == ["seeded.enabled", "moved.enabled"]
 
     asyncio.run(main())
 

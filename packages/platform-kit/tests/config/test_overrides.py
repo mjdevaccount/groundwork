@@ -61,7 +61,7 @@ def test_the_actor_refuses_the_unattributed_mark_and_blanks() -> None:
 
 
 def test_the_spec_refuses_a_name_it_would_interpolate() -> None:
-    ok = dataclasses.asdict(SPEC)
+    ok = {f.name: getattr(SPEC, f.name) for f in dataclasses.fields(SPEC)}
     for field, bad in (
         ("ledger", "Cfg.Overrides"),
         ("ledger", "overrides"),
@@ -76,6 +76,16 @@ def test_the_spec_refuses_a_name_it_would_interpolate() -> None:
     ):
         with pytest.raises(ValueError, match=r"must|needs|positive"):
             LedgerSpec(**{**ok, field: bad})
+
+
+def test_the_spec_keeps_a_frozen_copy_of_its_tables() -> None:
+    tables = {"cfg.flags": [["flag"], ["enabled"]]}
+    spec = LedgerSpec(ledger="cfg.o", tables=tables, set_by_setting="a.b", reason_setting="a.c")  # type: ignore[arg-type]
+    tables["cfg.flags; drop"] = [["k"], ["v"]]
+    assert dict(spec.tables) == {"cfg.flags": (("flag",), ("enabled",))}
+    with pytest.raises(TypeError):
+        spec.tables["x.y"] = (("k",), ("v",))  # type: ignore[index]
+    assert dataclasses.replace(spec, window_h=2).tables == spec.tables
 
 
 # -- the ledger watch ------------------------------------------------------------------------------

@@ -28,15 +28,15 @@ from __future__ import annotations
 import dataclasses
 import re
 from collections.abc import Mapping
+from types import MappingProxyType
 from typing import Any
 
-from platform_kit.sqlkit import qualified
+from platform_kit.sqlkit import identifier, qualified
 from platform_kit.watch.spec import Probe, Status
 
 #: the set_by prefix the audit trigger writes when no actor was attributed. Reserved: an actor may not claim it.
 UNATTRIBUTED_PREFIX = "sql:"
 
-_IDENT = re.compile(r"^[a-z_][a-z0-9_]*$")
 _SETTING = re.compile(r"^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$")
 
 #: table -> (row-key columns, operational columns): the arguments each audit trigger is created with
@@ -70,7 +70,9 @@ class LedgerSpec:
     """Every name the ledger, its store and its watch use. All validated: they are interpolated into SQL.
 
     `ledger`        the append-only ledger table (`schema.table`).
-    `tables`        {table: (row-key columns, operational columns)}, the trigger arguments.
+    `tables`        {table: (row-key columns, operational columns)}, the trigger arguments. The row-key
+                    columns must be NOT NULL: the trigger joins the key with `string_agg`, which skips a
+                    NULL part, and the ledger's `knob` is NOT NULL. Frozen at construction (a copy).
     `trigger`       the audit trigger's name on each table (and its function's, in the ledger's schema).
     `set_by_setting` / `reason_setting`   the transaction-local settings the trigger reads (`ns.name`).
     `baseline_actor` the `set_by` of the rows a migration seeded at the ledger's start (not a change);
@@ -89,15 +91,17 @@ class LedgerSpec:
         qualified(self.ledger, "override ledger table")
         if not self.tables:
             raise ValueError("a ledger spec needs at least one operational table")
+        frozen: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {}
         for table, (keys, cols) in self.tables.items():
             qualified(table, "operational table")
             for c in (*keys, *cols):
-                if not _IDENT.match(c):
-                    raise ValueError(f"{table}: column {c!r} must be a lower-case identifier")
+                identifier(c, f"{table}: column")
             if not keys or not cols:
                 raise ValueError(f"{table}: needs at least one row-key column and one operational column")
-        if not _IDENT.match(self.trigger):
-            raise ValueError(f"trigger {self.trigger!r} must be a lower-case identifier")
+            frozen[table] = (tuple(keys), tuple(cols))
+        # a copy nobody can mutate: the names were validated here and are interpolated later
+        object.__setattr__(self, "tables", MappingProxyType(frozen))
+        identifier(self.trigger, "trigger")
         for s in (self.set_by_setting, self.reason_setting):
             if not _SETTING.match(s):
                 raise ValueError(f"setting {s!r} must be a lower-case `namespace.name`")

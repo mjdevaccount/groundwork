@@ -27,6 +27,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   - `store` (`[config]` + `[sql]`): `OverrideLedgerStore` (transaction-local attribution, active,
     recent, between, diverged, triggers, unattributed), `ConfigVersionStore` (record, resolve, audit
     per graded table), `FlagStore` (named on/off switches). Tested against a real Postgres.
+- `sqlkit.identifier(name, what)`: a consumer-supplied bare column or trigger name, validated because
+  it is interpolated (the `qualified` twin for a name with no schema).
 
 ## [0.24.0]
 
