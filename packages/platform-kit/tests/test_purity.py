@@ -58,6 +58,7 @@ MODULE_EXTRA: dict[str, str] = {
     "budget": "sql",
     "notify/ledger": "sql",
     "watch/state": "sql",
+    "sqlkit/column_watch/reads": "sql",
     "jobs/queue/store": "sql",
     "jobs/queue/journal": "sql",
     "jobs/queue/client": "sql",
@@ -134,6 +135,7 @@ LAZY_EXTRA_EDGES: dict[str, frozenset[str]] = {
 TEST_HELPER_ROOTS: dict[str, frozenset[str]] = {"testing/plugin_conformance": frozenset({"pytest"})}
 
 _CORE_PROBE = ["platform_kit", "platform_kit.registry", "platform_kit.stamp", "platform_kit.sqlkit",
+               "platform_kit.sqlkit.column_watch",
                "platform_kit.notify", "platform_kit.notify.cli", "platform_kit.notify.alertmanager",
                "platform_kit.watch", "platform_kit.watch.runner",
                "platform_kit.watch.pager", "platform_kit.lanes", "platform_kit.lanes.spec",
