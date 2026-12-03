@@ -6,6 +6,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.23.0]
+
+### Added
+
+- `jobs.judge.failing(runs, *, is_managed_skip)` and `jobs.judge.latest(runs, *, n=2)`: the
+  sustained-failure verdict over `Run`s. A schedule is failing when its latest run did not succeed
+  and the one before it did not either (a schedule with one run in the window fails on that one);
+  a `skipped` run is not a run, and a run no schedule fired is not a schedule's. `is_managed_skip`
+  is the caller's predicate for a failure refused by design; it is asked only about a schedule's
+  latest run once the two-run rule has found it failing, so a predicate that reads the stored
+  result costs one read per failing schedule. `Failing(path, last)` results come in the order of
+  each schedule's latest run, newest first; runs are ordered by start (creation when unknown), the
+  same key as `Engine.runs`.
+- An import-linter contract, `jobs-engine-neutral`: `platform_kit.jobs` imports neither
+  `platform_kit.windmill` nor `platform_kit.testing`, so the port and its judges name no engine.
+
 ## [0.22.0]
 
 ### Added
