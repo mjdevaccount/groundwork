@@ -64,7 +64,10 @@ SUBCOMMANDS = frozenset({"git", "docker", "gh", "uv", "npm", "make", "systemctl"
 _CD = re.compile(r"""^\s*cd\s+(?:'[^']*'|"[^"]*"|\S+)\s*(?:&&|;|\n)\s*""")
 _ENV = re.compile(r"^\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)+")
 _BLOCKED = re.compile(r"BLOCKED: ([^\n]{0,70})")
-#: Bump when an `extract` event's shape or meaning changes (the cache also keys on `subcommands`).
+#: Bump when what `extract` produces changes -- its events, or anything it calls (`command_shape`,
+#: `canonical_tool`, `SHELL_TOOLS`, `_BLOCKED`): a cached extract is replayed, never recomputed, so an
+#: unbumped change serves the old answer until each file changes. The cache also keys on `subcommands`.
+#: `test_the_extract_is_pinned_to_the_cache_version` fails until both move together.
 CACHE_VERSION = 1
 
 
@@ -221,7 +224,7 @@ def _blocked_label(b: dict[str, Any]) -> str | None:
     """The hook label of a failed result that a PreToolUse hook refused, else None."""
     txt = b.get("content")
     if isinstance(txt, list):  # a string in older transcripts, a list of blocks in newer ones
-        txt = " ".join(x.get("text", "") for x in txt if isinstance(x, dict))
+        txt = " ".join(t for x in txt if isinstance(x, dict) and isinstance(t := x.get("text"), str))
     if not (isinstance(txt, str) and "PreToolUse" in txt):
         return None
     m = _BLOCKED.search(txt)
@@ -250,10 +253,11 @@ def extract(
                     failed[canon_server(nm)] = str((fl.get("errorCode") if isinstance(fl, dict) else None) or "?")
             out.append(["d", rec.get("uuid"), ts, str(rec.get("sessionId") or path), added, failed])
             continue
-        content = (rec.get("message") or {}).get("content")
+        msg = rec.get("message")
+        content = msg.get("content") if isinstance(msg, dict) else None
         for b in content if isinstance(content, list) else []:
             if isinstance(b, dict) and b.get("type") == "tool_use":
-                name = canonical_tool(b.get("name") or "?")
+                name = canonical_tool(str(b.get("name") or "?"))
                 inp = b.get("input")
                 cmd = inp.get("command") if isinstance(inp, dict) and name in SHELL_TOOLS else None
                 out.append(["c", b.get("id"), ts, name, command_shape(str(cmd), subcommands) if cmd else ""])

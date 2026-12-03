@@ -28,7 +28,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Changed
 
 - `toolsearch_scan` uses `transcript_cache`; its private `_load_cache`/`_save_cache` are gone and
-  `CACHE_VERSION` is 3 (entry key `events` -> `data`), so a 0.2.x cache is discarded once.
+  `CACHE_VERSION` is 3 and entries are now compressed (`z`), so a 0.2.x cache is discarded once
+  (the first run after upgrading reads cold; under a reading budget it may report PARTIAL once).
+- A failed cache write is `cache: "save failed (...)"`, never a raise: the scan is complete either
+  way and the next run reads those files again.
 
 ## [0.2.1]
 

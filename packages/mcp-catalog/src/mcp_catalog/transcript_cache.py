@@ -69,7 +69,8 @@ class FileCache:
     """Per-file extracts keyed by path and stamped with (size, mtime_ns); `path` None caches nothing.
 
     `note` is None when the cache was read as found, else what happened to it: `none` (no path),
-    `new` (no file yet) or `reset (...)` (unreadable, corrupt, or another version).
+    `new` (no file yet), `reset (...)` (unreadable, corrupt, or another version) or, after `save`,
+    `save failed (...)`.
     """
 
     def __init__(self, path: pathlib.Path | None, version: object) -> None:
@@ -111,16 +112,25 @@ class FileCache:
         self._used[str(path)] = {"size": st.st_size, "mtime_ns": st.st_mtime_ns, "z": _encode(data)}
 
     def save(self) -> None:
-        """Write the entries used this run (atomically); a no-op without a path."""
+        """Write the entries used this run (atomically); a no-op without a path.
+
+        A write that fails with an OS error (on Windows, `os.replace` refuses while another run
+        holds the cache open) sets `note` to `save failed (...)` and returns: the scan being cached
+        is complete either way, and the next run reads those files again. No temp file is left.
+        """
         if self.path is None:
             return
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        fd, tmp = tempfile.mkstemp(prefix=f".{self.path.name}.", dir=self.path.parent)
+        tmp: str | None = None
         try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(prefix=f".{self.path.name}.", dir=self.path.parent)
             with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
                 json.dump({"version": self.version, "format": FORMAT, "files": self._used}, fh, separators=(",", ":"))
             os.replace(tmp, self.path)
-        except BaseException:
-            with contextlib.suppress(OSError):
-                os.unlink(tmp)
-            raise
+        except BaseException as exc:
+            if tmp is not None:
+                with contextlib.suppress(OSError):
+                    os.unlink(tmp)
+            if not isinstance(exc, OSError):
+                raise
+            self.note = f"save failed ({type(exc).__name__})"

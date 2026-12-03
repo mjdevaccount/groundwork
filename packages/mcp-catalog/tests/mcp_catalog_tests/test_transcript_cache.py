@@ -101,6 +101,17 @@ class TestFileCache:
             raise PermissionError(dst)
 
         monkeypatch.setattr("mcp_catalog.transcript_cache.os.replace", refuse)
-        with pytest.raises(PermissionError):
+        c = FileCache(tmp_path / "c" / "cache.json", 1)
+        c.save()
+        assert (c.note, list((tmp_path / "c").iterdir())) == ("save failed (PermissionError)", [])
+
+    def test_a_non_os_error_still_raises_and_leaves_no_temp_file(
+        self, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def boom(*_a: object, **_k: object) -> None:
+            raise KeyboardInterrupt
+
+        monkeypatch.setattr("mcp_catalog.transcript_cache.json.dump", boom)
+        with pytest.raises(KeyboardInterrupt):
             FileCache(tmp_path / "c" / "cache.json", 1).save()
         assert list((tmp_path / "c").iterdir()) == []
