@@ -1,8 +1,9 @@
 """market -- a content pack's work-market producers, as a contribution (content 1.5).
 
 A content pack whose enrichment runs as background model work declares those producers on an
-llm-ports action registry and hands it over from a pluggy plugin's `market_actions()` hook
-(`llm_ports.adapters.pluggy`). It contributes that plugin as kind `content_market_actions`:
+llm-ports action registry and hands it over from a plugin's `market_actions()` hook, which the
+host loads with `llm_ports.market.load_packs`. It contributes that plugin as kind
+`content_market_actions`:
 
     MarketActions(name, module)
         name    the contribution's key in the pack's manifest (`provides.content_market_actions`)
