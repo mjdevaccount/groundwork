@@ -4,20 +4,45 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import time
 from collections import Counter
 from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from mcp_catalog import usage
-from mcp_catalog.usage_scan import Scan, canonical_tool, command_shape, scan, server_of
+from mcp_catalog import usage, usage_scan
+from mcp_catalog.usage_scan import Scan, canonical_tool, command_shape, extract, scan, server_of
 
 if TYPE_CHECKING:
     import pathlib
 
 
 NOW = time.time()
+
+
+@pytest.fixture(autouse=True)
+def _through_the_cache(monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory) -> None:
+    """Every scan in this module also runs cold and then warm through a cache, and must equal the plain scan."""
+    plain = usage_scan.scan
+
+    def checked(projects: pathlib.Path, *a: Any, **kw: Any) -> Scan:
+        want = plain(projects, *a, **kw)
+        cache = tmp_path_factory.mktemp("cache") / "usage.json"
+        cold = plain(projects, *a, cache_path=cache, **kw)
+        warm = plain(projects, *a, cache_path=cache, **kw)
+        assert cold[:7] == want[:7] == warm[:7]
+        assert (want.cache, cold.cache, cold.cached, warm.cache, warm.read, warm.cached) == (
+            "none",
+            "new",
+            0,
+            None,
+            0,
+            cold.read,
+        )
+        return want
+
+    monkeypatch.setattr(sys.modules[__name__], "scan", checked)
 
 
 def stamp(age_days: float = 0.0) -> str:
@@ -204,3 +229,70 @@ class TestScan:
         rec = {"timestamp": stamp(), "message": {"content": [{"type": "tool_use"}, {"type": "tool_use"}]}}
         write(tmp_path, "n.jsonl", [json.dumps(rec)])
         assert scan(tmp_path, 1).stats == {"?": {"ok": 0, "err": 0, "unknown": 2}}
+
+
+class TestCache:
+    def test_other_subcommands_reset_the_cache(self, tmp_path: pathlib.Path) -> None:
+        write(tmp_path, "s.jsonl", pair("b1", "Bash", input={"command": "kubectl get pods"}))
+        cache = tmp_path / "c.json"
+        assert usage_scan.scan(tmp_path, 1, now=NOW, cache_path=cache).shapes == Counter({"kubectl get": 1})
+        narrow = usage_scan.scan(tmp_path, 1, now=NOW, subcommands=frozenset({"git"}), cache_path=cache)
+        assert (narrow.cache, narrow.read, narrow.shapes) == ("reset (another version)", 1, Counter({"kubectl": 1}))
+
+    def test_an_unreadable_file_is_not_cached(self, tmp_path: pathlib.Path) -> None:
+        (tmp_path / "dir.jsonl").mkdir()
+        write(tmp_path, "s.jsonl", pair("t1"))
+        cache = tmp_path / "c.json"
+        cold = usage_scan.scan(tmp_path, 1, now=NOW, cache_path=cache)
+        warm = usage_scan.scan(tmp_path, 1, now=NOW, cache_path=cache)
+        assert (cold.files, cold.read, warm.read, warm.cached) == (2, 1, 0, 1)
+        assert list(json.loads(cache.read_text(encoding="utf-8"))["files"]) == [str(tmp_path / "s.jsonl")]
+
+    def test_a_cache_built_under_one_window_replays_under_another(self, tmp_path: pathlib.Path) -> None:
+        write(tmp_path, "a.jsonl", pair("t1", at=stamp(3)) + pair("t2", "Bash", input={"command": "git log"}))
+        write(tmp_path, "b.jsonl", delta("d1", "S", ["mcp__a__b"], failed=["c"], at=stamp(8)) + pair("t1", at=stamp(3)))
+        cache = tmp_path / "c.json"
+        usage_scan.scan(tmp_path, 1, 2, now=NOW, cache_path=cache)
+        for days, tool_days in ((1, 1), (5, 5), (10, 2), (2, 10)):
+            warm = usage_scan.scan(tmp_path, days, tool_days, now=NOW, cache_path=cache)
+            assert warm.read == 0 and warm[:7] == usage_scan.scan(tmp_path, days, tool_days, now=NOW)[:7]
+
+    def test_malformed_records_outside_any_window_never_crash(self, tmp_path: pathlib.Path) -> None:
+        old = stamp(400)
+        blocks: list[object] = [
+            {"type": "tool_result", "tool_use_id": "q", "is_error": True, "content": [{"text": None}, {"text": 5}]},
+            {"type": "tool_use", "id": "n", "name": 7},
+        ]
+        lines = [
+            json.dumps({"timestamp": old, "message": {"content": blocks}}),
+            json.dumps({"timestamp": old, "message": "x"}),
+        ]
+        write(tmp_path, "m.jsonl", lines + pair("t1"))
+        assert usage_scan.scan(tmp_path, 1, now=NOW).stats == {"mcp__x__y": {"ok": 1, "err": 0, "unknown": 0}}
+
+    def test_a_failed_cache_save_keeps_the_scan(self, tmp_path: pathlib.Path) -> None:
+        (tmp_path / "p").mkdir()
+        write(tmp_path / "p", "s.jsonl", pair("t1"))
+        (tmp_path / "file").write_text("", encoding="utf-8")
+        sc = usage_scan.scan(tmp_path / "p", 1, now=NOW, cache_path=tmp_path / "file" / "c.json")
+        assert (sc.cache, sc.stats["mcp__x__y"]["ok"]) == ("save failed (FileExistsError)", 1)
+
+    def test_the_extract_is_pinned_to_the_cache_version(self, tmp_path: pathlib.Path) -> None:
+        """Changing what `extract` produces means bumping `usage_scan.CACHE_VERSION`: update both here together."""
+        recs = [
+            json.loads(x)
+            for x in delta("d1", "S", ["mcp__Srv_A__t", "Read"], failed=["c", {"name": "e"}], at="T0")
+            + pair("u1", "Bash", err=True, at="T1", input={"command": "cd /w && git status"},
+                   content="PreToolUse: BLOCKED: no x")
+            + pair("u2", "mcp__Srv_A__t", at="T2")
+        ]  # fmt: skip
+        assert (usage_scan.CACHE_VERSION, extract(recs, tmp_path / "f.jsonl")) == (
+            1,
+            [
+                ["d", "d1", "T0", "S", ["mcp__srv-a__t"], {"c": "CONNECT_TIMEOUT", "e": "?"}],
+                ["c", "u1", "T1", "Bash", "git status"],
+                ["r", "u1", "T1", True, "no x"],
+                ["c", "u2", "T2", "mcp__srv-a__t", ""],
+                ["r", "u2", "T2", False, None],
+            ],
+        )

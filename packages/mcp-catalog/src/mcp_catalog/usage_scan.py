@@ -25,6 +25,8 @@ import time
 from collections import Counter, defaultdict
 from typing import TYPE_CHECKING, Any, NamedTuple
 
+from mcp_catalog.transcript_cache import FileCache, due_files
+
 if TYPE_CHECKING:
     import pathlib
     from collections.abc import Iterable
@@ -62,6 +64,11 @@ SUBCOMMANDS = frozenset({"git", "docker", "gh", "uv", "npm", "make", "systemctl"
 _CD = re.compile(r"""^\s*cd\s+(?:'[^']*'|"[^"]*"|\S+)\s*(?:&&|;|\n)\s*""")
 _ENV = re.compile(r"^\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)+")
 _BLOCKED = re.compile(r"BLOCKED: ([^\n]{0,70})")
+#: Bump when what `extract` produces changes -- its events, or anything it calls (`command_shape`,
+#: `canonical_tool`, `SHELL_TOOLS`, `_BLOCKED`): a cached extract is replayed, never recomputed, so an
+#: unbumped change serves the old answer until each file changes. The cache also keys on `subcommands`.
+#: `test_the_extract_is_pinned_to_the_cache_version` fails until both move together.
+CACHE_VERSION = 1
 
 
 def command_shape(cmd: str, subcommands: frozenset[str] = SUBCOMMANDS) -> str:
@@ -120,7 +127,9 @@ class Scan(NamedTuple):
 
     `stats`, `shapes`, `blocked`, `files`, `sessions` and `load` are the failure window; `tools`
     (per canonical MCP tool: calls, err, last_call, last_served) is the tool window. `load` is per
-    server: sessions that tried to load it and sessions that LACKED it.
+    server: sessions that tried to load it and sessions that LACKED it. `read` and `cached` count
+    the files read and the files replayed from the cache; `cache` is the cache's note (see
+    `transcript_cache.FileCache`).
     """
 
     stats: dict[str, dict[str, int]]
@@ -130,6 +139,9 @@ class Scan(NamedTuple):
     sessions: int
     tools: dict[str, dict[str, Any]]
     load: dict[str, dict[str, Any]]
+    read: int = 0
+    cached: int = 0
+    cache: str | None = None
 
 
 class _Pass:
@@ -148,31 +160,23 @@ class _Pass:
         self.served: defaultdict[str, set[str]] = defaultdict(set)
         self.failed: defaultdict[str, dict[str, str]] = defaultdict(dict)
 
-    def delta(self, rec: dict[str, Any], att: dict[str, Any], ts: str, sid: str) -> None:
-        key = rec.get("uuid")
-        if key is not None:
-            if key in self.seen_att:
+    def delta(self, uuid: object, ts: str, sid: str, added: list[str], failed: dict[str, str]) -> None:
+        if uuid is not None:
+            if uuid in self.seen_att:
                 return
-            self.seen_att.add(key)
-        added = [canonical_tool(str(n)) for n in att.get("addedNames") or []]
+            self.seen_att.add(uuid)
         if ts >= self.tool_iso:
-            for n in (n for n in added if server_of(n)):
+            for n in added:
                 self.tools[n]["last_served"] = max(self.tools[n]["last_served"] or "", ts)
         if ts >= self.cutoff:
             self.served[sid].update(s for s in map(server_of, added) if s)
-            for fl in att.get("failedMcpServers") or []:
-                nm = fl.get("name") if isinstance(fl, dict) else fl
-                code = (fl.get("errorCode") if isinstance(fl, dict) else None) or "?"
-                if nm:
-                    self.failed[sid][canon_server(nm)] = str(code)
+            self.failed[sid].update(failed)
 
-    def use(self, b: dict[str, Any], ts: str, pending: dict[object, tuple[str, bool, bool]]) -> bool:
-        uid = b.get("id")
+    def use(self, uid: object, ts: str, name: str, shape: str, pending: dict[object, tuple[str, bool, bool]]) -> bool:
         if uid is not None:
             if uid in self.counted:
                 return False
             self.counted.add(uid)
-        name = canonical_tool(b.get("name") or "?")
         in_main, in_tool = ts >= self.cutoff, ts >= self.tool_iso and server_of(name) is not None
         if not (in_main or in_tool):
             return False
@@ -182,51 +186,86 @@ class _Pass:
             self.tools[name]["last_call"] = max(self.tools[name]["last_call"] or "", ts)
         if in_main:
             self.stats[name]["unknown"] += 1
-            if name in SHELL_TOOLS:
-                sh = command_shape((b.get("input") or {}).get("command", ""), self.subcommands)
-                if sh:
-                    self.shapes[sh] += 1
+            if shape:
+                self.shapes[shape] += 1
         return in_main
 
-    def result(self, b: dict[str, Any], pending: dict[object, tuple[str, bool, bool]]) -> None:
-        got = pending.pop(b.get("tool_use_id"), None)
+    def result(self, uid: object, err: bool, label: str | None, pending: dict[object, tuple[str, bool, bool]]) -> None:
+        got = pending.pop(uid, None)
         if not got:
             return
         name, in_main, in_tool = got
-        # `is_error` is a bool from the API and the string "True" after a bridge round-trip
-        err = bool(b.get("is_error")) and str(b.get("is_error")).lower() != "false"
         if in_tool and err:
             self.tools[name]["err"] += 1
         if not in_main:
             return
         self.stats[name]["unknown"] -= 1
         self.stats[name]["err" if err else "ok"] += 1
-        txt = b.get("content")
-        if isinstance(txt, list):  # a string in older transcripts, a list of blocks in newer ones
-            txt = " ".join(x.get("text", "") for x in txt if isinstance(x, dict))
-        if err and isinstance(txt, str) and "PreToolUse" in txt:
-            m = _BLOCKED.search(txt)
-            self.blocked[m.group(1).strip() if m else "unlabelled"] += 1
+        if err and label is not None:
+            self.blocked[label] += 1
 
-    def read(self, path: pathlib.Path) -> bool:
-        """Count one transcript; True when it holds a tool call in the failure window (a session)."""
+    def replay(self, events: list[list[Any]]) -> bool:
+        """Count one transcript's `extract`; True when it holds a tool call in the failure window (a session)."""
         used = False
         pending: dict[object, tuple[str, bool, bool]] = {}
-        for rec in _records(path):
-            ts = str(rec["timestamp"])
-            if ts < self.horizon:
+        for ev in events:
+            if ev[2] < self.horizon:
                 continue
-            att = rec.get("attachment")
-            if isinstance(att, dict) and att.get("type") == "deferred_tools_delta":
-                self.delta(rec, att, ts, str(rec.get("sessionId") or path))
-                continue
-            content = (rec.get("message") or {}).get("content")
-            for b in content if isinstance(content, list) else []:
-                if isinstance(b, dict) and b.get("type") == "tool_use":
-                    used = self.use(b, ts, pending) or used
-                elif isinstance(b, dict) and b.get("type") == "tool_result":
-                    self.result(b, pending)
+            if ev[0] == "d":
+                self.delta(ev[1], ev[2], ev[3], ev[4], ev[5])
+            elif ev[0] == "c":
+                used = self.use(ev[1], ev[2], ev[3], ev[4], pending) or used
+            else:
+                self.result(ev[1], ev[3], ev[4], pending)
         return used
+
+
+def _blocked_label(b: dict[str, Any]) -> str | None:
+    """The hook label of a failed result that a PreToolUse hook refused, else None."""
+    txt = b.get("content")
+    if isinstance(txt, list):  # a string in older transcripts, a list of blocks in newer ones
+        txt = " ".join(t for x in txt if isinstance(x, dict) and isinstance(t := x.get("text"), str))
+    if not (isinstance(txt, str) and "PreToolUse" in txt):
+        return None
+    m = _BLOCKED.search(txt)
+    return m.group(1).strip() if m else "unlabelled"
+
+
+def extract(
+    records: Iterable[dict[str, Any]], path: pathlib.Path, subcommands: frozenset[str] = SUBCOMMANDS
+) -> list[list[Any]]:
+    """A transcript's tool events in file order, window-free -- what `_Pass.replay` counts and the cache keeps.
+
+    `["d", uuid, ts, session, served mcp tools, {server: error code}]` for a served-tools delta,
+    `["c", id, ts, tool, shell shape or ""]` for a call, `["r", tool_use_id, ts, is_error, hook label]`
+    for a result. Tool and server names are canonical; the shape depends on `subcommands`.
+    """
+    out: list[list[Any]] = []
+    for rec in records:
+        ts = str(rec["timestamp"])
+        att = rec.get("attachment")
+        if isinstance(att, dict) and att.get("type") == "deferred_tools_delta":
+            added = [n for n in (canonical_tool(str(x)) for x in att.get("addedNames") or []) if server_of(n)]
+            failed: dict[str, str] = {}
+            for fl in att.get("failedMcpServers") or []:
+                nm = fl.get("name") if isinstance(fl, dict) else fl
+                if nm:
+                    failed[canon_server(nm)] = str((fl.get("errorCode") if isinstance(fl, dict) else None) or "?")
+            out.append(["d", rec.get("uuid"), ts, str(rec.get("sessionId") or path), added, failed])
+            continue
+        msg = rec.get("message")
+        content = msg.get("content") if isinstance(msg, dict) else None
+        for b in content if isinstance(content, list) else []:
+            if isinstance(b, dict) and b.get("type") == "tool_use":
+                name = canonical_tool(str(b.get("name") or "?"))
+                inp = b.get("input")
+                cmd = inp.get("command") if isinstance(inp, dict) and name in SHELL_TOOLS else None
+                out.append(["c", b.get("id"), ts, name, command_shape(str(cmd), subcommands) if cmd else ""])
+            elif isinstance(b, dict) and b.get("type") == "tool_result":
+                # `is_error` is a bool from the API and the string "True" after a bridge round-trip
+                err = bool(b.get("is_error")) and str(b.get("is_error")).lower() != "false"
+                out.append(["r", b.get("tool_use_id"), ts, err, _blocked_label(b) if err else None])
+    return out
 
 
 #: A transcript line is decoded only when it holds one of these (a tool call, its result, a served-tools delta).
@@ -248,11 +287,11 @@ def parse_records(lines: Iterable[bytes], markers: tuple[bytes, ...] = MARKERS) 
     return out
 
 
-def _records(path: pathlib.Path) -> list[dict[str, Any]]:
+def _records(path: pathlib.Path) -> list[dict[str, Any]] | None:
     try:
         fh = path.open("rb")
     except OSError:
-        return []
+        return None
     with fh:
         return parse_records(fh)
 
@@ -263,24 +302,33 @@ def scan(
     tool_days: int | None = None,
     now: float | None = None,
     subcommands: frozenset[str] = SUBCOMMANDS,
+    *,
+    cache_path: pathlib.Path | None = None,
 ) -> Scan:
-    """Read every transcript under `projects` once, newest file first (see `command_shape` for `subcommands`)."""
+    """Read every transcript under `projects` once, newest file first (see `command_shape` for `subcommands`).
+
+    With `cache_path`, each file's `extract` is kept in a `transcript_cache.FileCache` and an
+    unchanged file is replayed from it instead of read; the counts are the same either way.
+    """
     now = time.time() if now is None else now
     tool_days = days if tool_days is None else tool_days
     p = _Pass(days, tool_days, now, subcommands)
-    oldest, main_cutoff = now - max(days, tool_days) * 86400, now - days * 86400
-    found = []
-    for path in projects.rglob("*.jsonl"):
-        try:
-            mt = path.stat().st_mtime
-        except OSError:  # pragma: no cover - a file removed mid-walk
-            continue
-        if mt >= oldest:
-            found.append((mt, path))
-    files = sessions = 0
-    for mt, path in sorted(found, key=lambda x: (-x[0], str(x[1]))):
-        files += 1 if mt >= main_cutoff else 0
-        sessions += 1 if p.read(path) else 0
+    main_cutoff = now - days * 86400
+    cache = FileCache(cache_path, [CACHE_VERSION, sorted(subcommands)])
+    files = sessions = read = cached = 0
+    for path, st in due_files(projects, now - max(days, tool_days) * 86400):
+        files += 1 if st.st_mtime >= main_cutoff else 0
+        events = cache.get(path, st)
+        if events is not None:
+            cached += 1
+        else:
+            recs = _records(path)
+            events = [] if recs is None else extract(recs, path, subcommands)
+            if recs is not None:  # an unreadable file is not cached: the next run tries it again
+                read += 1
+                cache.put(path, st, events)
+        sessions += 1 if p.replay(events) else 0
+    cache.save()
     load: defaultdict[str, dict[str, Any]] = defaultdict(lambda: {"sessions": 0, "lacked": 0, "codes": Counter()})
     for sid in set(p.served) | set(p.failed):
         served, failed = p.served.get(sid, set()), p.failed.get(sid, {})
@@ -290,4 +338,6 @@ def scan(
             if srv not in served:
                 load[srv]["lacked"] += 1
                 load[srv]["codes"][code] += 1
-    return Scan(dict(p.stats), p.shapes, p.blocked, files, sessions, dict(p.tools), dict(load))
+    return Scan(
+        dict(p.stats), p.shapes, p.blocked, files, sessions, dict(p.tools), dict(load), read, cached, cache.note
+    )

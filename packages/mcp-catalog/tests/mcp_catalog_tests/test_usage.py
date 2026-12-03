@@ -243,12 +243,16 @@ class TestMain:
         )
         ws["desktop"].write_text(json.dumps({"mcpServers": {"metrics": {}}}), encoding="utf-8")
         ws["claude"].write_text(json.dumps({"mcpServers": {}}), encoding="utf-8")
-        rc, lines = self._main(ws, "--json", "--catalog", str(cat))
+        cache = ws["root"] / "usage-cache.json"
+        rc, lines = self._main(ws, "--json", "--catalog", str(cat), "--cache", str(cache))
         got = json.loads("\n".join(lines))
         assert (rc, got["catalog"]) == (EXIT_FINDINGS, "ok (2 tool(s), 2 core)")
+        assert got["scan"] == {"read": 2, "cached": 0, "cache": "new"} and cache.exists()
+        again = json.loads("\n".join(self._main(ws, "--json", "--catalog", str(cat), "--cache", str(cache))[1]))
+        assert again["scan"] == {"read": 0, "cached": 2, "cache": None}
         assert got["findings"] == ["1 core tool(s) called 0 times in 30d: files 1 -- demote them in the catalog"]
         assert list(got) == [
-            "checked_at", "window_days", "sessions", "files", "calls", "findings", "top", "repeats",
+            "checked_at", "window_days", "sessions", "files", "scan", "calls", "findings", "top", "repeats",
             "hook_blocks", "shapes", "configs", "servers", "dead_servers", "tool_window_days", "catalog",
             "core_dead", "server_coverage", "tools",
         ]  # fmt: skip
