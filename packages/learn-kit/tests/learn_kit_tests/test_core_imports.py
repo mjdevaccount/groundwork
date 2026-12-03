@@ -18,8 +18,19 @@ import pytest
 
 import learn_kit
 
-#: Modules only an extra installs (sqlalchemy arrives with optuna).
-EXTRA_VENDORS = ("sklearn", "venn_abers", "river", "optuna", "optuna_dashboard", "sksurv", "sqlalchemy", "pandas")
+#: Modules only an extra installs (sqlalchemy arrives with optuna and mlflow).
+EXTRA_VENDORS = (
+    "sklearn",
+    "venn_abers",
+    "river",
+    "optuna",
+    "optuna_dashboard",
+    "sksurv",
+    "mlflow",
+    "alembic",
+    "sqlalchemy",
+    "pandas",
+)
 
 _PROBE = """
 import importlib, json, sys

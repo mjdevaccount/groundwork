@@ -224,6 +224,13 @@ jobs:
             extras: "[all,optuna-dashboard]"
             with: ./packages/honesty-stats
             test_deps: pandas
+          # The MLflow extra at its floor (mlflow-skinny, SQLAlchemy, Alembic): the ledger and
+          # registry suite on a local SQLite store. Its tracking-server half needs the full mlflow
+          # distribution, no bound of the extra, and skips here; the locked pytest job runs it.
+          - package: learn-kit
+            extras: "[mlflow]"
+            with: ./packages/honesty-stats
+            tests: tests/learn_kit_tests/test_adapter_mlflow.py
           # The core alone, no extra: the adapter suites skip, and every core module imports and
           # loads no fitting library.
           - package: learn-kit

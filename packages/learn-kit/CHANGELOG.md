@@ -6,6 +6,39 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.4.0]
+
+### Added
+
+- `adapters.mlflow` (extra `[mlflow]`, not in `all`): `MlflowRunLedger` (one MLflow run per
+  `RunLedger.append`; the whole row is JSON in the run's tags, so `latest` reads it back from the
+  search result with no artifact store) and `MlflowModelRegistry` (a registered model per name, a
+  model version per `register`, aliases as MLflow aliases), against a tracking server or a local
+  `sqlite:///` store. Neither raises: MLflow refusing a value is a `request_fault`, anything else
+  (a server down included) is `unavailable`. `NAMESPACE` (`learn_kit`) prefixes every tag, the
+  backing run's artifact path and the default registry experiment; `namespace=` reads and writes a
+  store under another prefix, and one that cannot prefix an MLflow tag key raises `ValueError`.
+  The extra is `mlflow-skinny`, SQLAlchemy and Alembic (MLflow 3 opens a local store through
+  them). MLflow's own tracking and registry are what it drives; the adapter adds only the mapping
+  of the two ports onto them.
+
+### Changed
+
+- honesty-stats is required at 0.5.0 (was 0.3.0): the release this package's suite runs against in
+  the workspace, so a pip install gets the same honesty-stats code as the tests (the workspace's
+  `test_internal_deps.py` refuses a release naming an older tag).
+
+The adapter arrives from llm-ports 1.62.0 (`llm_ports.adapters.mlflow`), unchanged in behaviour,
+with its suite: every check runs against a real `mlflow server` and a SQLite store, including the
+run-ledger and model-registry contracts (`tests/learn_kit_tests/_store_contract.py`, the same
+checks llm-ports' `testing.conformance` runs, held against this package's own stores too). Its
+tags read `learn_kit.*` here and `llm_ports.*` there; llm-ports' copy becomes a re-export of this
+one with `namespace="llm_ports"`, so a store it wrote stays readable.
+
+One test there never fired: its "another writer created the experiment first" case found the
+experiment on the first look, so the race branch went unrun. It is rewritten here to miss once,
+then read the other writer's experiment.
+
 ## [0.3.0]
 
 ### Added
