@@ -28,6 +28,8 @@ dev = [
     "mcp-catalog",
     "aiosqlite>=0.21",
     "asyncpg>=0.30",
+    # platform-kit queue.pgmq: its suite installs pgmq SQL-only from the script this client ships.
+    "pgmq>=1.1.5",
     "httpx2",
     "import-linter>=2.5",  # content-data's contract-firing test runs it
     "packaging>=24",

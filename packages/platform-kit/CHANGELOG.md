@@ -6,6 +6,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.25.0]
+
+### Added
+
+- `queue.pgmq` (`[sql]`): pgmq's message operations and every queue's health, on the caller's
+  session. Nothing commits, so a handler that acks one stage and sends the next on one session gets
+  the transactional outbox. No LISTEN/NOTIFY and no prepared statements of its own: it works behind
+  a transaction-pooling proxy. Queue names are arguments; the library creates and names none.
+  - `PgmqQueue`: `send`, `send_delayed`, `read` (`msg_id`, `read_ct`, `message`), `delete`,
+    `archive`, `set_vt`, `depth`. Every overloaded bind is cast (`send`'s delay and `set_vt`'s
+    timeout are integer-or-timestamptz overloads: an uncast bind is `AmbiguousFunctionError`). A
+    `depth` that answers no row raises `LookupError`, never 0.
+  - `queue_metrics()`: one row per queue from `pgmq.metrics_all()` in one round trip, so a queue
+    is tracked the moment it exists. pgmq keeps no dead-letter count; with `dead_letter_fn` named,
+    each row carries the archives inside `dead_letter_window` (default 48h), else `dead_letter` is
+    None. `QueueMetrics` is frozen.
+  - `dead_letter_ddl(name, security_definer=)`: that counter function. It loops
+    `pgmq.list_queues()`, so a queue created later is counted with no new grant.
+- The `pgmq` client is a DEV dependency only: the suite installs pgmq SQL-only from the script it
+  ships. It is not the runtime client: constructing one reads connection settings from the
+  environment and it owns its own engine, where this module takes the caller's session.
+
 ## [0.24.0]
 
 ### Added
