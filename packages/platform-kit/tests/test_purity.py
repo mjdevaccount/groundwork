@@ -63,6 +63,7 @@ MODULE_EXTRA: dict[str, str] = {
     "jobs/queue/client": "sql",
     "jobs/queue/worker": "sql",
     "jobs/queue/background": "sql",
+    "queue/pgmq": "sql",
     "sqlkit/migrations/ledger_store": "sql",
     "sqlkit/migrations/catalog_store": "sql",
     "config/": "config",
