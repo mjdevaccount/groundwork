@@ -6,6 +6,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.2.1]
+
+### Fixed
+
+- `select.not_found` counted names the search DID return: it was computed from the stored query,
+  which is cut at `QUERY_CAP` (200 chars) mid-name, and the stored match list, cut at `MATCH_CAP`.
+  On live transcripts 182 loads hit the cap and most of the column was those fragments (`mcp__`
+  x32). Each `select:` event now carries its own `not_found`, computed from the full query and
+  match list before either is capped; `CACHE_VERSION` is 2, so a 0.2.0 cache is discarded.
+
+### Changed
+
+- `requested` moved from `toolsearch` to `toolsearch_scan` (no consumer outside the package).
+
 ## [0.2.0]
 
 ### Added
