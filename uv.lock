@@ -2067,11 +2067,10 @@ wheels = [
 
 [[package]]
 name = "market-ports"
-version = "0.18.0"
+version = "0.19.0"
 source = { editable = "packages/market-ports" }
 dependencies = [
     { name = "httpx" },
-    { name = "pluggy" },
     { name = "primitives-kit" },
     { name = "pydantic" },
     { name = "pyrate-limiter" },
@@ -2114,7 +2113,6 @@ requires-dist = [
     { name = "market-ports", extras = ["cache", "ws", "yfinance", "ssga", "atlantafed", "calendars"], marker = "extra == 'all'", editable = "packages/market-ports" },
     { name = "openpyxl", marker = "extra == 'atlantafed'", specifier = ">=3.1.5" },
     { name = "openpyxl", marker = "extra == 'ssga'", specifier = ">=3.1.5" },
-    { name = "pluggy", specifier = ">=1.7" },
     { name = "primitives-kit", editable = "packages/primitives-kit" },
     { name = "pydantic", specifier = ">=2.14" },
     { name = "pyrate-limiter", specifier = ">=4.5" },

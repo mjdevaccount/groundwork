@@ -6,6 +6,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.19.0]
+
+### Changed
+
+- **Breaking:** `registry` discovers nothing. The package's adapters are a built-in roster
+  (`registry.BUILTINS`: `tradier`, `yfinance`, `fred`, `cboe`, `ssga`, `forexfactory`,
+  `atlantafed`, in that load order), and `load_registry(plugins=[(name, plugin)])` takes the
+  caller's own plugins after it. A provider from another distribution is imported by the host and
+  handed in; nothing is read from an installed entry-point group. The `register_providers(register)`
+  idiom is unchanged, and `hookimpl` is kept as a marker that returns the function unchanged.
+- **Breaking:** `PluginLoadError(detail, *, plugin, stage, group="market_ports")` names the group,
+  the plugin and the stage (`PluginStage`: `import`, `register`, `hook`, `duplicate`, `pin`,
+  `pending`). The pin selects from the roster; a name the roster does not hold raises at `pin`.
+- `Registry.origin`: each loaded plugin's origin (`builtin` or `caller`); every load logs
+  `plugins_loaded` at INFO on the `market_ports.registry` logger.
+
+### Removed
+
+- The `market_ports` entry-point group (the package no longer registers its adapters through it),
+  `registry.ENTRY_POINT_GROUP`, `ProviderSpec`, `hookspec`, `load_registry(use_entry_points=)`, and
+  the `pluggy` dependency.
+
 ## [0.18.0]
 
 ### Added

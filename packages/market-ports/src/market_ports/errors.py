@@ -25,6 +25,7 @@ __all__ = [
     "MissingCredential",
     "PaginationDrift",
     "PluginLoadError",
+    "PluginStage",
     "ProviderMisconfigured",
     "RateLimited",
     "StreamError",
@@ -153,8 +154,24 @@ class BudgetUnavailable(BudgetError, primitives_kit.BudgetUnavailable):
     """
 
 
+#: Where a plugin failed to load (`PluginLoadError.stage`).
+PluginStage = Literal["import", "register", "hook", "duplicate", "pin", "pending"]
+
+
 class PluginLoadError(MarketPortsError, ImportError):
-    """A provider plugin failed to load, or a pinned plugin is not installed."""
+    """A provider plugin failed to load, or a pinned plugin is not in the roster.
+
+    Attributes:
+        group: the registry's name (`market_ports`).
+        plugin: the plugin's name (comma-joined for several pinned names that are missing).
+        stage: where it failed: `import`, `register`, `hook`, `duplicate`, `pin` or `pending`.
+    """
+
+    def __init__(self, detail: str, *, plugin: str, stage: PluginStage, group: str = "market_ports") -> None:
+        super().__init__(f"plugin {plugin!r} in group {group!r} failed at {stage}: {detail}", name=plugin)
+        self.group: str = group
+        self.plugin: str = plugin
+        self.stage: PluginStage = stage
 
 
 class StreamError(MarketPortsError):

@@ -16,7 +16,7 @@ own, so a fix to one package moves only the projects that pin it.
 | [`primitives-kit`](packages/primitives-kit) | Shared contracts with no behaviour of their own: a rate-budget protocol, its error tree, a vendor quota reading. | 0.1.0 | 3.12+ | none |
 | [`pack-contracts`](packages/pack-contracts) | What a plugin pack is written against: a manifest read without importing the pack, pluggy hookspecs, a ledger that enforces the versioning rule. | 0.2.1 | 3.12+ | none |
 | [`platform-kit`](packages/platform-kit) | A service platform: typed config, one notification path, a watchdog plane, a strict plugin loader, a FastAPI composition root, a Postgres rate budget, ingest lanes with a freshness verdict, a daemon run-loop kit, a job-engine port with a Windmill adapter, OpenTelemetry tracing with a per-trace span budget, a counted outbound HTTP client and a guarded fetch of an untrusted image URL, gauge and counter readings for a store many processes write, an ntfy push transport with its spool file contract, an identity and permission model with route-declared policy, a shadow-to-enforce readiness check and user administration, and the async daemon loops (a cadence loop, a wake-coalescing loop, reconnecting LISTEN and NATS wake wires, a compute-once shared producer cache), and an event-loop lag sampler that names what held the loop. | 0.23.0 | 3.11+ | primitives-kit (`sql`), pack-contracts (`packs`) |
-| [`market-ports`](packages/market-ports) | Typed market-data ports: frozen rows, capability-mapped providers, fallback chains that report which tier answered, retries and rate budgets, public-vendor adapters, and stdlib bar analytics (forward outcome labels, VWAP) and calendar flags. | 0.18.0 | 3.12+ | primitives-kit |
+| [`market-ports`](packages/market-ports) | Typed market-data ports: frozen rows, capability-mapped providers, fallback chains that report which tier answered, retries and rate budgets, public-vendor adapters, and stdlib bar analytics (forward outcome labels, VWAP) and calendar flags. | 0.19.0 | 3.12+ | primitives-kit |
 | [`content-data`](packages/content-data) | A content-source registry declared as data and validated against plugin-registered kinds, with a versioned content contract, prompt-pack pins and a conformance kit. | 0.19.0 | 3.12+ | platform-kit, pack-contracts (through platform-kit's `packs`) |
 | [`honesty-stats`](packages/honesty-stats) | Statistics that keep an evaluation honest: deflated Sharpe ratios, the probability of overfitting, purged cross-validation, conformal intervals, proper forecast scores, false-discovery control, effective counts under dependence, SPA, StepM and the Model Confidence Set, sequential tests, two-proportion lifts, group separation, hit rates over a luck baseline, an alpha-investing error budget and fixed verdict ladders. | 0.5.0 | 3.12+ | none |
 | [`learn-kit`](packages/learn-kit) | The fit side of evaluation: a gate, a run ledger and a loop runner for learning loops, earned weights, lifecycle rules (health, retirement, rotation), a test fingerprint, a discrete-time hazard, hierarchical shrinkage, probability calibrators, forecast combiners. | 0.3.0 | 3.12+ | honesty-stats |
@@ -82,9 +82,10 @@ Each package README opens with an example of its own.
   extra's library.
 - **Typed.** Every package ships `py.typed`. CI runs `mypy --strict` and
   `pyright --verifytypes` on every package's public surface.
-- **Extensible through ports.** Market-data providers, content-source kinds and packs are
-  discovered through entry points with pluggy. A plugin that fails to load raises; it is never
-  skipped silently.
+- **Extensible through ports, one plugin engine.** Code from another distribution arrives as a
+  pack, loaded by platform-kit's `plugins`/`packs` (pluggy); a library takes its contributions as
+  built-ins its host hands over (market-ports' provider roster). A plugin that fails to load
+  raises; it is never skipped silently.
 - **Unknown is `None`, never `0`.** Datetimes carry a timezone. Value types are frozen.
 - **No consumer knowledge.** No package names an application, host, schema or environment variable
   of the code that uses it; configuration is passed in. `tests/test_no_consumer_knowledge.py` scans
