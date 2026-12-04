@@ -306,9 +306,14 @@ jobs:
             "pytest>=9.2" "pytest-asyncio>=1.4" aiosqlite asyncpg httpx2 pyyaml
       - run: uv pip list
       - name: pytest
+        # This leg resolves fresh, so it meets the newest fastapi, whose own telemetry module imports
+        # `opentelemetry._logs` -- deprecated in opentelemetry 1.46.0 (2026-12-04). That warning is
+        # raised inside fastapi's import, never by platform-kit, so it is ignored here by its exact
+        # text; `filterwarnings = ["error"]` still fails every other warning.
         run: |
           .venv/bin/python -c 'import sys; assert sys.version_info[:2] == (3, 11), sys.version'
           .venv/bin/python -m pytest -q -p no:cacheprovider packages/platform-kit/tests \
+            -W "ignore:The opentelemetry._logs module is deprecated:DeprecationWarning" \
             --ignore=packages/platform-kit/tests/test_budget.py \
             --ignore=packages/platform-kit/tests/test_budget_edges.py \
             --ignore=packages/platform-kit/tests/test_budget_hardening.py \
