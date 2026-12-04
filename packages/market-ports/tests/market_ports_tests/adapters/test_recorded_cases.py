@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 
 from market_ports import Capability, Fetcher
-from market_ports.adapters import atlantafed, cboe, forexfactory, fred, ssga, tradier, yahoo
+from market_ports.adapters import atlantafed, cboe, financedatabase, forexfactory, fred, ssga, tradier, yahoo
 from market_ports.testing import ContractCase, check_case, load_cases
 
 HERE = Path(__file__).parent
@@ -38,6 +38,7 @@ SUITES: list[tuple[str, Fetcher[Any, Any], int]] = [
     ("ssga/cases/holdings.json", ssga.SSGA.fetcher(Capability.INDEX_WEIGHTS), 6),
     ("forexfactory/cases/calendar.json", forexfactory.FOREXFACTORY.fetcher(Capability.ECON_CALENDAR), 3),
     ("atlantafed/cases/rates.json", atlantafed.ATLANTAFED.fetcher(Capability.RATE_PROBABILITIES), 7),
+    ("financedatabase/cases/instruments.json", financedatabase.FINANCEDATABASE.fetcher(Capability.INSTRUMENTS), 4),
     ("tradier/cases/quotes.json", tradier.TRADIER.fetcher(Capability.QUOTES), 7),
     ("tradier/cases/expirations.json", tradier.TRADIER.fetcher(Capability.OPTION_EXPIRATIONS), 4),
     ("tradier/cases/chain.json", tradier.TRADIER.fetcher(Capability.OPTION_CHAIN), 8),
@@ -72,6 +73,7 @@ def test_every_registered_capability_has_recorded_cases() -> None:
         ssga.SSGA,
         forexfactory.FOREXFACTORY,
         atlantafed.ATLANTAFED,
+        financedatabase.FINANCEDATABASE,
         tradier.TRADIER,
     )
     for p in providers:

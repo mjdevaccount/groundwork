@@ -138,6 +138,25 @@ def test_instrument_option_terms_all_or_none() -> None:
         Instrument(symbol="X", vendor_symbol="X", asset_class=AssetClass.EQUITY, strike=Decimal("1"), **BASE)
 
 
+def test_instrument_reference_data_is_optional_text() -> None:
+    bare = Instrument(symbol="AAA", vendor_symbol="AAA", asset_class=AssetClass.EQUITY, **BASE)
+    assert bare.sector is None and bare.market_cap_class is None and bare.summary is None
+    fund = Instrument(
+        symbol="FFF", vendor_symbol="FFF", asset_class=AssetClass.FUND, category="Large Cap", family="Sponsor", **BASE
+    )
+    assert (fund.category, fund.family, fund.industry) == ("Large Cap", "Sponsor", None)
+    with pytest.raises(ValidationError, match="Extra inputs"):
+        Instrument(symbol="AAA", vendor_symbol="AAA", asset_class=AssetClass.EQUITY, zipcode="1", **BASE)  # type: ignore[call-arg]
+
+
+def test_a_symbol_may_carry_an_equals_sign() -> None:
+    from market_ports.queries import InstrumentsQuery
+
+    assert InstrumentsQuery(symbols=["eurusd=x"]).symbols == ("EURUSD=X",)
+    with pytest.raises(ValidationError):
+        InstrumentsQuery(symbols=["=X"])
+
+
 def test_trade_and_expiration_rows() -> None:
     t = Trade(symbol="AAA", vendor_symbol="AAA", price=Decimal("1.5"), size=10, sequence=7, cancel=True, **BASE)
     assert t.cancel and not t.correction and t.sequence == 7

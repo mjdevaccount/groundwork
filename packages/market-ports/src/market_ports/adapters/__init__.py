@@ -9,8 +9,9 @@
 | `ssga` | `ssga` | `FUND_HOLDINGS` | `ssga` |
 | `forexfactory` | `forexfactory` | `ECONOMIC_CALENDAR` | none |
 | `atlantafed` | `atlantafed` | `RATE_PROBABILITIES` (the probability-tracker history workbook) | `atlantafed` |
+| `financedatabase` | `financedatabase` | `INSTRUMENTS` (reference definitions, six asset classes) | `reference` |
 
-A vendor library (yfinance, openpyxl, websockets) is imported when its adapter first uses it, never
+A vendor library (yfinance, openpyxl, websockets, financedatabase) is imported when its adapter first uses it, never
 at import time, so the registry loads every plugin on a core-only install and a missing extra
 surfaces as an `ImportError` naming the extra.
 """

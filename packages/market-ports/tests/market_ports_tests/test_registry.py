@@ -18,7 +18,7 @@ from market_ports.registry import BUILTINS, hookimpl, load_registry
 from market_ports_tests.toy import adapter as toy
 
 #: The roster, by name and in load order. An adapter dropped from (or added to) the roster fails here.
-ROSTER = ("tradier", "yfinance", "fred", "cboe", "ssga", "forexfactory", "atlantafed")
+ROSTER = ("tradier", "yfinance", "fred", "cboe", "ssga", "forexfactory", "atlantafed", "financedatabase")
 
 
 def _plugin(*providers: Provider) -> types.SimpleNamespace:

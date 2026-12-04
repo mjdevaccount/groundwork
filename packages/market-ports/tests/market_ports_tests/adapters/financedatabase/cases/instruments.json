@@ -1,0 +1,270 @@
+{
+  "cases": [
+    {
+      "name": "one symbol per asset class, and one no class lists",
+      "params": {
+        "symbols": [
+          "AAPL",
+          "VTI",
+          "^GSPC",
+          "VFIAX",
+          "EURUSD=X",
+          "BTC-USD",
+          "ZZZQQ"
+        ]
+      },
+      "received_at": "2026-12-03T23:00:00Z",
+      "source": "recorded",
+      "payload": {
+        "library_version": "2.5.2",
+        "symbols": [
+          {
+            "symbol": "AAPL",
+            "asset_class": "equities",
+            "row": {
+              "name": "Apple Inc.",
+              "exchange": "NMS",
+              "currency": "USD",
+              "country": "United States",
+              "state": "CA",
+              "city": "Cupertino",
+              "sector": "Information Technology",
+              "industry_group": "Hardware & Electronics",
+              "industry": "Computers & Hardware",
+              "market": "NASDAQ Global Select",
+              "market_cap": "Mega Cap",
+              "isin": "US0378331005",
+              "website": "http://www.apple.com",
+              "summary": "Apple Inc. designs, manufactures, and markets smartphones, personal computers, tablets, wearables, and accessories worldwide. It also sells various related services. The company offers iPhone, a line of smartphones; Mac, a line of personal computers; iPad, a line of multi-purpose tablets; and wearables, home, and accessories comprising AirPods, Apple TV, Apple Watch, Beats products, HomePod, iPod touch, and other Apple-branded and third-party accessories. It also provides AppleCare support services; cloud services store services; and operates various platforms, including the App Store, that allow customers to discover and download applications and digital content, such as books, music, video, games, and podcasts. In addition, the company offers various services, such as Apple Arcade, a game subscription service; Apple Music, which offers users a curated listening experience with on-demand radio stations; Apple News+, a subscription news and magazine service; Apple TV+, which offers exclusive original content; Apple Card, a co-branded credit card; and Apple Pay, a cashless payment service, as well as licenses its intellectual property. The company serves consumers, and small and mid-sized businesses; and the education, enterprise, and government markets. It sells and delivers third-party applications for its products through the App Store. The company also sells its products through its retail and online stores, and direct sales force; and third-party cellular network carriers, wholesalers, retailers, and resellers. Apple Inc. was founded in 1977 and is headquartered in Cupertino, California."
+            }
+          },
+          {
+            "symbol": "VTI",
+            "asset_class": "etfs",
+            "row": {
+              "name": "Vanguard Total Stock Market Index Fund ETF Shares",
+              "exchange": "PCX",
+              "currency": "USD",
+              "category_group": "Equities",
+              "category": "Developed Markets",
+              "family": "Vanguard Asset Management",
+              "isin": "US9229087690",
+              "summary": "The investment seeks to track the performance of the CRSP US Total Market Index that measures the investment return of the overall stock market.\n The fund employs an indexing investment approach designed to track the performance of the index, which represents approximately 100% of the investable U.S. stock market and includes large-, mid-, small-, and micro-cap stocks regularly traded on the New York Stock Exchange and Nasdaq. It invests by sampling the index, meaning that it holds a broadly diversified collection of securities that, in the aggregate, approximates the full index in terms of key characteristics."
+            }
+          },
+          {
+            "symbol": "^GSPC",
+            "asset_class": "indices",
+            "row": {
+              "name": "S&P 500",
+              "exchange": "SNP",
+              "currency": "USD",
+              "category_group": "Equities",
+              "category": "Large Cap",
+              "summary": "The S&P 500 Index is a market-capitalization-weighted index of the 500 largest publicly traded companies in the U.S. It is widely used as a benchmark for the overall performance of the U.S. stock market. The index reflects the market value of these 500 leading companies."
+            }
+          },
+          {
+            "symbol": "VFIAX",
+            "asset_class": "funds",
+            "row": {
+              "name": "Vanguard 500 Index Fund Admiral Shares",
+              "exchange": "NAS",
+              "currency": "USD",
+              "category_group": "Equities",
+              "category": "Large Cap",
+              "family": "Vanguard Asset Management",
+              "summary": "The Vanguard 500 Index Fund Admiral Shares seeks to track the investment performance of the Standard & Poor's 500 Index, a widely recognized benchmark of U.S. large-cap stocks. The fund employs a passively managed, full-replication approach, holding all or substantially all of the stocks in the index. Vanguard, headquartered in Malvern, Pennsylvania, manages this fund, providing investors with low-cost exposure to the U.S. large-cap equity market."
+            }
+          },
+          {
+            "symbol": "EURUSD=X",
+            "asset_class": "currencies",
+            "row": {
+              "name": "EUR/USD",
+              "exchange": "CCY",
+              "summary": "The EUR/USD exchange rate represents the value of the Euro against the US Dollar, reflecting the relative economic performance and monetary policies of the Eurozone and United States. Currency exchange rates are influenced by factors such as interest rates, inflation, and geopolitical events."
+            }
+          },
+          {
+            "symbol": "BTC-USD",
+            "asset_class": "cryptos",
+            "row": {
+              "name": "Bitcoin USD",
+              "exchange": "CCC",
+              "currency": "USD",
+              "website": "https://bitcoin.org/",
+              "summary": "Bitcoin (BTC) is a cryptocurrency. Users are able to generate BTC through the process of mining."
+            }
+          },
+          {
+            "symbol": "ZZZQQ"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "symbol": "AAPL",
+          "vendor_symbol": "AAPL",
+          "asset_class": "equity",
+          "description": "Apple Inc.",
+          "exchange": "NMS",
+          "currency": "USD",
+          "country": "United States",
+          "state": "CA",
+          "city": "Cupertino",
+          "sector": "Information Technology",
+          "industry_group": "Hardware & Electronics",
+          "industry": "Computers & Hardware",
+          "market": "NASDAQ Global Select",
+          "market_cap_class": "Mega Cap",
+          "isin": "US0378331005",
+          "website": "http://www.apple.com",
+          "summary": "Apple Inc. designs, manufactures, and markets smartphones, personal computers, tablets, wearables, and accessories worldwide. It also sells various related services. The company offers iPhone, a line of smartphones; Mac, a line of personal computers; iPad, a line of multi-purpose tablets; and wearables, home, and accessories comprising AirPods, Apple TV, Apple Watch, Beats products, HomePod, iPod touch, and other Apple-branded and third-party accessories. It also provides AppleCare support services; cloud services store services; and operates various platforms, including the App Store, that allow customers to discover and download applications and digital content, such as books, music, video, games, and podcasts. In addition, the company offers various services, such as Apple Arcade, a game subscription service; Apple Music, which offers users a curated listening experience with on-demand radio stations; Apple News+, a subscription news and magazine service; Apple TV+, which offers exclusive original content; Apple Card, a co-branded credit card; and Apple Pay, a cashless payment service, as well as licenses its intellectual property. The company serves consumers, and small and mid-sized businesses; and the education, enterprise, and government markets. It sells and delivers third-party applications for its products through the App Store. The company also sells its products through its retail and online stores, and direct sales force; and third-party cellular network carriers, wholesalers, retailers, and resellers. Apple Inc. was founded in 1977 and is headquartered in Cupertino, California."
+        },
+        {
+          "symbol": "VTI",
+          "vendor_symbol": "VTI",
+          "asset_class": "etf",
+          "description": "Vanguard Total Stock Market Index Fund ETF Shares",
+          "exchange": "PCX",
+          "currency": "USD",
+          "category_group": "Equities",
+          "category": "Developed Markets",
+          "family": "Vanguard Asset Management",
+          "isin": "US9229087690",
+          "summary": "The investment seeks to track the performance of the CRSP US Total Market Index that measures the investment return of the overall stock market.\n The fund employs an indexing investment approach designed to track the performance of the index, which represents approximately 100% of the investable U.S. stock market and includes large-, mid-, small-, and micro-cap stocks regularly traded on the New York Stock Exchange and Nasdaq. It invests by sampling the index, meaning that it holds a broadly diversified collection of securities that, in the aggregate, approximates the full index in terms of key characteristics."
+        },
+        {
+          "symbol": "^GSPC",
+          "vendor_symbol": "^GSPC",
+          "asset_class": "index",
+          "description": "S&P 500",
+          "exchange": "SNP",
+          "currency": "USD",
+          "category_group": "Equities",
+          "category": "Large Cap",
+          "summary": "The S&P 500 Index is a market-capitalization-weighted index of the 500 largest publicly traded companies in the U.S. It is widely used as a benchmark for the overall performance of the U.S. stock market. The index reflects the market value of these 500 leading companies."
+        },
+        {
+          "symbol": "VFIAX",
+          "vendor_symbol": "VFIAX",
+          "asset_class": "fund",
+          "description": "Vanguard 500 Index Fund Admiral Shares",
+          "exchange": "NAS",
+          "currency": "USD",
+          "category_group": "Equities",
+          "category": "Large Cap",
+          "family": "Vanguard Asset Management",
+          "summary": "The Vanguard 500 Index Fund Admiral Shares seeks to track the investment performance of the Standard & Poor's 500 Index, a widely recognized benchmark of U.S. large-cap stocks. The fund employs a passively managed, full-replication approach, holding all or substantially all of the stocks in the index. Vanguard, headquartered in Malvern, Pennsylvania, manages this fund, providing investors with low-cost exposure to the U.S. large-cap equity market."
+        },
+        {
+          "symbol": "EURUSD=X",
+          "vendor_symbol": "EURUSD=X",
+          "asset_class": "fx",
+          "description": "EUR/USD",
+          "exchange": "CCY",
+          "summary": "The EUR/USD exchange rate represents the value of the Euro against the US Dollar, reflecting the relative economic performance and monetary policies of the Eurozone and United States. Currency exchange rates are influenced by factors such as interest rates, inflation, and geopolitical events."
+        },
+        {
+          "symbol": "BTC-USD",
+          "vendor_symbol": "BTC-USD",
+          "asset_class": "crypto",
+          "description": "Bitcoin USD",
+          "exchange": "CCC",
+          "currency": "USD",
+          "website": "https://bitcoin.org/",
+          "summary": "Bitcoin (BTC) is a cryptocurrency. Users are able to generate BTC through the process of mining."
+        },
+        {
+          "symbol": "ZZZQQ",
+          "vendor_symbol": "ZZZQQ",
+          "state": "not_found",
+          "detail": "financedatabase lists it in none of equities, etfs, indices, funds, currencies, cryptos"
+        }
+      ],
+      "expect_dropped": {},
+      "why": "financedatabase 2.5.2, recorded through the fetcher's own lookup"
+    },
+    {
+      "name": "blank and spelled-out missing cells are None; unmapped columns ignored",
+      "params": {
+        "symbols": [
+          "AAA"
+        ]
+      },
+      "received_at": "2026-12-03T23:00:00Z",
+      "source": "recorded",
+      "payload": {
+        "library_version": "2.5.2",
+        "symbols": [
+          {
+            "symbol": "AAA",
+            "asset_class": "equities",
+            "row": {
+              "name": "  Aaa Corp ",
+              "sector": "nan",
+              "industry": "",
+              "country": null,
+              "currency": "None",
+              "zipcode": "12345"
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "symbol": "AAA",
+          "vendor_symbol": "AAA",
+          "asset_class": "equity",
+          "description": "Aaa Corp"
+        }
+      ],
+      "expect_dropped": {}
+    },
+    {
+      "name": "drift: a class the adapter does not know",
+      "params": {
+        "symbols": [
+          "AAA"
+        ]
+      },
+      "received_at": "2026-12-03T23:00:00Z",
+      "source": "recorded",
+      "payload": {
+        "library_version": "2.5.2",
+        "symbols": [
+          {
+            "symbol": "AAA",
+            "asset_class": "bonds",
+            "row": {
+              "name": "  Aaa Corp ",
+              "sector": "nan",
+              "industry": "",
+              "country": null,
+              "currency": "None",
+              "zipcode": "12345"
+            }
+          }
+        ]
+      },
+      "expect_violation": "not a FinanceDatabase class",
+      "expect_dropped": {}
+    },
+    {
+      "name": "drift: no symbols list",
+      "params": {
+        "symbols": [
+          "AAA"
+        ]
+      },
+      "received_at": "2026-12-03T23:00:00Z",
+      "source": "recorded",
+      "payload": {
+        "library_version": "2.5.2"
+      },
+      "expect_violation": "no symbols list",
+      "expect_dropped": {}
+    }
+  ]
+}
