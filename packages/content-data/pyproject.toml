@@ -1,11 +1,11 @@
 [project]
 name = "content-data"
-version = "1.0.0"
-description = "A content-source registry as data: content.yaml validated against built-in and pack-contributed kinds, prompt-pack pins with one fingerprint, a conformance kit a domain runs over its own registry, a Gmail source, embed-result helpers and a session-bound SQL repository base."
+version = "1.1.0"
+description = "A content-source registry as data: content.yaml validated against built-in and pack-contributed kinds, prompt-pack pins with one fingerprint, a conformance kit a domain runs over its own registry, a Gmail source, a Telegram channel reader, embed-result helpers and a session-bound SQL repository base."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"
-keywords = ["content", "ingest", "registry", "rag", "gmail", "pydantic"]
+keywords = ["content", "ingest", "registry", "rag", "gmail", "telegram", "pydantic"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Framework :: Pydantic :: 2",
@@ -28,7 +28,7 @@ dependencies = [
     # The lane core (`platform_kit.lanes`), `PluginLoadError` (`plugins`, which imports pluggy) and
     # `packs`, which brings pack-contracts, whose rule versions the content contract
     # (`content_data.contract`).
-    "platform-kit[packs,plugins] @ git+https://github.com/mjdevaccount/groundwork@platform-kit-v0.23.0#subdirectory=packages/platform-kit",
+    "platform-kit[packs,plugins] @ git+https://github.com/mjdevaccount/groundwork@platform-kit-v0.31.0#subdirectory=packages/platform-kit",
     # Content items and data classes, prompt packs, the Embedder port.
     "llm-ports>=1.26.0",
 ]
@@ -49,9 +49,11 @@ gmail = [
     "tenacity>=9.0",
     "structlog>=24.4",
 ]
+# The Telegram channel reader (`sources.telegram`): Telethon, the asyncio MTProto client.
+telegram = ["telethon>=1.46.0"]
 # A pack's golden-set grader and agent.yaml snapshot (`registry.packs`, imported inside functions).
 evals = ["pydantic-evals>=2.67", "pydantic-ai-slim>=2.67"]
-all = ["content-data[db,gmail,evals]"]
+all = ["content-data[db,gmail,telegram,evals]"]
 
 [build-system]
 requires = ["hatchling>=1.27"]
