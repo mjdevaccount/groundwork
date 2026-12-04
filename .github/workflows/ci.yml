@@ -10,6 +10,7 @@
 #   build        an sdist + wheel per package, `twine check --strict`
 #   test         the one required check: green only when every job above is
 #   dependency-review   a PR adding a vulnerable dependency is red (via `test`)
+#   unlocked-installs   a PR adding an install that does not resolve from a lock is red (via `test`)
 #   gitleaks / dup-code / doc-refs   ci-kit's reusable workflows
 #
 # RUNNERS. Linux jobs run on the self-hosted pool when the repo variable CI_RUNNER is set (a JSON
@@ -348,7 +349,7 @@ jobs:
   test:
     name: test
     if: always()
-    needs: [lint, types, pytest, test-lowest, py311, build, dependency-review]
+    needs: [lint, types, pytest, test-lowest, py311, build, dependency-review, unlocked-installs]
     runs-on: *runner
     timeout-minutes: 5
     permissions: {}
@@ -387,3 +388,13 @@ jobs:
     permissions:
       contents: read
     uses: mjdevaccount/ci-kit/.github/workflows/doc-refs.yml@v1
+
+  # No new package install that does not resolve from a lock: ci-kit's `ci-unlocked-installs`
+  # (OpenSSF Scorecard Pinned-Dependencies + the kit's rules). Shrink-only baseline
+  # ci/unlocked-installs-baseline.txt, each row with an OWNER + FIX: the `uv pip install` rows in
+  # test-lowest, py311 and build are the compatibility matrix and resolve fresh on purpose. `test`
+  # needs it, so it is required on every PR. Reports as "unlocked-installs / lint".
+  unlocked-installs:
+    permissions:
+      contents: read
+    uses: mjdevaccount/ci-kit/.github/workflows/unlocked-installs.yml@v1
