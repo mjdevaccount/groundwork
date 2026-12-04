@@ -6,6 +6,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.32.0]
+
+### Added
+
+- `textfile` (core, stdlib): node_exporter textfile metrics, one writer instead of one per probe.
+  `write(directory, name, text)` is atomic (a dot-prefixed sibling temp file, fsync, `os.replace`),
+  world-readable (0644: an unprivileged exporter never reads a 0600 file, and the series silently
+  never appears), LF only, and refuses a name that is not a bare `*.prom` or text the collector would
+  drop the WHOLE file for. `malformed(text)` names each such line (a carriage return, a client-side
+  timestamp, a second or late TYPE/HELP, an unknown type, a value Go's ParseFloat refuses, a
+  duplicate series). `parse` is the lenient reader (a non-float value is NaN, never 0), `families`
+  the declared and sampled family names, `escape_label` the label-value escape (now also the one
+  `daemon.gauges` renders with). `put(directory, name, text, exporter_url=, prefix=)` writes and
+  then asks the exporter: the file's `node_textfile_mtime_seconds` and every pushed series must come
+  back out, or the previous file is restored and the put refused (`Put.rc` 1); an exporter that does
+  not answer is rc 3, written but unproven. It refuses a name outside the pusher's `prefix`, an empty
+  body, an exporter-owned `node_*` family, and a family another file in the directory declares.
+
 ## [0.31.0]
 
 ### Added
