@@ -93,7 +93,15 @@ xfail_strict = true
 # market-ports' suite is async (pytest-asyncio); no other package has an async test.
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-filterwarnings = ["error"]
+filterwarnings = [
+  "error",
+  # FastAPI 0.165 imports `opentelemetry._logs` (fastapi/telemetry/_api.py), which opentelemetry-api
+  # 1.46 deprecates with a module-level warning attributed to importlib (stacklevel=2), so only the
+  # MESSAGE can scope it. Every test importing fastapi failed collection on an unlocked 1.46 install
+  # (py311, 2026-12-04). Our own code must not import it: tests/test_no_deprecated_otel_logs.py.
+  # Drop this line once a FastAPI release imports `opentelemetry.logs`.
+  "ignore:The opentelemetry._logs module is deprecated:DeprecationWarning",
+]
 
 [tool.coverage.run]
 branch = true
