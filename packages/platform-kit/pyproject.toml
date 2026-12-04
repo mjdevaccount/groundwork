@@ -1,6 +1,6 @@
 [project]
 name = "platform-kit"
-version = "0.31.0"
+version = "0.31.1"
 description = "The general service platform: typed config knobs, a duplicate-guarded registry, a strict plugin loader, the push-notification pipeline and its quota-policy reader, the watchdog plane, a shared Postgres rate window, ingest lanes, a daemon run-loop kit, a job-engine port with a Windmill adapter, a Postgres job queue, shipped Windmill step templates, a FastAPI service chassis and OpenTelemetry tracing with a per-trace span budget."
 readme = "README.md"
 license = "MIT"
@@ -40,8 +40,13 @@ sql = [
 config = ["pydantic>=2.9", "pydantic-settings>=2.12"]
 # platform_kit.service: the FastAPI composition root (db core, lifespan, settings base, envelope,
 # error handlers, the API-key guard, health routes, the /admin/run/* timeline middleware).
+# opentelemetry-api<1.46: fastapi (0.165+) depends on opentelemetry-api and imports
+# opentelemetry._logs at import time; 1.46 deprecates that module (warning on import) and 1.46.0
+# also changed get_logger()'s signature under fastapi's call. Lift the cap once a fastapi release
+# imports opentelemetry.logs instead (CHANGELOG 0.31.1).
 service = [
     "fastapi>=0.115",
+    "opentelemetry-api>=1.44.0,<1.46",
     "pydantic>=2.9",
     "pydantic-settings>=2.12",
     "sqlalchemy[asyncio]>=2.0.36",
@@ -81,7 +86,7 @@ windmill = ["pyyaml>=6.0.1", "croniter>=6.0"]
 # instrumentations, each imported inside the function that attaches it), the per-trace span
 # budget, and the log/trace join over structlog.
 otel = [
-    "opentelemetry-api>=1.44.0",
+    "opentelemetry-api>=1.44.0,<1.46",  # the [service] cap above; the sdk and exporter pin the api exactly
     "opentelemetry-sdk>=1.44.0",
     "opentelemetry-exporter-otlp-proto-grpc>=1.44.0",
     "opentelemetry-instrumentation-fastapi>=0.65b0",

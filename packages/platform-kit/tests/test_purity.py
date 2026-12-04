@@ -33,7 +33,8 @@ DECLARED: dict[str | None, set[str]] = {
     None: {"tzdata"},
     "sql": {"sqlalchemy", "primitives-kit"},
     "config": {"pydantic", "pydantic-settings"},
-    "service": {"fastapi", "pydantic", "pydantic-settings", "sqlalchemy", "structlog"},
+    # opentelemetry-api is a version CAP on fastapi's own dependency (pyproject [service]), not an import
+    "service": {"fastapi", "opentelemetry-api", "pydantic", "pydantic-settings", "sqlalchemy", "structlog"},
     "plugins": {"pluggy"},
     "packs": {"pluggy", "pack-contracts"},
     "dlt": {"dlt", "structlog"},

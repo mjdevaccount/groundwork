@@ -4260,7 +4260,7 @@ wheels = [
 
 [[package]]
 name = "platform-kit"
-version = "0.31.0"
+version = "0.31.1"
 source = { editable = "packages/platform-kit" }
 dependencies = [
     { name = "tzdata", marker = "sys_platform == 'win32'" },
@@ -4306,6 +4306,7 @@ plugins = [
 ]
 service = [
     { name = "fastapi" },
+    { name = "opentelemetry-api" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "sqlalchemy", extra = ["asyncio"] },
@@ -4327,7 +4328,8 @@ requires-dist = [
     { name = "fastapi", marker = "extra == 'service'", specifier = ">=0.115" },
     { name = "httpx", marker = "extra == 'auth'", specifier = ">=0.28.1" },
     { name = "httpx", marker = "extra == 'http'", specifier = ">=0.28.1" },
-    { name = "opentelemetry-api", marker = "extra == 'otel'", specifier = ">=1.44.0" },
+    { name = "opentelemetry-api", marker = "extra == 'otel'", specifier = ">=1.44.0,<1.46" },
+    { name = "opentelemetry-api", marker = "extra == 'service'", specifier = ">=1.44.0,<1.46" },
     { name = "opentelemetry-exporter-otlp-proto-grpc", marker = "extra == 'otel'", specifier = ">=1.44.0" },
     { name = "opentelemetry-instrumentation-fastapi", marker = "extra == 'otel'", specifier = ">=0.65b0" },
     { name = "opentelemetry-instrumentation-httpx", marker = "extra == 'otel'", specifier = ">=0.65b0" },

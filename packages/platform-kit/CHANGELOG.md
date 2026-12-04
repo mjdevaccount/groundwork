@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.31.1]
+
+### Fixed
+
+- `[service]` and `[otel]` cap `opentelemetry-api<1.46`. fastapi 0.165 depends on opentelemetry-api
+  and imports `opentelemetry._logs` when `fastapi` is imported. opentelemetry-api 1.46.0
+  (2026-12-04) deprecates that module, so the import warns, and it also changed `get_logger()`
+  under fastapi's positional call (`TypeError: get_logger() takes 1 positional argument`). 1.46.1
+  fixes the TypeError but still warns on every `import fastapi`. A fresh `[service]` install
+  resolved 1.46 and a warnings-as-errors suite could not import the chassis. `[service]` now
+  declares `opentelemetry-api` only to carry the cap; no platform-kit module imports it there.
+  Lift it once a fastapi release imports `opentelemetry.logs`.
+
 ## [0.31.0]
 
 ### Added
