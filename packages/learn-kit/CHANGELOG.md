@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.4.2]
+
+### Fixed
+
+- `loop.run` calls `fit` in a worker thread (`asyncio.to_thread`). The `Loop` protocol makes `fit`
+  pure, and it is the CPU-heavy stage: run inline it held the caller's event loop for the whole fit
+  (6.4s inside a web service). `evidence`, `clauses` and `apply` still run on the loop.
+
 ## [0.4.1]
 
 ### Fixed
