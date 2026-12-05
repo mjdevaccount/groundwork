@@ -6,6 +6,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.3.0]
+
+### Added
+
+- `content_data.research.usecases` (the `research` extra): the web-research mechanism behind
+  ports. `ports` (`SearchProvider`, `Rerank`, `Ledger`, `PageCache`, `Renderer`, `PlainFetch`);
+  `Search` (lanes, recency window, zero-under-a-time-filter retry, rerank with the authority prior,
+  canonical-URL dedup, one ledger row per call), `SearchText`, `Fetcher` (the one fetch path: SSRF
+  refusal, two cache tiers, two fetch tiers), `Evidence` and `evidence_spans` (dated spans, no
+  model), `Knowledge`, `MemoryRecall` / `SignalsSearch` (age-decayed local recall), `Inflight`
+  (observe and cancel), `Quotes`, `readiness`, `rerank_meter`. Rerank and recall failures mark
+  `content_data.observe.degraded`; nothing here reads a clock zone, an environment or a vendor.
+- The consumer's policy is injected, never held: `Search(..., today=, parked=)` takes the calendar
+  day that ends a recency window (a UTC host is a day ahead of a US-session evening) and the
+  parked-engine table; `evidence_spans.within_recency(hits, days, today, asof=None)`;
+  `SearchText(..., caller=)` names the ledger caller (default `model`, the auto-read is
+  `<caller>_enrich`).
+
 ## [1.2.0]
 
 ### Added
