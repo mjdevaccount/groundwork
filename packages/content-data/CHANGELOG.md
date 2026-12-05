@@ -18,7 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
-- The pip pin on platform-kit moves to `platform-kit-v0.31.1`, the code uv installs.
+- The pip pin on platform-kit moves to `platform-kit-v0.32.0`, the code uv installs.
 
 ## [1.1.0]
 
