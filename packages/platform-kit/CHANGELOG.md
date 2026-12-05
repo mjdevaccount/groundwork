@@ -6,6 +6,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.34.0]
+
+### Added
+
+- `service.route_paths` (stdlib `ast`): where a FastAPI route is mounted, read from source.
+  `prefixes({rel: ast.Module})` composes each module-level router's own prefix, every
+  router-to-router `include_router(prefix=)` above it and the application's prefixed include,
+  recursively; `router_prefixes(tree)` reads one module. What it cannot place raises
+  `PrefixNotStatic` (a non-literal prefix, an unresolvable include that would move paths, a router
+  mounted twice, a cycle, a receiver built inside a function), never a guessed "". A must-fire
+  test imports the same sources and checks FastAPI serves the paths it read.
+- `daemon.gauges.LabelCounter(other=)`: a value outside the closed set is counted under `other`
+  instead of raising (for values a library reports, such as failure reasons); `totals(roles)`:
+  every (role, value) running total, zeros included, so a quiet series reads 0 and its absence
+  means the writer stopped; `snapshot()`.
+- `http.image.refused_lines(metric)`: `REFUSED` as exposition lines, one series per reason,
+  absent until the first refusal; the metric name is the caller's.
+- `otel.tracing.statement_spans_attached()` / `statement_span_lines(metric)`: `trace_engine`'s
+  verdict is kept, None until it ran with tracing started, and rendered 1/0 so an instrumentor
+  that refused the engine (statements dark, one log line) is a gauge a rule can read.
+
 ## [0.33.0]
 
 ### Added

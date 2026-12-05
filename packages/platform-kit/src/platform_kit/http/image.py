@@ -39,6 +39,7 @@ from urllib.parse import urljoin, urlsplit
 import httpx
 
 from platform_kit.http import RequestCounter, async_client
+from platform_kit.textfile import escape_label
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -53,6 +54,7 @@ __all__ = [
     "UnsafeUrlError",
     "check_url",
     "fetch",
+    "refused_lines",
     "system_resolve",
 ]
 
@@ -71,6 +73,21 @@ Resolver = Callable[[str, int], Awaitable[list[str]]]
 
 #: {reason: refusals since this process started}
 REFUSED: Counter[str] = Counter()
+
+
+def refused_lines(metric: str, help_text: str = "Image URLs the guarded fetch refused, by reason.") -> list[str]:
+    """`REFUSED` as Prometheus text-exposition lines (no trailing newline), one `{reason=...}`
+    series per reason; EMPTY until a URL is refused (absent is honest: a zero would claim the fetch
+    was exercised). The metric name is the caller's; it must end `_total`.
+    """
+    if not metric.endswith("_total"):
+        raise ValueError(f"{metric}: a counter's name must end '_total'")
+    counts = dict(REFUSED)
+    if not counts:
+        return []
+    out = [f"# HELP {metric} {help_text}", f"# TYPE {metric} counter"]
+    out.extend(f'{metric}{{reason="{escape_label(r)}"}} {n}' for r, n in sorted(counts.items()))
+    return out
 
 
 class ImageFetchError(Exception):
