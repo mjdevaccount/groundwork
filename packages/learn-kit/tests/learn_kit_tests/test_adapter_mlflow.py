@@ -111,7 +111,10 @@ def server(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
             _stop(proc)
 
 
-@pytest.fixture(scope="module", params=["server", "sqlite"])
+# The server half is a CONTRACT suite (ci/contracts.toml `mlflow-server`): it runs when the adapter,
+# this module, the shared store contract or the locked mlflow stack moves, and on every push to base
+# and nightly. The SQLite half runs whenever learn-kit is tested.
+@pytest.fixture(scope="module", params=[pytest.param("server", marks=pytest.mark.contract("mlflow-server")), "sqlite"])
 def client(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory) -> MlflowClient:
     if request.param == "server":
         uri = str(request.getfixturevalue(server.__name__))  # started only when a test asks for it

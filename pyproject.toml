@@ -105,6 +105,10 @@ types = [
 addopts = ["--strict-markers", "--strict-config", "-ra", "--import-mode=importlib"]
 testpaths = ["packages", "tests"]
 xfail_strict = true
+markers = [
+  # ci/contracts.toml: a suite against the REAL dependency, run when its inputs move (ci/affected.py)
+  "contract(id): proves an adapter against the real dependency; selected by the root conftest's --contracts",
+]
 # market-ports' suite is async (pytest-asyncio); no other package has an async test.
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
@@ -240,6 +244,8 @@ files = [
     "packages/serve-profiles/src",
     "packages/serve-profiles/tests",
     "tests",
+    "ci/affected.py",
+    "conftest.py",
 ]
 plugins = ["pydantic.mypy"]
 # opentelemetry-instrumentation 0.67b0 made `BaseInstrumentor` visible to type checkers

@@ -100,7 +100,8 @@ Each package follows [Semantic Versioning](https://semver.org/) and keeps a chan
 minor release may change the public API; read the package's `CHANGELOG.md` before moving a pin.
 
 A release is the tag `<package>-vX.Y.Z`, for example `platform-kit-v0.5.2`. Pushing it runs
-[`release.yml`](.github/workflows/release.yml): the full CI gate runs again, the tag is checked
+[`release.yml`](.github/workflows/release.yml): the tagged commit's own CI run on `base` must be
+green (when the commit has none, the gate runs for that package and its dependents), the tag is checked
 against the package's `version`, and that package's sdist and wheel are attested (SLSA build
 provenance, signed through Sigstore) and attached to an immutable GitHub release. Check a
 downloaded file with
@@ -182,6 +183,14 @@ uv run twine check --strict dist/*
 `.github/workflows/ci.yml` runs all of the above, plus the lowest-bounds matrix, the 3.11 leg,
 secret scanning, a duplicate-code check and a documentation-reference check. Its `test` job is the
 one required check and passes only when every other job does.
+
+A pull request runs the suites of the packages it changes and of every package built on them
+([`ci/affected.py`](ci/affected.py) decides, and the run's summary says why); a change outside
+`packages/` (the workflows, `ci/`, the root tests, the lock's toolchain) runs everything, and so
+does every push to `base` and a nightly run. Tests that prove an adapter against a real server or
+binary are marked `@pytest.mark.contract("<id>")` and run when that adapter or its locked
+dependency changes ([`ci/contracts.toml`](ci/contracts.toml)); `pytest --contracts=none` leaves
+them out locally.
 
 The tests for platform-kit's SQL stores and rate budget use a real Postgres. Set
 `PLATFORM_KIT_TEST_PG=postgresql://user:pw@host:port/db` to use your own database; with it unset,

@@ -58,3 +58,8 @@ Operating rules for this workspace. The tour is `README.md`; history is each pac
 - **Typed surface**: `mypy --strict` and `pyright --verifytypes` at 100% per package.
 - **Coverage floor** in the root `pyproject.toml` is raised, never lowered.
 - Branch + PR into `base`, squash, auto-merge armed. CI's `test` job is the required check.
+- **CI is proportional** (`ci/affected.py`): a PR runs the packages it changes plus their reverse
+  dependents; root changes, pushes to `base` and the nightly run everything. A new package needs
+  a leg in `ci/test-lowest.toml`. A test that needs a REAL server, binary or upstream is a contract:
+  `@pytest.mark.contract("<id>")` plus its row in `ci/contracts.toml` (the adapter's paths and
+  locked distributions); its package's fake runs the same suite on every change.

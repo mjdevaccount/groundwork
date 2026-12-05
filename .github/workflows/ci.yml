@@ -1,7 +1,19 @@
 # The workspace gate. Every job starts from `permissions: {}` and grants only what it needs.
 #
+# PROPORTIONAL (ci/affected.py, job `changes`): a pull request runs the package suites of the
+# packages it changes AND every package built on them, the contract suites whose inputs moved
+# (ci/contracts.toml: an adapter against a real server or binary), and the test-lowest legs,
+# py311 and the serve-profiles jobs of the selected packages. The root suite, lint, types and
+# build run on every change. A change outside packages/ that is not a root *.md (the lock's
+# header, a workflow, ci/, a root test, an unknown file) selects EVERYTHING, as does every push
+# to base, the nightly schedule and a manual dispatch: the whole gate runs somewhere every day.
+# `test` holds each selected job to success, so a job that should have run and skipped is red.
+#
+#   changes      what the change selects (outputs read by the jobs below; its own selftest is
+#                tests/test_ci_affected.py, in the root suite every pytest job runs)
 #   lint         ruff check + ruff format --check, import-linter (the layers between packages),
-#                vulture (market-ports), actionlint + zizmor over the workflows
+#                vulture (market-ports), actionlint + zizmor over the workflows, ci-gate-lint
+#                (the aggregate below cannot be skipped green)
 #   types        mypy --strict; pyright --verifytypes: every public name of every package typed
 #   pytest       the locked suite on 3.12 / 3.13 / 3.14, with coverage floors (raised only), the
 #                SQL stores against a real Postgres service (a missing database FAILS, never skips)
@@ -22,26 +34,82 @@
 # RUNNERS. Linux jobs run on the self-hosted pool when the repo variable CI_RUNNER is set (a JSON
 # label list), else ubuntu-latest; unset is the kill switch. The two serve-profiles jobs ALWAYS run
 # on GitHub-hosted runners (never the pool): what they prove is that a stock machine runs the profile. No job here holds a secret or a
-# write token. release.yml calls this whole workflow before it builds anything to publish.
+# write token. release.yml reads this workflow's verdict on the tagged commit's push to base, and
+# calls it (naming the package) only when that commit has none.
+#
+# NIGHTLY is watched from outside: local-mcp scripts/ci-schedule-audit.py's REGISTRY row for this
+# file (red on a failed scheduled run, overdue when none lands in two days).
 name: ci
 
 on:
   push:
     branches: [base]
   pull_request:
+  schedule:
+    - cron: "41 6 * * *"   # daily, off the hour: everything, so upstream drift lands somewhere
   workflow_dispatch:
   workflow_call:
+    inputs:
+      packages:
+        description: comma list of packages to gate (with their dependents); empty = everything
+        type: string
+        default: ""
 
 permissions: {}
 
+# A PR's runs replace each other (a new push makes the old verdict moot). Every other run is its
+# own group, by event and commit: a base commit's verdict is never cancelled by the next merge
+# (release.yml reads it), and the nightly never queues behind or replaces a push run.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || format('{0}-{1}', github.event_name, github.sha) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # What this change selects. A pull request is diffed as GitHub would merge it: the merge commit
+  # against its first parent (base's tip), so a PR behind base is judged on its own change. Any
+  # failure here (a git read, an unreadable lock) is exit 2 and a red job, and `test` is red with
+  # it: a selector that could not look never selects less.
+  changes:
+    name: changes
+    runs-on: &runner ${{ vars.CI_RUNNER && fromJSON(vars.CI_RUNNER) || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      mode: ${{ steps.select.outputs.mode }}
+      packages: ${{ steps.select.outputs.packages }}
+      pytest_args: ${{ steps.select.outputs.pytest_args }}
+      contracts: ${{ steps.select.outputs.contracts }}
+      cov_omit: ${{ steps.select.outputs.cov_omit }}
+      cov_workspace: ${{ steps.select.outputs.cov_workspace }}
+      lowest: ${{ steps.select.outputs.lowest }}
+      jobs: ${{ steps.select.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # the merge commit and its parents
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          download-from-astral-mirror: false
+          # renovate: datasource=github-releases depName=astral-sh/uv
+          version: "0.13.13"   # exact = no manifest fetch; a tool-cache hit = no network
+          enable-cache: false # the selector is the standard library: nothing to cache
+      - name: select
+        id: select
+        env:
+          EVENT: ${{ github.event_name }}
+          NAMED: ${{ inputs.packages }}
+        run: |
+          case "$EVENT" in
+            pull_request) args=(--base HEAD^1 --head HEAD) ;;
+            *) if [ -n "$NAMED" ]; then args=(--packages "$NAMED"); else args=(--all); fi ;;
+          esac
+          uv run --no-project --python 3.12 ci/affected.py --github-output "${args[@]}"
+
   lint:
     name: lint
-    runs-on: &runner ${{ vars.CI_RUNNER && fromJSON(vars.CI_RUNNER) || 'ubuntu-latest' }}
+    runs-on: *runner
     timeout-minutes: 10
     permissions:
       contents: read
@@ -49,6 +117,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: the aggregate `test` judges every job and no job can skip green (ci-gate-lint)
+        uses: mjdevaccount/ci-kit@v1
+        with:
+          tool: ci-gate-lint
       - name: every setup-uv step pins one exact, Renovate-annotated uv (ci-setup-uv)
         # No `version:` = setup-uv fetches a versions manifest every job, before its tool cache;
         # a slow hop failed unrelated jobs (`fetch failed`, 2026-11-30). ci-kit owns the rule and
@@ -116,8 +188,14 @@ jobs:
       - name: pyright --verifytypes serve_profiles
         run: uv run --no-sync pyright --verifytypes serve_profiles --ignoreexternal
 
+  # The selected packages' suites and the root suite (every package's metadata, the README, this
+  # selector's own must-fire tests), with each selected package's coverage floor. A contract suite
+  # whose inputs did not move is deselected by the root conftest (named in the log), and the
+  # source it carries the coverage of is omitted from the floor: those files are byte-for-byte the
+  # ones the last full run measured.
   pytest:
     name: pytest (${{ matrix.python }})
+    needs: changes
     runs-on: *runner
     timeout-minutes: 15
     permissions:
@@ -159,102 +237,64 @@ jobs:
           PACK_CONTRACTS_LEDGER_HISTORY_REQUIRED: "1"
           CONTENT_CONTRACT_LEDGER_HISTORY_REQUIRED: "1" # content-data's contract ledger, same rule
           GROUNDWORK_TAG_HISTORY_REQUIRED: "1" # tests/test_internal_deps.py: pip/uv sibling parity per release tag
-        run: uv run --no-sync pytest -q --cov --cov-report= --cov-fail-under=0
+          PYTEST_ARGS: ${{ needs.changes.outputs.pytest_args }}
+          CONTRACTS: ${{ needs.changes.outputs.contracts }}
+        run: |
+          read -ra args <<< "${PYTEST_ARGS}"
+          uv run --no-sync pytest -q --contracts="${CONTRACTS}" --durations=15 --durations-min=2 \
+            --cov-report= --cov-fail-under=0 "${args[@]}"
       # One run, four floors (raised only): every package but market-ports, content-data and learn-kit at the
-      # pyproject's `fail_under`; each of those three at its own until it reaches that one.
+      # pyproject's `fail_under`; each of those three at its own until it reaches that one. A floor
+      # runs when its package was selected (a report over no data is an error, not a pass).
       - name: coverage floor (workspace)
-        run: uv run --no-sync coverage report --omit="packages/market-ports/*,packages/content-data/*,packages/learn-kit/*"
+        if: needs.changes.outputs.cov_workspace == 'true'
+        env:
+          COV_OMIT: ${{ needs.changes.outputs.cov_omit }}
+        run: uv run --no-sync coverage report --omit="packages/market-ports/*,packages/content-data/*,packages/learn-kit/*${COV_OMIT:+,$COV_OMIT}"
       - name: coverage floor (market-ports)
+        if: contains(fromJSON(needs.changes.outputs.packages), 'market-ports')
         env:
           MARKET_PORTS_COVERAGE_FLOOR: "98.9"
-        run: uv run --no-sync coverage report --include="packages/market-ports/*" --precision=1 --fail-under="${MARKET_PORTS_COVERAGE_FLOOR}"
+          COV_OMIT: ${{ needs.changes.outputs.cov_omit }}
+        run: |
+          omit=(); if [ -n "${COV_OMIT}" ]; then omit=(--omit="${COV_OMIT}"); fi
+          uv run --no-sync coverage report --include="packages/market-ports/*" "${omit[@]}" --precision=1 --fail-under="${MARKET_PORTS_COVERAGE_FLOOR}"
       # content-data arrived with the suites of the code that left it and much of its pack loader
       # covered only by its first consumer's tests (registry/packs.py is the gap).
       - name: coverage floor (content-data)
+        if: contains(fromJSON(needs.changes.outputs.packages), 'content-data')
         env:
           CONTENT_DATA_COVERAGE_FLOOR: "77.5"
-        run: uv run --no-sync coverage report --include="packages/content-data/*" --precision=1 --fail-under="${CONTENT_DATA_COVERAGE_FLOOR}"
+          COV_OMIT: ${{ needs.changes.outputs.cov_omit }}
+        run: |
+          omit=(); if [ -n "${COV_OMIT}" ]; then omit=(--omit="${COV_OMIT}"); fi
+          uv run --no-sync coverage report --include="packages/content-data/*" "${omit[@]}" --precision=1 --fail-under="${CONTENT_DATA_COVERAGE_FLOOR}"
       # learn-kit arrived with the suites of the code that left it: the gaps are the Platt fit's
       # numerical guards (a singular Hessian, a non-finite step) and two Optuna failure branches.
       - name: coverage floor (learn-kit)
+        if: contains(fromJSON(needs.changes.outputs.packages), 'learn-kit')
         env:
           LEARN_KIT_COVERAGE_FLOOR: "99.0"
-        run: uv run --no-sync coverage report --include="packages/learn-kit/*" --precision=1 --fail-under="${LEARN_KIT_COVERAGE_FLOOR}"
+          COV_OMIT: ${{ needs.changes.outputs.cov_omit }}
+        run: |
+          omit=(); if [ -n "${COV_OMIT}" ]; then omit=(--omit="${COV_OMIT}"); fi
+          uv run --no-sync coverage report --include="packages/learn-kit/*" "${omit[@]}" --precision=1 --fail-under="${LEARN_KIT_COVERAGE_FLOOR}"
 
   # A plain (non-editable) install of each package at its lowest declared bounds, so the test
-  # imports the built package, not the checkout, and a lower bound nobody ever ran is caught.
+  # imports the built package, not the checkout, and a lower bound nobody ever ran is caught. The
+  # legs, and why each is shaped as it is, are data: ci/test-lowest.toml; `changes` hands over the
+  # selected packages' legs (all of them on a push to base and nightly).
   test-lowest:
     name: test-lowest (${{ matrix.package }}${{ matrix.extras }}, 3.12)
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'test-lowest')
     runs-on: *runner
     timeout-minutes: 10
     permissions:
       contents: read
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - package: primitives-kit
-          - package: pack-contracts
-          # Every extra at its floor, with its first-party dependencies (primitives-kit, pack-contracts)
-          # from the checkout at THEIR floors.
-          # The suite's test-only clients install AFTER, at normal resolution (a driver's oldest
-          # release is not a bound this package declares). The Postgres tests skip in this leg (no
-          # database): the locked pytest job runs them. The lowest starlette predates anyio's
-          # BlockingPortal move, a deprecation in a TEST import (TestClient) this package never makes.
-          - package: platform-kit
-            extras: "[alertmanager,auth,config,daemon,dlt,http,otel,packs,plugins,service,sql,windmill]"
-            with: ./packages/primitives-kit ./packages/pack-contracts
-            test_deps: aiosqlite asyncpg httpx pyyaml
-            ignore_warning: "The anyio.abc.BlockingPortal alias is deprecated"
-          # Every extra at its floor, primitives-kit from the checkout; the suite is async.
-          - package: market-ports
-            extras: "[all]"
-            with: ./packages/primitives-kit
-          # The core alone, no extra: every core module imports and loads no extra's vendor.
-          - package: market-ports
-            with: ./packages/primitives-kit
-            tests: tests/market_ports_tests/contract/test_core_imports.py
-          # Every extra at its floor, platform-kit from the checkout; import-linter for the
-          # contract-firing test, sqlite for the SQL base, httpx for the research.mcp app's ASGI
-          # client. TestClient's anyio deprecation: the same lowest-starlette test import as above.
-          - package: content-data
-            extras: "[all]"
-            with: ./packages/platform-kit ./packages/pack-contracts
-            test_deps: aiosqlite import-linter httpx
-            ignore_warning: "The anyio.abc.BlockingPortal alias is deprecated"
-          # The core alone, no extra: every core module imports and loads no extra's vendor.
-          - package: content-data
-            with: ./packages/platform-kit ./packages/pack-contracts
-            tests: tests/content_data_tests/test_core_imports.py
-          # numpy and scipy at their floors (the oldest releases with Python 3.12 wheels); the
-          # `[arch]` suites skip.
-          - package: honesty-stats
-          # The `[arch]` extra at its floor, with the snooping, MCS and bootstrap suites.
-          - package: honesty-stats
-            extras: "[arch]"
-          # Every extra at its floor, honesty-stats from the checkout (pandas: the sklearn suite feeds
-          # a pandas column; it is no bound this package declares).
-          - package: learn-kit
-            extras: "[all,optuna-dashboard]"
-            with: ./packages/honesty-stats
-            test_deps: pandas
-          # The MLflow extra at its floor (mlflow-skinny, SQLAlchemy, Alembic): the ledger and
-          # registry suite on a local SQLite store. Its tracking-server half needs the full mlflow
-          # distribution, no bound of the extra, and skips here; the locked pytest job runs it.
-          - package: learn-kit
-            extras: "[mlflow]"
-            with: ./packages/honesty-stats
-            tests: tests/learn_kit_tests/test_adapter_mlflow.py
-          # The core alone, no extra: the adapter suites skip, and every core module imports and
-          # loads no fitting library.
-          - package: learn-kit
-            with: ./packages/honesty-stats
-          # PyYAML and jsonschema at their floors; the example catalog renders and checks green.
-          - package: mcp-catalog
-          # The standard library only: the vendoring CLI, and the .env readers against compose.
-          - package: host-kit
-          # pydantic at its floor: the bundled profile validates and both renders match their goldens.
-          - package: serve-profiles
+      matrix: ${{ fromJSON(needs.changes.outputs.lowest) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -302,6 +342,8 @@ jobs:
   # collection, and a 3.12-only stdlib call fails here because the suite covers every line.
   py311:
     name: py311 (platform-kit)
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'py311')
     runs-on: *runner
     timeout-minutes: 10
     permissions:
@@ -366,6 +408,8 @@ jobs:
   # `serve-profiles-ci` group is the package, pytest and pytest-asyncio, nothing else.
   serve-profiles:
     name: serve-profiles (${{ matrix.os }})
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'serve-profiles')
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     permissions:
@@ -397,6 +441,8 @@ jobs:
   # fails exits 2, "could not look", and the job is RED: a smoke that could not look never passes.
   serve-profiles-serve:
     name: serve-profiles serve (${{ matrix.os }})
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'serve-profiles-serve')
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     permissions:
@@ -448,19 +494,35 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: uv run --no-sync serve-profiles smoke --cache "$SERVE_CACHE"
 
-  # The required status check is named `test`; it aggregates every job above so a new leg is
-  # covered without editing branch protection.
+  # The required status check is named `test`; it aggregates every job in this workflow so a new
+  # leg is covered without editing branch protection. Two halves:
+  #   alls-green      red on any failed or cancelled job, and on a skip of any job not named in
+  #                   allowed-skips (the selector-gated ones, which skip when not selected)
+  #   selected ran    each job `changes` SELECTED must have succeeded: a selected job that skipped
+  #                   (for any reason) is red, so allowed-skips never lets a needed job pass by
+  #                   not running. `changes` itself is not skippable: a selector that failed
+  #                   leaves no selection and this step red.
   test:
     name: test
     if: always()
-    needs: [lint, types, pytest, test-lowest, py311, build, serve-profiles, serve-profiles-serve, dependency-review, unlocked-installs]
-    runs-on: *runner
+    needs: [changes, lint, types, pytest, test-lowest, py311, build, serve-profiles, serve-profiles-serve, dependency-review, unlocked-installs, gitleaks, dup-code, doc-refs]
+    runs-on: ubuntu-latest # GitHub-hosted: alls-green runs `python`, which a hosted image ships
     timeout-minutes: 5
     permissions: {}
     steps:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
+          allowed-skips: test-lowest, py311, serve-profiles, serve-profiles-serve
           jobs: ${{ toJSON(needs) }}
+      - name: every selected job ran and passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          SELECTED: ${{ needs.changes.outputs.jobs }}
+        run: |
+          [ "$(jq -r .changes.result <<<"$NEEDS")" = success ] || { echo "::error::changes did not succeed: no selection to hold the jobs to"; exit 1; }
+          bad=$(jq -r --argjson sel "$SELECTED" '. as $n | $sel[] | select($n[.].result != "success") | "\(.)=\($n[.].result // "not a job here")"' <<<"$NEEDS")
+          if [ -n "$bad" ]; then echo "::error::selected but not green: $bad"; exit 1; fi
+          echo "selected and green: $(jq -r 'join(", ")' <<<"$SELECTED")" >> "$GITHUB_STEP_SUMMARY"
 
   # A PR that ADDS a dependency with a known vulnerability (moderate or worse, GitHub Advisory
   # Database) is red: GitHub's dependency-review-action behind ci-kit's reusable. Renovate owns

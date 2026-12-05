@@ -19,7 +19,7 @@ installs hold the same code only when, at every release tag `<member>-vX.Y.Z`, e
 member names at `<sibling>-vA.B.C` (and, transitively, every sibling THAT tag names) has the same
 `src/` and `pyproject.toml` at both tags. HEAD counts as the pending release of every member whose
 version on disk has no tag yet, so a split turns the PR red BEFORE the tag consumers pin is pushed;
-release.yml runs the gate again on the tag push. The remedy is to release the sibling first (in the
+release.yml publishes a tag only over a commit whose ci passed. The remedy is to release the sibling first (in the
 same PR is fine: its pending version counts) and name its new tag. A tag already pushed that splits
 goes in `KNOWN_SPLIT`, recovery only. A uv consumer that names two packages from here pins both at
 ONE tag (README, "Consuming several packages").
