@@ -228,6 +228,11 @@ files = [
     "tests",
 ]
 plugins = ["pydantic.mypy"]
+# opentelemetry-instrumentation 0.67b0 made `BaseInstrumentor` visible to type checkers
+# (open-telemetry/opentelemetry-python-contrib#5201), and its `__new__(cls, *args, **kwargs)` singleton
+# is unannotated, so constructing ANY instrumentor is an untyped call under strict. The rest of the
+# package is typed and stays checked: only calls INTO it are exempt from no-untyped-call.
+untyped_calls_exclude = ["opentelemetry.instrumentation"]
 # The shipped Windmill step templates are DATA: copied into a consumer's Windmill tree and run there
 # (Windmill supplies httpx and wmill, and infers the step's input form from main()'s untyped
 # `param: dict = None` signature). The package never imports them; their test loads one by path.
