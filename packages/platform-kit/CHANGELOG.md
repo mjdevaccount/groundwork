@@ -24,6 +24,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   not answer is rc 3, written but unproven. It refuses a name outside the pusher's `prefix`, an empty
   body, an exporter-owned `node_*` family, and a family another file in the directory declares.
 
+## [0.31.1]
+
+### Fixed
+
+- `[service]` and `[otel]` exclude `opentelemetry-api` 1.46.0: fastapi 0.165 imports
+  `opentelemetry._logs` as a core dependency and 1.46.0 breaks it at runtime (`get_logger`
+  TypeError, fixed in 1.46.1). Excluded, not capped (groundwork#111).
+
 ## [0.31.0]
 
 ### Added
