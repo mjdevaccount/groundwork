@@ -84,8 +84,12 @@ def render(name: str, tokens: Mapping[str, str]) -> bytes:
     for token, value in sorted(tokens.items()):
         if not _IDENT.fullmatch(value):
             raise VendorError(f"{name}: the value for {token} is not an identifier")
-        text = re.sub(rf"(?<![A-Za-z0-9_]){token}(?![A-Za-z0-9_])", value, text)
-    return text.encode("utf-8")
+    if not tokens:
+        return text.encode("utf-8")
+    # ONE pass over every token: a value that spells another token's name is never replaced twice
+    words = "|".join(re.escape(t) for t in sorted(tokens, key=len, reverse=True))
+    pattern = re.compile(rf"(?<![A-Za-z0-9_])(?:{words})(?![A-Za-z0-9_])")
+    return pattern.sub(lambda m: tokens[m.group(0)], text).encode("utf-8")
 
 
 def _entry(raw: object, i: int) -> Entry:
@@ -95,8 +99,8 @@ def _entry(raw: object, i: int) -> Entry:
     extra = sorted(set(raw) - {"dest", "files", "tokens"})
     if extra:
         raise VendorError(f"vendor[{i}]: unknown key {extra[0]!r}")
-    if not isinstance(dest, str) or not _DEST.fullmatch(dest) or ".." in dest.split("/"):
-        raise VendorError(f"vendor[{i}].dest must be a relative directory inside the root")
+    if not isinstance(dest, str) or not _DEST.fullmatch(dest) or {".", ".."} & set(dest.split("/")):
+        raise VendorError(f"vendor[{i}].dest must be a relative directory inside the root, no `.` or `..`")
     if not isinstance(files, list) or not files or not all(isinstance(f, str) for f in files):
         raise VendorError(f"vendor[{i}].files must be a non-empty list of file names")
     if not isinstance(tokens, dict) or not all(isinstance(v, str) for v in tokens.values()):
@@ -124,15 +128,31 @@ def load(path: Path) -> Config:
     for ent in entries:
         for f in ent.files:
             render(f, ent.tokens)  # an unknown file or token is a config error, before any write
+            unmapped = sorted(TOKENS[f] - set(ent.tokens))
+            if unmapped:  # a forgotten mapping renders the kit's name and checks clean: refuse it
+                raise VendorError(
+                    f"{ent.dest}/{f}: no value for token {unmapped[0]!r} (map it to itself to keep the kit's name)"
+                )
             where = f"{ent.dest}/{f}"
-            if where in seen:
+            if where.casefold() in seen:  # casefold: one file on a case-insensitive disk
                 raise VendorError(f"{where} is declared twice")
-            seen.add(where)
+            seen.add(where.casefold())
     return Config(pin=pin, entries=entries)
 
 
-def write(root: Path, config: Config) -> list[Path]:
-    """Render every declared copy under ``root``; returns the paths written."""
+def _at_pin(config: Config, version: str) -> None:
+    if version != config.pin:
+        raise VendorError(f"the config pins host-kit {config.pin}, but {version} is running: install the pin")
+
+
+def write(root: Path, config: Config, version: str) -> list[Path]:
+    """Render every declared copy under ``root``; returns the paths written.
+
+    Raises:
+        VendorError: ``version`` (the running kit) is not the config's ``pin``: a render from another
+            version would read as drift at the pin.
+    """
+    _at_pin(config, version)
     out = []
     for e in config.entries:
         (root / e.dest).mkdir(parents=True, exist_ok=True)
@@ -149,8 +169,7 @@ def check(root: Path, config: Config, version: str) -> list[str]:
     Raises:
         VendorError: ``version`` (the running kit) is not the config's ``pin``.
     """
-    if version != config.pin:
-        raise VendorError(f"the config pins host-kit {config.pin}, but {version} is running: install the pin")
+    _at_pin(config, version)
     found = []
     for e in config.entries:
         for f in e.files:

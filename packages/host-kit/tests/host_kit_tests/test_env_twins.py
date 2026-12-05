@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -22,8 +23,11 @@ def test_both_readers_answer_what_compose_answers() -> None:
         if os.environ.get("CI"):
             pytest.fail("no bash in CI: the .env readers were not tested")
         pytest.skip("no bash here")
-    # the harness runs the readers with the HOST's python3, as a consumer does: never the test venv
+    # the harness runs the readers with the HOST's python3, as a consumer does: never the test venv,
+    # so the venv's own bin directory (which `uv run` puts first on PATH) leaves PATH too
+    venv_bin = str(Path(sys.executable).parent) if sys.prefix != sys.base_prefix else None
     env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
+    env["PATH"] = os.pathsep.join(p for p in env.get("PATH", "").split(os.pathsep) if p and p != venv_bin)
     r = subprocess.run([bash, HARNESS.as_posix()], capture_output=True, text=True, check=False, timeout=600, env=env)
     if r.returncode == 2 and not os.environ.get("CI"):
         pytest.skip(f"the harness could not look here: {r.stdout.strip().splitlines()[-1:]}")

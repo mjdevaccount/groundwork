@@ -18,6 +18,15 @@ def _config(tmp: Path, body: str) -> Path:
     return p
 
 
+TOK = 'tokens = { HOST_KIT_ENV_FILE = "A_ENV" }'
+
+
+def _two(a: str, b: str) -> str:
+    nl = chr(10)
+    one = "[[vendor]]" + nl + 'dest = "DEST"' + nl + 'files = ["lib-env.sh"]' + nl + TOK + nl
+    return 'pin = "1"' + nl + one.replace("DEST", a) + one.replace("DEST", b)
+
+
 GOOD = f"""pin = "9.9.9"
 
 [[vendor]]
@@ -28,6 +37,7 @@ tokens = {{ HOST_KIT_ENV_FILE = "{ENV_VAR}" }}
 [[vendor]]
 dest = "other/dir"
 files = ["lib-env.sh"]
+tokens = {{ HOST_KIT_ENV_FILE = "HOST_KIT_ENV_FILE" }}  # mapped to itself: keeps the kit's name
 """
 
 
@@ -73,7 +83,7 @@ def test_render_refuses(name: str, tokens: dict[str, str], why: str) -> None:
 
 def test_write_then_check_is_clean_and_a_drift_or_a_loss_is_a_finding(tmp_path: Path) -> None:
     cfg = vendor.load(_config(tmp_path, GOOD))
-    written = vendor.write(tmp_path, cfg)
+    written = vendor.write(tmp_path, cfg, "9.9.9")
     assert len(written) == 3
     assert vendor.check(tmp_path, cfg, "9.9.9") == []
     copy = tmp_path / "scripts" / "lib-env.sh"
@@ -87,7 +97,7 @@ def test_write_then_check_is_clean_and_a_drift_or_a_loss_is_a_finding(tmp_path: 
 
 def test_a_copy_rendered_with_another_value_is_drift(tmp_path: Path) -> None:
     cfg = vendor.load(_config(tmp_path, GOOD))
-    vendor.write(tmp_path, cfg)
+    vendor.write(tmp_path, cfg, "9.9.9")
     (tmp_path / "scripts" / "lib_env.py").write_bytes(vendor.render("lib_env.py", {"HOST_KIT_ENV_FILE": "WRONG"}))
     assert len(vendor.check(tmp_path, cfg, "9.9.9")) == 1
 
@@ -146,8 +156,20 @@ def test_check_refuses_a_running_kit_that_is_not_the_pin(tmp_path: Path) -> None
             + chr(10)
             + 'dest = "a"'
             + chr(10)
-            + 'files = ["lib-env.sh", "lib-env.sh"]',
+            + 'files = ["lib-env.sh", "lib-env.sh"]'
+            + chr(10)
+            + TOK,
             "declared twice",
+        ),
+        # one file under two spellings: a case-insensitive disk sees one path
+        (_two("scripts", "Scripts"), "declared twice"),
+        # `.` segments name the same directory: refused outright
+        (_two("scripts", "./scripts"), "no `.` or `..`"),
+        (_two("scripts", "scripts/."), "no `.` or `..`"),
+        # a forgotten mapping would render the kit's own name and check clean
+        (
+            'pin = "1"' + chr(10) + "[[vendor]]" + chr(10) + 'dest = "a"' + chr(10) + 'files = ["lib-env.sh"]',
+            "no value for token",
         ),
     ],
 )
@@ -159,3 +181,18 @@ def test_load_refuses_a_config_it_cannot_act_on(tmp_path: Path, body: str, why: 
 def test_load_refuses_a_missing_file(tmp_path: Path) -> None:
     with pytest.raises(vendor.VendorError, match="cannot read it"):
         vendor.load(tmp_path / "absent.toml")
+
+
+def test_write_refuses_a_running_kit_that_is_not_the_pin(tmp_path: Path) -> None:
+    cfg = vendor.load(_config(tmp_path, GOOD))
+    with pytest.raises(vendor.VendorError, match="install the pin"):
+        vendor.write(tmp_path, cfg, "1.0.0")
+    assert not (tmp_path / "scripts").exists()
+
+
+def test_render_replaces_every_token_in_one_pass(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    (tmp_path / "x.sh").write_bytes(b"$TOK_A $TOK_B\n")
+    monkeypatch.setattr(vendor, "FILES_DIR", tmp_path)
+    monkeypatch.setattr(vendor, "TOKENS", {"x.sh": frozenset({"TOK_A", "TOK_B"})})
+    # TOK_A's value spells TOK_B: a second pass would rewrite it to Z
+    assert vendor.render("x.sh", {"TOK_A": "TOK_B", "TOK_B": "Z"}) == b"$TOK_B $Z\n"

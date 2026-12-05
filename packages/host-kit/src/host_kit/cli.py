@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _dist_version
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -33,17 +34,17 @@ def main(argv: Sequence[str] | None = None, *, version: str | None = None) -> in
     vp.add_argument("--config", type=Path, default=Path("host-kit.toml"), metavar="FILE")
     vp.add_argument("--root", type=Path, default=None, metavar="DIR")
     args = ap.parse_args(argv)
-    running = version if version is not None else _dist_version("host-kit")
     root = args.root if args.root is not None else args.config.parent
     try:
+        running = version if version is not None else _dist_version("host-kit")
         config = vendor.load(args.config)
         if args.write:
-            written = vendor.write(root, config)
+            written = vendor.write(root, config, running)
             print(f"host-kit vendor: wrote {len(written)} file(s) from host-kit {running}")
             return 0
         found = vendor.check(root, config, running)
-    except vendor.VendorError as e:
-        print(f"host-kit vendor: DID NOT FINISH LOOKING -- {e}", file=sys.stderr)
+    except (vendor.VendorError, OSError, PackageNotFoundError) as e:  # never exit 1: that is drift
+        print(f"host-kit vendor: DID NOT FINISH LOOKING -- {type(e).__name__}: {e}", file=sys.stderr)
         return 2
     for f in found:
         print(f"VENDOR {f}")
