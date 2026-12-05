@@ -12,7 +12,7 @@ from __future__ import annotations
 import content_data
 from platform_kit.testing.imports import loaded_vendors, walk_modules
 
-#: Vendor modules only an extra installs (db, gmail, telegram, evals).
+#: Vendor modules only an extra installs (db, gmail, telegram, evals, research).
 EXTRA_VENDORS = (
     "sqlalchemy",
     "dlt",
@@ -27,7 +27,7 @@ EXTRA_VENDORS = (
     "pydantic_ai",
 )
 #: Modules whose import needs an extra (none may be reached from the core).
-NEEDS_AN_EXTRA = ("content_data.mail.sources", "content_data.repositories")
+NEEDS_AN_EXTRA = ("content_data.mail.sources", "content_data.repositories", "content_data.research")
 
 
 def test_the_core_is_more_than_the_root() -> None:

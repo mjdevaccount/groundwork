@@ -6,6 +6,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.2.0]
+
+### Added
+
+- `content_data.research` under the new `research` extra (structlog): the local SQLite stores of a
+  web-research service and their pure domain. `research.repositories`: `StorePaths`, `LedgerRepo`
+  (every metered call; the query is hashed, never stored; `metrics()` emits `research_ledger_up 0`
+  and nothing else when the ledger cannot be read, plus a newest-call timestamp so a ledger that
+  stops advancing is visible from outside), `FetchCacheRepo`, `KnowledgeRepo`, `MemoryRepo` and
+  `SignalsFtsRepo`. `research.domain`: `chunking`, `lanes`, `policy`, `text`. Stdlib `sqlite3`
+  only; every store degrades instead of raising when it cannot open. `research.domain` joins the
+  `content-core-is-light` import contract.
+
+### Changed
+
+- The pip pin on platform-kit moves to `platform-kit-v0.36.0`, the code uv installs.
+
 ## [1.1.2]
 
 ### Fixed

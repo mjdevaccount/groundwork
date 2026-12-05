@@ -838,7 +838,7 @@ wheels = [
 
 [[package]]
 name = "content-data"
-version = "1.1.2"
+version = "1.2.0"
 source = { editable = "packages/content-data" }
 dependencies = [
     { name = "llm-ports" },
@@ -875,13 +875,16 @@ gmail = [
     { name = "structlog" },
     { name = "tenacity" },
 ]
+research = [
+    { name = "structlog" },
+]
 telegram = [
     { name = "telethon" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "content-data", extras = ["db", "gmail", "telegram", "evals"], marker = "extra == 'all'", editable = "packages/content-data" },
+    { name = "content-data", extras = ["db", "gmail", "telegram", "evals", "research"], marker = "extra == 'all'", editable = "packages/content-data" },
     { name = "dlt", marker = "extra == 'gmail'", specifier = ">=1.27.2" },
     { name = "google-api-python-client", marker = "extra == 'gmail'", specifier = ">=2.170" },
     { name = "google-auth", extras = ["requests"], marker = "extra == 'gmail'", specifier = ">=2.40" },
@@ -894,10 +897,11 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6.0.1" },
     { name = "sqlalchemy", extras = ["asyncio"], marker = "extra == 'db'", specifier = ">=2.0.36" },
     { name = "structlog", marker = "extra == 'gmail'", specifier = ">=24.4" },
+    { name = "structlog", marker = "extra == 'research'", specifier = ">=24.4" },
     { name = "telethon", marker = "extra == 'telegram'", specifier = ">=1.46.0" },
     { name = "tenacity", marker = "extra == 'gmail'", specifier = ">=9.0" },
 ]
-provides-extras = ["db", "gmail", "telegram", "evals", "all"]
+provides-extras = ["db", "gmail", "telegram", "evals", "research", "all"]
 
 [[package]]
 name = "contourpy"

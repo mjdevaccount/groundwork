@@ -561,6 +561,7 @@ source_modules = [
     "content_data.registry.schema",
     "content_data.mail.domain",
     "content_data.api",
+    "content_data.research.domain",
 ]
 # A direct import only: grimp cannot tell module scope from a lazy import, so the module-scope
 # rule is test_core_imports.py, run by a core-only test-lowest leg.
