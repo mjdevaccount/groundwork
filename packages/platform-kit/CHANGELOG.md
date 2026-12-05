@@ -6,6 +6,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.40.0]
+
+### Added
+
+- `service.serve`: an ASGI app awaited on the CALLER's event loop. `build_server(app, budget=,
+  **uvicorn_kw)` -> `QuietServer` (uvicorn with its own signal capture off: the caller's term guard is
+  the one signal owner); `serve_until_cancelled(server)` turns a cancel of the awaiting task into
+  uvicorn's graceful shutdown (stop accepting, drain in-flight requests, lifespan shutdown) and only
+  then re-raises; a server that never started is `SystemExit(3)`. `StopBudget` (`config.Domain`
+  "serve": `SERVE_GRACEFUL_S`, `SERVE_STOP_GRACE_S`, `SERVE_STOP_MARGIN_S`) refuses at construction a
+  graceful wait plus margin past the container's stop grace, and `build_server` holds an explicit
+  `timeout_graceful_shutdown` to the same budget (`check_stop_budget`). The `service` extra gains
+  `uvicorn`.
+
 ## [0.39.0]
 
 ### Added

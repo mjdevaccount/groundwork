@@ -33,7 +33,7 @@ DECLARED: dict[str | None, set[str]] = {
     None: {"tzdata"},
     "sql": {"sqlalchemy", "primitives-kit"},
     "config": {"pydantic", "pydantic-settings"},
-    "service": {"fastapi", "opentelemetry-api", "pydantic", "pydantic-settings", "sqlalchemy", "structlog"},
+    "service": {"fastapi", "opentelemetry-api", "pydantic", "pydantic-settings", "sqlalchemy", "structlog", "uvicorn"},
     "plugins": {"pluggy"},
     "packs": {"pluggy", "pack-contracts"},
     "dlt": {"dlt", "structlog"},
@@ -115,6 +115,7 @@ ROOT_DIST: dict[str, str] = {
     "httpx": "httpx",
     "jwt": "pyjwt",
     "croniter": "croniter",
+    "uvicorn": "uvicorn",
     # A namespace root shared by every OpenTelemetry distribution: granted through the API, which
     # each of [otel]'s distributions installs (the metadata test pins the exact set).
     "opentelemetry": "opentelemetry-api",
