@@ -7,14 +7,14 @@ resolution-markers = [
     "python_full_version >= '3.15' and sys_platform == 'emscripten'",
     "python_full_version >= '3.15' and platform_python_implementation == 'PyPy' and sys_platform != 'emscripten' and sys_platform != 'win32'",
     "python_full_version == '3.14.*' and platform_python_implementation != 'PyPy' and sys_platform != 'emscripten'",
-    "python_full_version == '3.13.*' and platform_python_implementation != 'PyPy' and sys_platform != 'emscripten'",
-    "python_full_version < '3.13' and platform_python_implementation != 'PyPy' and sys_platform != 'emscripten'",
     "python_full_version == '3.14.*' and platform_python_implementation == 'PyPy' and sys_platform == 'win32'",
     "python_full_version == '3.14.*' and sys_platform == 'emscripten'",
     "python_full_version == '3.14.*' and platform_python_implementation == 'PyPy' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "python_full_version == '3.13.*' and platform_python_implementation != 'PyPy' and sys_platform != 'emscripten'",
     "python_full_version == '3.13.*' and platform_python_implementation == 'PyPy' and sys_platform == 'win32'",
     "python_full_version == '3.13.*' and sys_platform == 'emscripten'",
     "python_full_version == '3.13.*' and platform_python_implementation == 'PyPy' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "python_full_version < '3.13' and platform_python_implementation != 'PyPy' and sys_platform != 'emscripten'",
     "python_full_version < '3.13' and platform_python_implementation == 'PyPy' and sys_platform == 'win32'",
     "python_full_version < '3.13' and sys_platform == 'emscripten'",
     "python_full_version < '3.13' and platform_python_implementation == 'PyPy' and sys_platform != 'emscripten' and sys_platform != 'win32'",
@@ -847,7 +847,7 @@ wheels = [
 
 [[package]]
 name = "content-data"
-version = "1.5.0"
+version = "1.6.0"
 source = { editable = "packages/content-data" }
 dependencies = [
     { name = "llm-ports" },
@@ -863,6 +863,7 @@ all = [
     { name = "google-api-python-client" },
     { name = "google-auth", extra = ["requests"] },
     { name = "httplib2" },
+    { name = "httpx" },
     { name = "mcp" },
     { name = "psycopg" },
     { name = "pydantic" },
@@ -890,6 +891,7 @@ gmail = [
 ]
 research = [
     { name = "fastapi" },
+    { name = "httpx" },
     { name = "mcp" },
     { name = "psycopg" },
     { name = "pydantic" },
@@ -907,6 +909,7 @@ requires-dist = [
     { name = "google-api-python-client", marker = "extra == 'gmail'", specifier = ">=2.170" },
     { name = "google-auth", extras = ["requests"], marker = "extra == 'gmail'", specifier = ">=2.40" },
     { name = "httplib2", marker = "extra == 'gmail'", specifier = ">=0.31.1" },
+    { name = "httpx", marker = "extra == 'research'", specifier = ">=0.28.1" },
     { name = "llm-ports", specifier = ">=1.26.0" },
     { name = "mcp", marker = "extra == 'research'", specifier = ">=2.3.0" },
     { name = "platform-kit", extras = ["packs", "plugins"], editable = "packages/platform-kit" },
