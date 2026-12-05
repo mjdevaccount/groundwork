@@ -16,6 +16,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   worker thread (`asyncio.to_thread`); a short result never pays the thread hop. The same conversion
   is public as `repositories.base.rows_as_dicts(result)`.
 
+### Changed
+
+- The pip pin on platform-kit moves to `platform-kit-v0.31.1`, the code uv installs.
+
 ## [1.1.0]
 
 ### Added

@@ -104,12 +104,12 @@ async def test_sql_repository_rows_hold_the_loop_for_at_most_inline_rows(monkeyp
     seen: list[tuple[bool, int]] = []  # (on the loop's thread, rows converted)
     real = base._dicts
 
-    def spy(rows: Any) -> list[dict[str, Any]]:
+    def rec(rows: Any) -> list[dict[str, Any]]:
         out = real(rows)
         seen.append((threading.current_thread() is threading.main_thread(), len(out)))
         return out
 
-    monkeypatch.setattr(base, "_dicts", spy)
+    monkeypatch.setattr(base, "_dicts", rec)
     long_n = base.INLINE_ROWS + 501
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     try:
