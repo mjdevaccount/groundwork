@@ -22,9 +22,10 @@ strict) -- two files claiming one endpoint means one of them is wrong about what
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from operator import attrgetter
+from typing import Any
 
 from platform_kit.registry import Registry
 
@@ -115,3 +116,46 @@ class AdminRuns:
 
     def __len__(self) -> int:
         return len(self._specs)
+
+
+def ceilings(specs: Iterable[AdminRunSpec], measured: Mapping[str, Mapping[str, Any]] | None) -> list[dict[str, Any]]:
+    """Each declared kind beside what its runs MEASURED: the table the per-kind enforcement flip
+    is read from, sorted by kind.
+
+    `measured` is kind -> a baseline row with `runs`, `measurable`, `p50_ms`, `p95_ms` (a work
+    ledger's per-name baseline). None means the ledger could NOT be read: every row's `measured` is
+    then None, never the "no runs yet" shape, because a blind join must not read as an empty one.
+
+    `ceiling_is_real` is the flip-readiness predicate, stated once: the kind was measured on enough
+    runs and the declared `expect_s` sits at or above the measured p95. `expect_s` is SECONDS and
+    the ledger MILLISECONDS; compared unconverted, every ceiling would look 1000x generous.
+    """
+    rows: list[dict[str, Any]] = []
+    for s in sorted(specs, key=attrgetter("kind")):
+        m: dict[str, Any] | None
+        if measured is None:
+            m = None
+        elif (b := measured.get(s.kind)) is None:
+            m = {"runs": 0, "measurable": False, "p50_ms": None, "p95_ms": None}
+        else:
+            m = {
+                "runs": b.get("runs"),
+                "measurable": b.get("measurable"),
+                "p50_ms": b.get("p50_ms"),
+                "p95_ms": b.get("p95_ms"),
+            }
+        p95_ms = (m or {}).get("p95_ms")
+        rows.append(
+            {
+                "kind": s.kind,
+                "idempotent": s.idempotent,
+                "expect_s": s.expect_s,
+                "note": s.note,
+                "tags": list(s.tags),
+                "measured": m,
+                "ceiling_is_real": bool(
+                    m and m.get("measurable") and p95_ms is not None and s.expect_s >= p95_ms / 1000.0
+                ),
+            }
+        )
+    return rows
