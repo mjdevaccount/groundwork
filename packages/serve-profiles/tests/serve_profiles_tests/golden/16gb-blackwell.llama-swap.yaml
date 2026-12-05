@@ -1,0 +1,152 @@
+# Rendered by serve-profiles from profile 16gb-blackwell (16 GB blackwell).
+# Do not edit: edit the profile and render again.
+# Tuple: llama.cpp v1.0.0 (b12359), CUDA 13.5, llama-swap v277.
+# Status: UNPROVEN -- no evidence row was measured on this exact tuple.
+# Evidence spec-draft-n-max (2026-07-30; llama.cpp b10182, CUDA unknown, llama-swap v244): --spec-draft-n-max 3 beats 5: longer drafts cost more verify compute than the extra accepted tokens return (--spec-draft-p-min 0.3 already truncates adaptively).
+# Evidence kv-64k-3-slots (2026-07-09; llama.cpp b9596, CUDA unknown, llama-swap unknown): A 64K shared KV pool across 3 slots keeps the 9B at ~12 GB with a real margin; a 96K pool at the same 3 slots is too tight.
+# Evidence aux-models-on-cpu (2026-06-12; llama.cpp unknown, CUDA unknown, llama-swap unknown): Embedding and reranking models run on the CPU: GPU-resident, they pushed a 35B chat model to 15.8 of 16.3 GB and driver paging cut its decode from 154 to 10 tok/s.
+# Evidence cache-ram-zero-on-aux (2026-07-30; llama.cpp b10182, CUDA unknown, llama-swap v244): --cache-ram defaults to 8192 MiB on every llama-server process; on a single-shot embedding or rerank model it is dead weight, and setting it to 0 is where the memory came back (a batch trim bought almost nothing and broke reranking).
+
+healthCheckTimeout: 300
+logLevel: info
+
+macros:
+  server: /srv/llm/bin/llama-server
+  models: /srv/llm/models
+
+models:
+  qwen3.5-9b:
+    cmd: >
+      ${server}
+      --port ${PORT}
+      --model ${models}/Qwen3.5-9B-MTP-Q6_K.gguf
+      --mmproj ${models}/Qwen3.5-9B-mmproj-BF16.gguf
+      -ngl 99
+      --ctx-size 65536
+      --parallel 3
+      --kv-unified
+      --cache-ram 8192
+      --n-predict 16384
+      --image-min-tokens 1024
+      --flash-attn on
+      --no-warmup
+      --cache-type-k q8_0
+      --cache-type-v q8_0
+      --jinja
+      --metrics
+      --spec-type draft-mtp
+      --spec-draft-n-max 3
+      --spec-draft-p-min 0.3
+      --log-file /srv/llm/logs/qwen3.5-9b.log
+    aliases:
+      - qwen3.5
+    ttl: 0
+
+  qwen3.6-27b:
+    cmd: >
+      ${server}
+      --port ${PORT}
+      --model ${models}/Qwen3.6-27B-UD-IQ3_XXS.gguf
+      -ngl 99
+      --ctx-size 12288
+      --parallel 1
+      --kv-unified
+      --cache-reuse 256
+      --flash-attn on
+      --no-warmup
+      --cache-type-k q8_0
+      --cache-type-v q8_0
+      --jinja
+      --metrics
+      --spec-type draft-mtp
+      --spec-draft-n-max 3
+      --spec-draft-p-min 0.3
+      --log-file /srv/llm/logs/qwen3.6-27b.log
+    ttl: 300
+
+  embeddings:
+    cmd: >
+      ${server}
+      --port ${PORT}
+      --model ${models}/Qwen3-Embedding-0.6B-Q8_0.gguf
+      --embeddings
+      --pooling last
+      --parallel 2
+      --batch-size 2048
+      --ubatch-size 2048
+      --cache-ram 0
+      --device none
+      -ngl 0
+      --ctx-size 8192
+    aliases:
+      - qwen3-embedding
+
+  embeddings-4b:
+    cmd: >
+      ${server}
+      --port ${PORT}
+      --model ${models}/Qwen3-Embedding-4B-Q8_0.gguf
+      --embeddings
+      --pooling last
+      --parallel 2
+      --batch-size 2048
+      --ubatch-size 2048
+      --cache-ram 0
+      --device none
+      -ngl 0
+      --threads 6
+      --ctx-size 8192
+    aliases:
+      - qwen3-embedding-4b
+
+  reranker:
+    cmd: >
+      ${server}
+      --port ${PORT}
+      --model ${models}/bge-reranker-v2-m3-Q8_0.gguf
+      --rerank
+      --parallel 2
+      --batch-size 2048
+      --ubatch-size 2048
+      --cache-ram 0
+      --device none
+      -ngl 0
+      --ctx-size 8192
+    aliases:
+      - bge-reranker
+    ttl: 300
+
+  reranker-qwen:
+    cmd: >
+      ${server}
+      --port ${PORT}
+      --model ${models}/Qwen3-Reranker-0.6B-Q8_0.gguf
+      --rerank
+      --parallel 2
+      --batch-size 2048
+      --ubatch-size 2048
+      --cache-ram 0
+      --pooling rank
+      -ngl 0
+      --ctx-size 8192
+    aliases:
+      - qwen3-reranker
+
+matrix:
+  vars:
+    sml: qwen3.5-9b
+    b27: qwen3.6-27b
+    emb: embeddings
+    rr: reranker
+    rrq: reranker-qwen
+    e4b: embeddings-4b
+  sets:
+    main: "sml & emb & rr & rrq & e4b"
+    ab27: "b27 & emb & rr & rrq & e4b"
+
+hooks:
+  on_startup:
+    preload:
+      - qwen3.5-9b
+      - embeddings
+      - reranker-qwen

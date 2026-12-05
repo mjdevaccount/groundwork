@@ -31,6 +31,7 @@ members = [
     "pack-contracts",
     "platform-kit",
     "primitives-kit",
+    "serve-profiles",
 ]
 
 [manifest.dependency-groups]
@@ -55,6 +56,7 @@ dev = [
     { name = "pytest-asyncio", specifier = ">=1.4" },
     { name = "pytest-cov", specifier = ">=7.0" },
     { name = "pyyaml", specifier = ">=6.0" },
+    { name = "serve-profiles", editable = "packages/serve-profiles" },
     { name = "testcontainers", extras = ["postgres"], specifier = ">=4.10" },
     { name = "vollib", specifier = ">=1.0.11" },
 ]
@@ -71,9 +73,15 @@ lint = [
     { name = "platform-kit", extras = ["alertmanager", "auth", "config", "daemon", "dlt", "http", "otel", "packs", "plugins", "service", "sql", "windmill"], editable = "packages/platform-kit" },
     { name = "primitives-kit", editable = "packages/primitives-kit" },
     { name = "ruff", specifier = ">=0.14" },
+    { name = "serve-profiles", editable = "packages/serve-profiles" },
     { name = "twine", specifier = ">=7.0" },
     { name = "vulture", specifier = ">=2.16" },
     { name = "zizmor", specifier = "==1.33.1" },
+]
+serve-profiles-ci = [
+    { name = "pytest", specifier = ">=9.2" },
+    { name = "pytest-asyncio", specifier = ">=1.4" },
+    { name = "serve-profiles", editable = "packages/serve-profiles" },
 ]
 types = [
     { name = "aiosqlite", specifier = ">=0.21" },
@@ -95,6 +103,7 @@ types = [
     { name = "pytest-asyncio", specifier = ">=1.4" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "scipy-stubs", specifier = ">=1.16" },
+    { name = "serve-profiles", editable = "packages/serve-profiles" },
     { name = "testcontainers", extras = ["postgres"], specifier = ">=4.10" },
     { name = "types-croniter", specifier = ">=6.0" },
     { name = "types-jsonschema", specifier = ">=4.23" },
@@ -5872,6 +5881,17 @@ sdist = { url = "https://files.pythonhosted.org/packages/00/72/8b815ec1af19017aa
 wheels = [
     { url = "https://files.pythonhosted.org/packages/04/6b/3d136df12e661b573a66aa322b85361c13ddd6e37351dea4676612bb2a4e/semver-3.2.0-py3-none-any.whl", hash = "sha256:7a90434311f2d9914b1902490439d2c37b9477cd27958ff5f67021afa3e5db0b", size = 19834, upload-time = "2026-11-26T14:57:40.743Z" },
 ]
+
+[[package]]
+name = "serve-profiles"
+version = "0.1.0"
+source = { editable = "packages/serve-profiles" }
+dependencies = [
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "pydantic", specifier = ">=2.9" }]
 
 [[package]]
 name = "setuptools"

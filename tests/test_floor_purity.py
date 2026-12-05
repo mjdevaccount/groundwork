@@ -28,11 +28,13 @@ import pytest
 FLOOR: dict[str, tuple[str, frozenset[str]]] = {
     "primitives-kit": ("primitives_kit", frozenset({"pydantic"})),
     "honesty-stats": ("honesty_stats", frozenset({"numpy", "scipy"})),
+    "serve-profiles": ("serve_profiles", frozenset({"pydantic"})),
 }
 #: distribution -> {extra: the packages it may import inside a function only, and declares there}
 EXTRAS: dict[str, dict[str, frozenset[str]]] = {
     "primitives-kit": {},
     "honesty-stats": {"arch": frozenset({"arch"})},
+    "serve-profiles": {},
 }
 
 

@@ -16,6 +16,7 @@ honesty-stats = { workspace = true }
 learn-kit = { workspace = true }
 mcp-catalog = { workspace = true }
 host-kit = { workspace = true }
+serve-profiles = { workspace = true }
 
 [dependency-groups]
 dev = [
@@ -28,6 +29,7 @@ dev = [
     "honesty-stats[arch]",
     "learn-kit[all,optuna-dashboard,mlflow]",
     "mcp-catalog",
+    "serve-profiles",
     "aiosqlite>=0.21",
     "asyncpg>=0.30",
     # platform-kit queue.pgmq: its suite installs pgmq SQL-only from the script this client ships.
@@ -47,6 +49,13 @@ dev = [
     # scipy and pandas, so never a runtime dependency of the stdlib core).
     "vollib>=1.0.11",
 ]
+# The serve-profiles jobs on GitHub-hosted Windows and Linux runners: the package and the runner of
+# its suite, nothing else (pytest-asyncio because the pytest config sets `asyncio_mode`).
+serve-profiles-ci = [
+    "serve-profiles",
+    "pytest>=9.2",
+    "pytest-asyncio>=1.4",
+]
 lint = [
     "ruff>=0.14",
     "host-kit",
@@ -59,6 +68,7 @@ lint = [
     "honesty-stats[arch]",
     "learn-kit[all,optuna-dashboard,mlflow]",
     "mcp-catalog",
+    "serve-profiles",
     "twine>=7.0",
     "vulture>=2.16",
     "actionlint-py==1.7.12.25",
@@ -74,6 +84,7 @@ types = [
     "honesty-stats[arch]",
     "learn-kit[all,optuna-dashboard,mlflow]",
     "mcp-catalog",
+    "serve-profiles",
     "aiosqlite>=0.21",
     "asyncpg>=0.30",
     "httpx2",
@@ -109,7 +120,7 @@ filterwarnings = [
 
 [tool.coverage.run]
 branch = true
-source = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports", "content_data", "honesty_stats", "learn_kit", "mcp_catalog", "host_kit"]
+source = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports", "content_data", "honesty_stats", "learn_kit", "mcp_catalog", "host_kit", "serve_profiles"]
 
 [tool.coverage.report]
 # Raised only, never lowered. It holds every package but market-ports, which arrived at 98.9% and
@@ -180,6 +191,7 @@ runtime-evaluated-decorators = ["dataclasses.dataclass"]
 # (a CLI module, no package docstring conventions); its tests carry no docstrings (D).
 "packages/host-kit/src/host_kit/files/*" = ["D", "TC003", "PLR0911", "PLR0912", "PLR0913", "PLR0915", "C901", "PLW2901", "T201"]
 "packages/host-kit/tests/**" = ["D"]
+"packages/serve-profiles/tests/**" = ["D"]
 "tests/**" = ["D"]
 # Windmill infers a step's input schema from main()'s signature; the shipped templates keep the
 # `param: dict = None` form Windmill scripts use (RUF013 would rewrite the schema), and main()'s
@@ -189,7 +201,7 @@ runtime-evaluated-decorators = ["dataclasses.dataclass"]
 "packages/platform-kit/tests/lanes/*" = ["C408", "E501"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports", "content_data", "honesty_stats", "learn_kit", "mcp_catalog", "host_kit"]
+known-first-party = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports", "content_data", "honesty_stats", "learn_kit", "mcp_catalog", "host_kit", "serve_profiles"]
 
 # Dead code in market-ports (its first home's gate): the package and its tests (tests count as use).
 # At 80% it reports unreachable code and unused arguments; public row fields read only by consumers
@@ -225,6 +237,8 @@ files = [
     "packages/mcp-catalog/tests",
     "packages/host-kit/src",
     "packages/host-kit/tests",
+    "packages/serve-profiles/src",
+    "packages/serve-profiles/tests",
     "tests",
 ]
 plugins = ["pydantic.mypy"]
@@ -284,7 +298,7 @@ disable_error_code = ["arg-type", "attr-defined", "no-untyped-call", "no-untyped
 # other first-party package, so any library can depend on it without a cycle. A package added
 # here joins the contract in the same change that adds it.
 [tool.importlinter]
-root_packages = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports", "content_data", "honesty_stats", "learn_kit", "mcp_catalog", "host_kit"]
+root_packages = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports", "content_data", "honesty_stats", "learn_kit", "mcp_catalog", "host_kit", "serve_profiles"]
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
@@ -292,7 +306,7 @@ id = "floor"
 name = "primitives_kit imports no other first-party library"
 type = "forbidden"
 source_modules = ["primitives_kit"]
-forbidden_modules = ["platform_kit", "pack_contracts", "llm_ports", "content_data", "market_ports", "honesty_stats", "learn_kit", "mcp_catalog", "host_kit"]
+forbidden_modules = ["platform_kit", "pack_contracts", "llm_ports", "content_data", "market_ports", "honesty_stats", "learn_kit", "mcp_catalog", "host_kit", "serve_profiles"]
 
 # platform_kit sits on the floor and on pack_contracts (its `packs` loader is the host side of the
 # contracts a pack is written against; the reverse is the "pack-contracts" contract below).
@@ -423,6 +437,40 @@ name = "no other first-party library imports host_kit"
 type = "forbidden"
 source_modules = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports", "content_data", "honesty_stats", "learn_kit", "mcp_catalog"]
 forbidden_modules = ["host_kit"]
+
+# serve_profiles is a floor of its own: profile manifests for a llama.cpp server and the CLI that
+# renders and checks them (the standard library and pydantic), no first-party library, and no
+# library imports it back.
+[[tool.importlinter.contracts]]
+id = "serve-profiles-alone"
+name = "serve_profiles imports no other first-party library"
+type = "forbidden"
+source_modules = ["serve_profiles"]
+forbidden_modules = ["primitives_kit", "platform_kit", "pack_contracts", "llm_ports", "content_data", "market_ports", "honesty_stats", "learn_kit", "mcp_catalog", "host_kit"]
+
+[[tool.importlinter.contracts]]
+id = "serve-profiles-unimported"
+name = "no other first-party library imports serve_profiles"
+type = "forbidden"
+source_modules = ["primitives_kit", "platform_kit", "pack_contracts", "market_ports", "content_data", "honesty_stats", "learn_kit", "mcp_catalog", "host_kit"]
+forbidden_modules = ["serve_profiles"]
+
+# Inside serve_profiles, top -> bottom: the CLI drives a command; the renders and the router check
+# sit over the smoke (the router check boots the same build the same way); those read the rules and
+# the fetcher; those read upstream; everything reads the schema.
+[[tool.importlinter.contracts]]
+id = "serve-profiles-layers"
+name = "serve_profiles's modules import only downward"
+type = "layers"
+containers = ["serve_profiles"]
+layers = [
+    "cli",
+    "render | router",
+    "smoke",
+    "rules | fetch",
+    "upstream",
+    "schema",
+]
 
 # Inside mcp_catalog, top -> bottom: the CLI drives a run; a run composes the checks; the checks read
 # the renders, the catalog and the layout; everything raises the errors at the floor.

@@ -30,6 +30,7 @@ PACKAGES = (
     "content_data",
     "mcp_catalog",
     "host_kit",
+    "serve_profiles",
 )
 
 #: `module.Class` -> why its annotations cannot resolve at runtime. Shrink-only.
