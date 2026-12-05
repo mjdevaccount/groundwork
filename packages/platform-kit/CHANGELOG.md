@@ -6,6 +6,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.35.0]
+
+### Added
+
+- `watch.registrants` (core, stdlib): populate a watchdog registry by DISCOVERY.
+  `discover(root, pkg, marker, skip=)` reads source and returns the modules whose text matches the
+  caller's registration marker; `load(modules)` imports them. Finding none raises
+  `NoRegistrantsError` (an empty registry is not a quiet one); a registrant that cannot import
+  propagates. A new watchdog module is found without a hand-kept import list.
+- `watch.state.WatchdogStateStore.uncovered_failures(now=, jobs_table=, kind=, key_arg=,
+  cooldown_s=, lookback_h=)`: the failing triggers (a watchdog, or `<watchdog>/<subject>` for each
+  stored subject) that no follow-up job of `kind` in the caller's job table covers. A naive or
+  missing `now` is refused; the job table name is validated, kind and key bound.
+- `sqlkit.column_watch.scope` (core, stdlib): what the column watch is NOT looking at.
+  `ScopeRules(exact=, prefix=, fragment=, backlog=)`, every reason non-blank, frozen;
+  `classify_scope(with_rows, watched, rules)` splits every table carrying rows into watched,
+  excused, backlogged or UNDECIDED and names a backlog entry that outlived its condition;
+  `unreadable()` is the verdict with None counts.
+- `sqlkit.column_watch.reads.scope_probe(rules, min_rows=, sql=)`: the live `Io.scope` over the
+  catalog, read in a savepoint; a failed read is `unreadable()`, never zeros. `SQL_TABLES_WITH_ROWS`
+  is the plain-Postgres default; a host with its own row estimate passes its statement.
+
 ## [0.34.0]
 
 ### Added
