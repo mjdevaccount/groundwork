@@ -28,7 +28,7 @@ dependencies = [
     # The lane core (`platform_kit.lanes`), `PluginLoadError` (`plugins`, which imports pluggy) and
     # `packs`, which brings pack-contracts, whose rule versions the content contract
     # (`content_data.contract`).
-    "platform-kit[packs,plugins] @ git+https://github.com/mjdevaccount/groundwork@platform-kit-v0.34.0#subdirectory=packages/platform-kit",
+    "platform-kit[packs,plugins] @ git+https://github.com/mjdevaccount/groundwork@platform-kit-v0.35.0#subdirectory=packages/platform-kit",
     # Content items and data classes, prompt packs, the Embedder port.
     "llm-ports>=1.26.0",
 ]
