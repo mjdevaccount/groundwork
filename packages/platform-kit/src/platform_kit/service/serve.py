@@ -33,7 +33,6 @@ from typing import TYPE_CHECKING, Any, Self
 
 import uvicorn
 from pydantic import model_validator
-from uvicorn.config import STARTUP_FAILURE
 
 from platform_kit.config import Domain, knob
 from platform_kit.config import KnobClass as K
@@ -41,7 +40,11 @@ from platform_kit.config import KnobClass as K
 if TYPE_CHECKING:
     from collections.abc import Generator
 
-__all__ = ["QuietServer", "StopBudget", "build_server", "check_stop_budget", "serve_until_cancelled"]
+#: uvicorn.run's exit code for a server that never started. Its home module moved between uvicorn
+#: releases (absent from `uvicorn.config` at the floor), so the value is pinned here.
+STARTUP_FAILURE = 3
+
+__all__ = ["STARTUP_FAILURE", "QuietServer", "StopBudget", "build_server", "check_stop_budget", "serve_until_cancelled"]
 
 
 def check_stop_budget(graceful_s: float, stop_grace_s: float, margin_s: float) -> None:

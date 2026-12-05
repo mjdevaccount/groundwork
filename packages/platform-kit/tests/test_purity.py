@@ -115,6 +115,7 @@ ROOT_DIST: dict[str, str] = {
     "httpx": "httpx",
     "jwt": "pyjwt",
     "croniter": "croniter",
+    "uvicorn": "uvicorn",
     # A namespace root shared by every OpenTelemetry distribution: granted through the API, which
     # each of [otel]'s distributions installs (the metadata test pins the exact set).
     "opentelemetry": "opentelemetry-api",
