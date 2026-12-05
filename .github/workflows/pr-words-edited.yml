@@ -1,0 +1,26 @@
+# pr-words-edited -- a PR whose title or body is EDITED is ruled again for deny-listed words.
+#
+# ci.yml's `pr-words` job (required through `test`) rules the PR's commit messages, title and body
+# on every push. A title or body edited after that push is never pushed, so ci.yml never re-reads
+# it; re-running the whole gate on every edit (bots edit PR bodies) would cost a full CI run each
+# time. This runs the same ci-kit reusable on `edited` alone. It is NOT a required check: a red
+# here is the PR's visible flag, and the history scan of base reads the squash after the merge.
+name: pr-words-edited
+
+on:
+  pull_request:
+    types: [edited]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pr-words:
+    permissions:
+      contents: read
+    uses: mjdevaccount/ci-kit/.github/workflows/consumer-words-pr.yml@v1
+    with:
+      deny: ci/consumer-words.json
