@@ -7,6 +7,8 @@ import logging
 import os
 import subprocess
 import sys
+import threading
+import time
 from typing import TYPE_CHECKING
 
 import pytest
@@ -106,6 +108,83 @@ def test_the_task_ticks_and_is_held_until_it_ends(tmp_path: pathlib.Path) -> Non
 
     asyncio.run(run())
     assert hb.beats >= 2 and p.exists()
+
+
+def test_the_ticker_writes_off_the_loop_and_runs_the_hook_on_it(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The 2026-12-05 stall: open(path, "w") held by the filesystem for seconds, inline on the loop.
+    A write held 0.3 s must not hold the loop; the hook stays on the loop thread."""
+    import pathlib as _pathlib
+
+    real = _pathlib.Path.write_text
+    writer_threads: list[int] = []
+
+    def held_write(self: _pathlib.Path, *a: object, **kw: object) -> int:
+        writer_threads.append(threading.get_ident())
+        time.sleep(0.3)
+        return real(self, *a, **kw)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(_pathlib.Path, "write_text", held_write)
+    hook_threads: list[int] = []
+    hb = HeartbeatFile(tmp_path / "hb", on_beat=lambda: hook_threads.append(threading.get_ident()))
+
+    async def run() -> tuple[int, float]:
+        loop_thread = threading.get_ident()
+        task = hb.start_task(interval_s=0.01)
+        worst, last = 0.0, time.perf_counter()
+        while time.perf_counter() - last < 1.0 and hb.beats < 2:
+            await asyncio.sleep(0.01)
+            now = time.perf_counter()
+            worst, last = max(worst, now - last), now
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        return loop_thread, worst
+
+    loop_thread, worst = asyncio.run(run())
+    assert hb.beats >= 2
+    assert worst < 0.15, f"the loop was held {worst:.3f}s by a heartbeat write"
+    assert writer_threads and loop_thread not in writer_threads
+    assert hook_threads and set(hook_threads) == {loop_thread}
+
+
+def test_abeat_throttles_like_beat(tmp_path: pathlib.Path) -> None:
+    clock, p = _Clock(), tmp_path / "hb"
+    hb = HeartbeatFile(p, clock=clock)
+
+    async def run() -> list[bool]:
+        first = await hb.abeat()
+        second = await hb.abeat()  # inside the 5 s window
+        clock.t += 5
+        return [first, second, await hb.abeat()]
+
+    assert asyncio.run(run()) == [True, False, True]
+    assert hb.beats == 2 and p.exists()
+
+
+def test_a_slow_write_is_counted_and_logged(tmp_path: pathlib.Path, caplog: pytest.LogCaptureFixture) -> None:
+    """Off the loop, a disk stall no longer shows as loop lag: the heartbeat itself names it."""
+    reads = iter([0.0, 0.001, 10.0, 12.5])
+    hb = HeartbeatFile(tmp_path / "hb", min_interval_s=0.0, timer=lambda: next(reads))
+    with caplog.at_level(logging.WARNING, logger="platform_kit.daemon.heartbeat"):
+        hb.beat()
+        assert hb.slow_writes == 0 and hb.last_write_s == pytest.approx(0.001)
+        hb.beat()
+    assert hb.slow_writes == 1 and hb.last_write_s == pytest.approx(2.5)
+    assert [r.getMessage() for r in caplog.records] == [f"heartbeat_write_slow path={hb.path} write_s=2.500"]
+
+
+def test_a_failing_write_is_timed_too(tmp_path: pathlib.Path) -> None:
+    reads = iter([0.0, 3.0])
+    hb = HeartbeatFile(tmp_path / "missing" / "hb", timer=lambda: next(reads))
+    assert hb.beat() is False
+    assert hb.write_failures == 1 and hb.slow_writes == 1 and hb.last_write_s == pytest.approx(3.0)
+
+
+def test_a_negative_slow_write_threshold_is_refused(tmp_path: pathlib.Path) -> None:
+    with pytest.raises(ValueError, match="slow_write_s"):
+        HeartbeatFile(tmp_path / "hb", slow_write_s=-0.1)
 
 
 def test_the_task_refuses_a_loop_that_is_not_running(tmp_path: pathlib.Path) -> None:

@@ -11,6 +11,14 @@ file's mtime goes stale. Two liveness styles, chosen per process:
   that beats every `interval_s`. Its work awaits can legitimately block for minutes, so an in-loop
   beat would false-alarm; the task proves the process and its event loop are alive.
 
+THE TICKER WRITES OFF THE LOOP (0.41.0). `open(path, "w")` truncates, and on an ext4 overlay under
+host I/O pressure the truncate waits on the filesystem journal: 1-3 s in one consumer (2026-12-05,
+every one of 21 event-loop stalls in three daemons in 24 h was this open, gc 0 s). Written inline,
+the liveness ticker was the thing holding the loop it reports on. `run()` now awaits the write on a
+worker thread (`asyncio.to_thread`) and runs the hook back on the loop thread, where a hook that
+schedules loop work (a gauge publisher) expects to be. A write slower than `slow_write_s` is counted
+(`slow_writes`, `last_write_s`) and logged, so a disk stall the loop no longer feels stays readable.
+
 THE FILE IS A HEARTBEAT ONLY WHEN SOMETHING OUTSIDE READS IT. A healthcheck alone is visibility
 (nothing pages on a container's health state by default), so the injected `on_beat` hook is the
 place to land a scraped twin: a gauge row a metrics endpoint renders as an age, which an alert
@@ -44,6 +52,8 @@ log: logging.Logger = logging.getLogger("platform_kit.daemon.heartbeat")
 
 DEFAULT_MIN_INTERVAL_S = 5.0
 DEFAULT_TASK_INTERVAL_S = 10.0
+#: a write this slow is a disk stall worth a log line (a healthy tmpfs/ext4 write is microseconds)
+DEFAULT_SLOW_WRITE_S = 1.0
 
 
 class HeartbeatFile:
@@ -57,9 +67,15 @@ class HeartbeatFile:
         on_beat: Callable[[], object] | None = None,
         clock: Callable[[], float] = time.monotonic,
         wall: Callable[[], float] = time.time,
+        slow_write_s: float = DEFAULT_SLOW_WRITE_S,
+        timer: Callable[[], float] = time.perf_counter,
     ) -> None:
         if min_interval_s < 0:
             raise ValueError(f"min_interval_s must be >= 0, got {min_interval_s!r}")
+        if slow_write_s < 0:
+            raise ValueError(f"slow_write_s must be >= 0, got {slow_write_s!r}")
+        self._slow_write_s = slow_write_s
+        self._timer = timer
         self._path = Path(path)
         self._min_interval_s = min_interval_s
         self._on_beat = on_beat
@@ -73,6 +89,10 @@ class HeartbeatFile:
         self.write_failures: int = 0
         #: beats whose `on_beat` hook raised (the first is logged)
         self.hook_failures: int = 0
+        #: writes that took at least `slow_write_s` (each is logged: a disk stall, rate-bound by the beat)
+        self.slow_writes: int = 0
+        #: seconds the last write took (None before the first)
+        self.last_write_s: float | None = None
 
     @property
     def path(self) -> Path:
@@ -83,16 +103,31 @@ class HeartbeatFile:
         """Touch the file and run the hook, at most once per `min_interval_s` (the instance's when
         None). True when the file was written; False when throttled or the write failed. Never raises
         an Exception."""
+        if not self._due(min_interval_s):
+            return False
+        wrote = self._write()
+        self._run_hook()
+        return wrote
+
+    async def abeat(self, min_interval_s: float | None = None) -> bool:
+        """`beat()` for code on an event loop: the file write runs on a worker thread, so a write the
+        filesystem holds for seconds never holds the loop; the hook runs after it on the loop thread."""
+        if not self._due(min_interval_s):
+            return False
+        wrote = await asyncio.to_thread(self._write)
+        self._run_hook()
+        return wrote
+
+    def _due(self, min_interval_s: float | None) -> bool:
         interval = self._min_interval_s if min_interval_s is None else min_interval_s
         now = self._clock()
         if self._last is not None and now - self._last < interval:
             return False
         self._last = now  # a failing write is throttled too: a broken disk is not retried in a hot loop
-        wrote = self._write()
-        self._run_hook()
-        return wrote
+        return True
 
     def _write(self) -> bool:
+        started = self._timer()
         try:
             self._path.write_text(str(int(self._wall())), encoding="ascii")
         except OSError:
@@ -100,8 +135,16 @@ class HeartbeatFile:
             if self.write_failures == 1:
                 log.warning("heartbeat_write_failed path=%s", self._path, exc_info=True)
             return False
+        finally:
+            self._time_write(self._timer() - started)
         self.beats += 1
         return True
+
+    def _time_write(self, took: float) -> None:
+        self.last_write_s = took
+        if took >= self._slow_write_s:
+            self.slow_writes += 1
+            log.warning("heartbeat_write_slow path=%s write_s=%.3f", self._path, took)
 
     def _run_hook(self) -> None:
         if self._on_beat is None:
@@ -114,9 +157,9 @@ class HeartbeatFile:
                 log.warning("heartbeat_hook_failed path=%s", self._path, exc_info=True)
 
     async def run(self, interval_s: float = DEFAULT_TASK_INTERVAL_S) -> None:
-        """Beat every `interval_s`, unthrottled, until cancelled."""
+        """Beat every `interval_s`, unthrottled, until cancelled. The write is off the loop (`abeat`)."""
         while True:
-            self.beat(min_interval_s=0.0)
+            await self.abeat(min_interval_s=0.0)
             await asyncio.sleep(interval_s)
 
     def start_task(self, interval_s: float = DEFAULT_TASK_INTERVAL_S) -> asyncio.Task[None]:
