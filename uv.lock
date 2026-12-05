@@ -892,7 +892,7 @@ telegram = [
 requires-dist = [
     { name = "content-data", extras = ["db", "gmail", "telegram", "evals", "research"], marker = "extra == 'all'", editable = "packages/content-data" },
     { name = "dlt", marker = "extra == 'gmail'", specifier = ">=1.27.2" },
-    { name = "fastapi", marker = "extra == 'research'", specifier = ">=0.115" },
+    { name = "fastapi", marker = "extra == 'research'", specifier = ">=0.115.3" },
     { name = "google-api-python-client", marker = "extra == 'gmail'", specifier = ">=2.170" },
     { name = "google-auth", extras = ["requests"], marker = "extra == 'gmail'", specifier = ">=2.40" },
     { name = "httplib2", marker = "extra == 'gmail'", specifier = ">=0.31.1" },
