@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 def _fresh_state() -> Iterator[None]:
     """`setup()`'s latch is process-wide by design; every test starts and ends dormant."""
     saved = dict(tracing._state)
-    tracing._state.update(started=False, tracer_name=tracing.DEFAULT_TRACER_NAME)
+    tracing._state.update(started=False, tracer_name=tracing.DEFAULT_TRACER_NAME, statement_spans=None)
     yield
     tracing._state.clear()
     tracing._state.update(saved)

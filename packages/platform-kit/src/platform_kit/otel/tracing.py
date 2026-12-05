@@ -60,12 +60,14 @@ __all__ = [
     "record_failure",
     "setup",
     "started",
+    "statement_span_lines",
+    "statement_spans_attached",
     "trace_engine",
     "tracer",
     "unit_span",
 ]
 
-_state: dict[str, Any] = {"started": False, "tracer_name": DEFAULT_TRACER_NAME}
+_state: dict[str, Any] = {"started": False, "tracer_name": DEFAULT_TRACER_NAME, "statement_spans": None}
 
 
 def enabled() -> bool:
@@ -185,6 +187,12 @@ def trace_engine(engine: object, *, skip_dep_check: bool = False) -> bool:
     """
     if not _state["started"]:
         return False
+    attached = _trace_engine(engine, skip_dep_check=skip_dep_check)
+    _state["statement_spans"] = attached
+    return attached
+
+
+def _trace_engine(engine: object, *, skip_dep_check: bool) -> bool:
     try:
         from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
 
@@ -199,6 +207,30 @@ def trace_engine(engine: object, *, skip_dep_check: bool = False) -> bool:
         return False
     log.info("tracing: statement spans attached to engine %s", id(target))
     return True
+
+
+def statement_spans_attached() -> bool | None:
+    """What the last `trace_engine` call in this process reported: None until one ran with tracing
+    started (unknown, never False), else whether statement spans attached."""
+    value = _state.get("statement_spans")
+    return None if value is None else bool(value)
+
+
+def statement_span_lines(metric: str) -> list[str]:
+    """`<metric> 1|0` as Prometheus text-exposition lines (no trailing newline): 1 when the
+    instrumentor attached statement spans, 0 when it refused (tracing on, statements dark); EMPTY
+    before `trace_engine` ran with tracing started. The refusal is otherwise one log line, and
+    statements that are never spanned look exactly like a quiet database. The name is the caller's.
+    """
+    attached = statement_spans_attached()
+    if attached is None:
+        return []
+    return [
+        f"# HELP {metric} 1 when the SQLAlchemy instrumentor attached statement spans to this process's"
+        " engine, 0 when it refused (tracing on, statements dark).",
+        f"# TYPE {metric} gauge",
+        f"{metric} {int(attached)}",
+    ]
 
 
 def instrument_app(app: object, *, excluded_urls: str = DEFAULT_EXCLUDED_URLS) -> None:
