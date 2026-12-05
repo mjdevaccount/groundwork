@@ -170,3 +170,32 @@ def test_put_with_a_silent_exporter_is_written_but_unproven(tmp_path: Path) -> N
     got = _put(tmp_path, "push_h.prom", "push_h 1\n", down)
     assert got.rc == 3 and "did not answer" in got.message
     assert (tmp_path / "push_h.prom").exists()
+
+
+def test_put_skips_unreadable_and_unrelated_neighbours(tmp_path: Path) -> None:
+    (tmp_path / "dir.prom").mkdir()  # globbed but unreadable: skipped, never a refusal
+    (tmp_path / "other.prom").write_text("# TYPE app_other gauge\napp_other 1\n")  # no shared family
+    got = _put(tmp_path, "push_a.prom", GOOD, _judge(tmp_path))
+    assert got.rc == 0, got.message
+
+
+def test_default_fetch_reads_the_exporter_over_http(monkeypatch: pytest.MonkeyPatch) -> None:
+    class _Resp:
+        def __enter__(self) -> _Resp:
+            return self
+
+        def __exit__(self, *_a: object) -> None:
+            return None
+
+        def read(self) -> bytes:
+            return b"app_a 1\n\xff"
+
+    seen: list[tuple[str, float]] = []
+
+    def urlopen(url: str, timeout: float) -> _Resp:
+        seen.append((url, timeout))
+        return _Resp()
+
+    monkeypatch.setattr("urllib.request.urlopen", urlopen)
+    assert tf._fetch("http://exporter.invalid/metrics") == "app_a 1\n\ufffd"
+    assert seen == [("http://exporter.invalid/metrics", 5)]
