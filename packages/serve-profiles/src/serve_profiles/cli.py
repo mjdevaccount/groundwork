@@ -21,6 +21,7 @@ bundled profile when there is exactly one.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import sys
 from importlib import resources
 from pathlib import Path
@@ -186,8 +187,22 @@ def _run(args: argparse.Namespace, profile: schema.Profile, upstream: Upstream) 
     return code
 
 
+def _tolerant_streams() -> None:
+    # Model text reaches stdout (the smoke prints the reply). On a cp1252 console (Windows CI) a
+    # character outside the code page raised UnicodeEncodeError AFTER the smoke passed, so the
+    # job read red on output alone, and only on the runs whose reply held such a character.
+    # Print it escaped instead. Same rule as mcp-catalog's cli._tolerant_streams; kept as a twin,
+    # not a shared dependency, because the two wheels release independently.
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            with contextlib.suppress(ValueError, OSError):  # a closed or detached stream
+                reconfigure(errors="backslashreplace")
+
+
 def main(argv: Sequence[str] | None = None, *, upstream: Upstream | None = None) -> int:
     """Run the CLI; returns the exit code. ``upstream`` replaces GitHub (tests)."""
+    _tolerant_streams()
     args = _parser().parse_args(argv)
     if args.cmd == "list":
         for name in sorted(bundled()):
