@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from typing import Any
 
 import pytest
 from llm_ports.ports import Embedded
@@ -86,5 +87,46 @@ async def test_sql_repository_runs_its_four_shapes() -> None:
             assert await repo._first("SELECT name FROM t WHERE id = :i", i=2) == {"name": "b"}
             assert await repo._first("SELECT name FROM t WHERE id = :i", i=9) is None
             assert await repo._scalar("SELECT count(*) FROM t") == 2
+    finally:
+        await engine.dispose()
+
+
+async def test_sql_repository_rows_hold_the_loop_for_at_most_inline_rows(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A long result is converted off the event loop; a short one never pays the thread hop.
+
+    5.3M rows built into dicts ON the loop held a web service for 19.5s: the head of a result is
+    converted inline, the rest in a worker thread, and every row comes back once, in order.
+    """
+    import threading
+
+    from content_data.repositories import base
+
+    seen: list[tuple[bool, int]] = []  # (on the loop's thread, rows converted)
+    real = base._dicts
+
+    def rec(rows: Any) -> list[dict[str, Any]]:
+        out = real(rows)
+        seen.append((threading.current_thread() is threading.main_thread(), len(out)))
+        return out
+
+    monkeypatch.setattr(base, "_dicts", rec)
+    long_n = base.INLINE_ROWS + 501
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    try:
+        async with engine.connect() as conn, AsyncSession(bind=conn) as session:
+            repo = SqlRepository(session)
+            await repo._exec("CREATE TABLE t (id INTEGER PRIMARY KEY)")
+            await repo._exec(
+                "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < :m) "
+                "INSERT INTO t SELECT i FROM n",
+                m=long_n,
+            )
+            rows = await repo._rows("SELECT id FROM t ORDER BY id")
+            assert [r["id"] for r in rows] == list(range(1, long_n + 1))
+            assert seen == [(True, base.INLINE_ROWS), (False, 501)]  # the tail ran on a worker thread
+            seen.clear()
+            short = await repo._rows("SELECT id FROM t WHERE id < :n ORDER BY id", n=base.INLINE_ROWS)
+            assert len(short) == base.INLINE_ROWS - 1
+            assert seen == [(True, base.INLINE_ROWS - 1)]  # under the bound: no thread hop
     finally:
         await engine.dispose()

@@ -6,6 +6,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.1.1]
+
+### Fixed
+
+- `SqlRepository._rows` no longer holds the event loop for a long result. The result is already
+  buffered when `execute` returns, so building the dicts is pure CPU: 5.3M rows held a web service's
+  loop for 19.5s. The first `INLINE_ROWS` (2000) rows are converted on the loop and the rest in a
+  worker thread (`asyncio.to_thread`); a short result never pays the thread hop. The same conversion
+  is public as `repositories.base.rows_as_dicts(result)`.
+
+### Changed
+
+- The pip pin on platform-kit moves to `platform-kit-v0.32.0`, the code uv installs.
+
 ## [1.1.0]
 
 ### Added

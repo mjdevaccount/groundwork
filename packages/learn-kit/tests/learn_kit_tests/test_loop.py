@@ -250,3 +250,23 @@ async def test_failed_is_red_only_when_nothing_was_measured_landed_or_applied() 
     ]
     assert all(failed(r) and failed(r.as_dict()) for r in red)
     assert failed({}), "a result missing its keys reads red"
+
+
+async def test_run_fits_off_the_event_loop_thread() -> None:
+    """`fit` is pure CPU: it runs on a worker thread, never on the caller's event loop.
+
+    A 6.4s fit run inline held a web service's loop for its whole length.
+    """
+    import threading
+
+    threads: list[threading.Thread] = []
+
+    @dataclass
+    class Where(Mean):
+        def fit(self, evidence: list[float]) -> Fit:
+            threads.append(threading.current_thread())
+            return super().fit(evidence)
+
+    got = await run(Where([1.0, 2.0, 3.0]), MemoryRunLedger())
+    assert got.verdict.decision == "pass"
+    assert threads and threads[0] is not threading.current_thread()

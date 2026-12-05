@@ -1,6 +1,6 @@
 [project]
 name = "content-data"
-version = "1.1.0"
+version = "1.1.1"
 description = "A content-source registry as data: content.yaml validated against built-in and pack-contributed kinds, prompt-pack pins with one fingerprint, a conformance kit a domain runs over its own registry, a Gmail source, a Telegram channel reader, embed-result helpers and a session-bound SQL repository base."
 readme = "README.md"
 license = "MIT"
@@ -28,7 +28,7 @@ dependencies = [
     # The lane core (`platform_kit.lanes`), `PluginLoadError` (`plugins`, which imports pluggy) and
     # `packs`, which brings pack-contracts, whose rule versions the content contract
     # (`content_data.contract`).
-    "platform-kit[packs,plugins] @ git+https://github.com/mjdevaccount/groundwork@platform-kit-v0.31.0#subdirectory=packages/platform-kit",
+    "platform-kit[packs,plugins] @ git+https://github.com/mjdevaccount/groundwork@platform-kit-v0.32.0#subdirectory=packages/platform-kit",
     # Content items and data classes, prompt packs, the Embedder port.
     "llm-ports>=1.26.0",
 ]
