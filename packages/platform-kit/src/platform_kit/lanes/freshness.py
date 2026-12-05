@@ -26,7 +26,7 @@ name raises `UnknownClock`, and a clock that cannot count a span (`hours() -> No
 
 `judge(spec, obs, now=)` is the ONLY entry point a consumer calls: it takes datetimes (an
 `Observation`), resolves the lane's clock, applies the limit and returns a `Judged` with its `why`.
-`verdict(...)` stays as the pure core it calls.
+`verdict(...)` stays as the pure core it calls; `run_arm(state, ...)` lays the run ledger over an `ok`.
 """
 
 from __future__ import annotations
@@ -326,3 +326,22 @@ def _why(state: str, obs: Observation, *, clock: str, lim: float | None, age: fl
         "held": f"held by the operator: {obs.held}",
         "HELD_LONG": f"held since {obs.held_since} and never revisited: {obs.held}",
     }.get(state, state)
+
+
+def run_arm(
+    state: str, *, last_run: dt.datetime | None, limit_h: float | None, clock: Clock | str, now: dt.datetime
+) -> str:
+    """THE RUN ARM over an `ok` output verdict: fresh output with no FINISHED run inside the limit is
+    STOPPED. A table another writer also fills (a backfill, a second lane) keeps its output fresh
+    while this lane's own schedule is dead; output age alone vouches for the wrong writer.
+
+    Any state but `ok` passes through. `last_run` None is STOPPED; a silence the clock cannot count,
+    or no limit, is `unknown` (never ok). `limit_h` is in `clock` hours, like `due_h`."""
+    if state != "ok":
+        return state
+    if last_run is None:
+        return "STOPPED"
+    if limit_h is None:
+        return "unknown"
+    silence = on_clock(_hours_ago(last_run, now), clock, now)
+    return "unknown" if silence is None else "STOPPED" if silence > limit_h else "ok"

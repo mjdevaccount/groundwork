@@ -6,6 +6,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.36.0]
+
+### Added
+
+- `daemon.build_clock.BuildClock(prefix, what=, phases=, extras=)` (core, stdlib): an on-demand
+  build's cost by phase (`P_seconds{phase}`), declared extra gauges, `Ps_total{outcome}`,
+  `P_last_attempt_failed` (a STATE: holds until a real success) and `P_inflight_seconds`, owned
+  per `running()` block so a cancelled queued build cannot clear a hung one's clock. Absent until a
+  build starts; the cost gauges absent until one finishes. Undeclared phases/extras are refused.
+- `sqlkit.json_value()` (a jsonb value a codec-less read handed back as text, decoded) and
+  `sqlkit.jsonable()` (JSON-native python for a response body: ISO datetimes, sorted sets, tuples
+  as lists; everything else untouched).
+- `service.admin_run.ceilings(specs, measured)`: each declared kind beside its measured p50/p95
+  and `ceiling_is_real` (seconds vs milliseconds converted); an unreadable ledger (None) is None
+  per row, never the "no runs yet" shape.
+- `lanes.freshness.run_arm(state, last_run=, limit_h=, clock=, now=)`: over an `ok` output verdict,
+  no finished run of the lane's own inside the limit is STOPPED (a shared table's other writer
+  must not vouch for a dead schedule); an uncountable silence or no limit is `unknown`.
+
 ## [0.35.0]
 
 ### Added
