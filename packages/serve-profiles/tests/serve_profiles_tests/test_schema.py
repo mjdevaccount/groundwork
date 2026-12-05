@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 def test_the_bundled_profile_loads() -> None:
     p = schema.loads(bundled_text())
     assert p.name == "16gb-blackwell"
-    assert p.pins.llama_cpp_build == "b12359"
+    assert p.pins.llama_cpp_build == "b12977"
     assert [m.id for m in p.models][:2] == ["qwen3.5-9b", "qwen3.6-27b"]
     chat = p.model("qwen3.5-9b")
     assert chat is not None and chat.mmproj is not None and chat.mmproj.remote_file == "mmproj-BF16.gguf"
