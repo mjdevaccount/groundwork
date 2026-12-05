@@ -29,13 +29,18 @@ package = "learn-kit"
 # server-side validation): learn_kit_tests/_store_contract.py, the suite the in-memory stores
 # pass in test_store_contract.py, run over the adapter. The local SQLite-store half of the same
 # module stays on every run. Its paths include the learn-kit core the adapter serialises (the row
-# and version types, the store protocols, the registry's refusals, the loop the suite drives).
+# and version types, the store protocols, the registry's refusals, the loop the suite drives and
+# the gate whose verdict it writes): tests/test_ci_affected.py holds that import closure inside.
 paths = [
     "packages/learn-kit/src/learn_kit/adapters/mlflow/*",
     "packages/learn-kit/src/learn_kit/_types.py",
     "packages/learn-kit/src/learn_kit/_protocols.py",
     "packages/learn-kit/src/learn_kit/_extras.py",
     "packages/learn-kit/src/learn_kit/registry.py",
+    "packages/learn-kit/src/learn_kit/stores.py",
+    "packages/learn-kit/src/learn_kit/gate.py",
+    "packages/learn-kit/src/learn_kit/stores.py",
+    "packages/learn-kit/src/learn_kit/gate.py",
     "packages/learn-kit/src/learn_kit/loop.py",
     "packages/learn-kit/tests/learn_kit_tests/test_adapter_mlflow.py",
     "packages/learn-kit/tests/learn_kit_tests/_store_contract.py",

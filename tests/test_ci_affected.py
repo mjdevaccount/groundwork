@@ -14,7 +14,8 @@ These are its must-fire cases, each against the REAL workspace graph and config 
 And the inputs it trusts are held true: the declared graph equals the lock's, no package imports
 a first-party package it does not declare (an undeclared import would escape the reverse closure),
 every member has a test-lowest leg, every contract id marks a test (and every marked id is
-declared), and the coverage floors the workflow declares are the ones the selector knows.
+declared), every contract's paths hold its own package's import closure and every glob still
+matches a file, and the coverage floors the workflow declares are the ones the selector knows.
 """
 
 from __future__ import annotations
@@ -190,7 +191,8 @@ def test_an_adapter_edit_moves_its_contract_digest_and_selects_it(contract: Any)
     tree = _tree()
     base = A.contract_digest(contract, tree, LOCK)
     mine = [p for p in tree if any(A.fnmatch.fnmatchcase(p, g) for g in contract.paths)]
-    assert mine, f"contract {contract.id}: its globs match no file"
+    for glob in contract.paths:  # one dead glob (a renamed file) is an input that stopped counting
+        assert any(A.fnmatch.fnmatchcase(p, glob) for p in tree), f"contract {contract.id}: {glob} matches no file"
     for path in mine:
         moved = {**tree, path: "1" * 40}
         head = A.contract_digest(contract, moved, LOCK)
@@ -268,6 +270,46 @@ def test_a_contract_covers_only_its_own_inputs_and_a_job_contract_covers_nothing
         assert "/src/" in glob, glob
     if contract.jobs:
         assert contract.cover == (), "a job contract runs no pytest: omitting its source would drop it off the floor"
+
+
+@pytest.mark.parametrize("contract", CONTRACTS, ids=lambda c: c.id)
+def test_a_contract_hashes_every_own_package_module_its_inputs_import(contract: Any) -> None:
+    """Its paths hold the closure of same-package imports, and it locks a real dependency.
+
+    A module the adapter or its suite imports (directly or through another) changes what the real
+    run proves; outside the paths, an edit to it would leave the digest equal and skip the run.
+    """
+    assert contract.locked, f"{contract.id}: no locked distribution, so a dependency bump never re-runs it"
+    module = next(m.module for m in A.members().values() if m.name == contract.package)
+    src = ROOT / "packages" / contract.package / "src"
+
+    def matched(rel: str) -> bool:
+        return any(A.fnmatch.fnmatchcase(rel, g) for g in contract.paths)
+
+    def resolve(dotted: str) -> Path | None:
+        base = src.joinpath(*dotted.split("."))
+        return next((p for p in (base.with_suffix(".py"), base / "__init__.py") if p.is_file()), None)
+
+    todo = [ROOT / p for p in _tree() if p.endswith(".py") and matched(p)]
+    seen: set[Path] = set()
+    while todo:
+        path = todo.pop()
+        if path in seen:
+            continue
+        seen.add(path)
+        here = path.relative_to(src).parent.parts if path.is_relative_to(src) else ()
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            names = [a.name for a in node.names] if isinstance(node, ast.Import) else []
+            if isinstance(node, ast.ImportFrom):
+                up = ".".join(here[: len(here) - node.level + 1]) if node.level else ""
+                origin = ".".join(x for x in (up, node.module or "") if x)
+                names = [origin] + [f"{origin}.{a.name}" for a in node.names]
+            # the bare package (`from learn_kit import X`) re-exports everything; its own names
+            # resolve below as `learn_kit.X` where X is a module
+            hits = (resolve(n) for n in names if n.startswith(module + "."))
+            todo.extend(h for h in hits if h is not None)
+    missing = sorted(p.relative_to(ROOT).as_posix() for p in seen if not matched(p.relative_to(ROOT).as_posix()))
+    assert not missing, f"{contract.id}: its inputs import these, outside its paths: {missing}"
 
 
 def test_a_lock_bump_selects_the_members_whose_closure_holds_it() -> None:
