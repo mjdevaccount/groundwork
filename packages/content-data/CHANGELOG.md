@@ -15,6 +15,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   such double failed with `AttributeError`. The bounded inline head is now taken with
   `itertools.islice` over the same iterator whose tail goes to the worker thread.
 
+### Changed
+
+- The pip pin on platform-kit moves to `platform-kit-v0.33.0`, the code uv installs.
+
 ## [1.1.1]
 
 ### Fixed
