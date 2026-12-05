@@ -288,18 +288,9 @@ def test_get_json(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_get_json_on_an_http_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("FAKE_MODE", "never")  # every GET answers 503
+    monkeypatch.setenv("FAKE_MODE", "nomodels")  # healthy, but /models answers 503
     port = smoke.free_port()
-    proc = subprocess.Popen([*FAKE, "--port", str(port)], stdout=subprocess.DEVNULL)
-    try:
-        for _ in range(100):
-            try:
-                smoke.get_json(f"http://127.0.0.1:{port}/models", 2.0)
-            except OSError as e:
-                if "HTTP 503" in str(e):
-                    break
-        else:  # pragma: no cover -- the stand-in never answered
-            pytest.fail("no HTTP 503")
-    finally:
-        proc.kill()
-        proc.wait()
+    with smoke.serving([*FAKE, "--port", str(port)], port, tmp_path / "s.log") as base:
+        err = pytest.raises(OSError, match="HTTP 503")
+        with err:
+            smoke.get_json(f"{base}/models", 5.0)

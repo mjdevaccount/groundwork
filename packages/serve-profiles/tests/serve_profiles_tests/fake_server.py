@@ -3,7 +3,7 @@
 The mode is the FAKE_MODE environment variable: `ok` (healthy, a completion that drafted),
 `nodraft` (a completion with no draft counters), `exit` (exits 3 at once), `never` (never
 healthy), `loading` (503 twice, then ok), `garbage` (the completion body is not JSON), `error`
-(the completion is a 500).
+(the completion is a 500), `nomodels` (healthy, but /models answers 503).
 """
 
 from __future__ import annotations
@@ -30,7 +30,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         HITS["health"] += 1
-        if MODE == "never" or (MODE == "loading" and HITS["health"] <= 2):
+        if (
+            MODE == "never"
+            or (MODE == "loading" and HITS["health"] <= 2)
+            or (MODE == "nomodels" and self.path == "/models")
+        ):
             self._send(503, b'{"status":"loading"}')
             return
         self._send(200, b'{"data":[]}' if self.path == "/models" else b'{"status":"ok"}')
