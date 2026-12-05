@@ -14,8 +14,10 @@ CASE arm (no column context to infer a type from), and asyncpg refused the state
 (`AmbiguousParameterError: inconsistent types deduced for parameter $3`) -- which every unit test
 missed, because the store was faked in all of them.
 
-Left with the consumer: queries that join the state to its OWN tables (an
-`uncovered_failures` that reads a job queue) -- subclass this store and add them.
+`uncovered_failures` joins the state to a JOB table of the `platform_kit.jobs.queue` shape (the
+`kind` / `args` / `created_at` columns): which failing triggers no follow-up job covers. The job
+table, its kind and the args key are the consumer's. Anything joining the state to the consumer's
+OWN tables stays with the consumer -- subclass this store and add it.
 """
 
 from __future__ import annotations
@@ -178,3 +180,71 @@ class WatchdogStateStore:
             ),
             {"id": watchdog_id, "subjects": list(subjects) or None},
         )
+
+    async def uncovered_failures(
+        self,
+        *,
+        now: dt.datetime,
+        jobs_table: str,
+        kind: str,
+        key_arg: str,
+        cooldown_s: int,
+        lookback_h: int,
+    ) -> list[dict[str, Any]]:
+        """Failing triggers with NO follow-up job of `kind` -> rows of watchdog_id, trigger_key,
+        last_status, last_transition_at, oldest transition first.
+
+        A trigger key is OWED a job when its row is warn/down: the watchdog id itself when no
+        subjects are stored, else "<watchdog>/<subject>" for each stored subject. It is COVERED by
+        any `kind` job whose `args->>key_arg` is that key, created no earlier than the row's
+        transition minus `cooldown_s` (a suppressed re-entry points at exactly such a job).
+
+        `lookback_h` bounds only the watchdog-level rows (an older transition was either covered or
+        already reported). Subject rows are checked whatever the row's age: a subject can enter
+        long after its watchdog went down, and that is the case this exists for. KNOWN BLIND SPOT:
+        a subject that recovered and re-failed inside one long episode is satisfied by its FIRST
+        job (no per-subject entry time is stored).
+
+        The anchor is the caller's evaluation instant, never the SQL clock; a naive datetime is
+        refused (it would be read in the session's time zone).
+        """
+        if not isinstance(now, dt.datetime) or now.tzinfo is None:
+            raise TypeError(f"uncovered_failures(now=) requires an aware datetime, got {now!r}")
+        jobs = qualified(jobs_table, "job table")
+        res = await self._s.execute(
+            text(f"""
+                WITH failing AS (
+                    SELECT watchdog_id, last_status, last_transition_at, last_subjects
+                      FROM {self.table}
+                     WHERE last_status IN ('warn', 'down')
+                ), owed AS (
+                    SELECT watchdog_id, last_status, last_transition_at, watchdog_id AS trigger_key
+                      FROM failing
+                     WHERE coalesce(cardinality(last_subjects), 0) = 0
+                       AND last_transition_at > CAST(:anchor AS timestamptz)
+                                                - make_interval(hours => CAST(:lookback AS int))
+                    UNION ALL
+                    SELECT f.watchdog_id, f.last_status, f.last_transition_at,
+                           f.watchdog_id || '/' || s.subject AS trigger_key
+                      FROM failing f
+                     CROSS JOIN LATERAL unnest(f.last_subjects) AS s(subject)
+                )
+                SELECT o.watchdog_id, o.trigger_key, o.last_status, o.last_transition_at
+                  FROM owed o
+                 WHERE NOT EXISTS (
+                        SELECT 1 FROM {jobs} j
+                         WHERE j.kind = CAST(:kind AS text)
+                           AND j.args->>CAST(:key_arg AS text) = o.trigger_key
+                           AND j.created_at >= o.last_transition_at
+                                               - make_interval(secs => CAST(:cooldown AS int)))
+                 ORDER BY o.last_transition_at, o.trigger_key
+            """),
+            {
+                "anchor": now,
+                "lookback": int(lookback_h),
+                "cooldown": int(cooldown_s),
+                "kind": kind,
+                "key_arg": key_arg,
+            },
+        )
+        return [dict(r) for r in res.mappings()]
