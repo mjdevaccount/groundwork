@@ -6,6 +6,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.41.0]
+
+### Fixed
+
+- `daemon.heartbeat.HeartbeatFile.run` (the `start_task()` ticker) no longer writes the liveness file
+  on the event loop. `open(path, "w")` truncates, and under host I/O pressure the truncate waits on
+  the filesystem journal: a consumer measured 1-3 s, every one of its 21 event-loop stalls in a day,
+  held by the ticker meant to prove the loop alive. The write now runs on a worker thread
+  (`asyncio.to_thread`); the `on_beat` hook still runs on the loop thread.
+
+### Added
+
+- `HeartbeatFile.abeat()`: the throttled beat for code on an event loop (write off the loop, hook on it).
+- Write timing: `last_write_s`, `slow_writes`, and a `heartbeat_write_slow` warning for a write of at
+  least `slow_write_s` (default 1 s), so a disk stall the loop no longer feels stays readable. The
+  clock is injectable (`timer=`, default `time.perf_counter`).
+
 ## [0.40.0]
 
 ### Added
