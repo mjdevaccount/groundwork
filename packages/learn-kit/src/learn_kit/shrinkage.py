@@ -291,3 +291,4 @@ class HierarchicalShrinkage(Params):
 
 
 __all__ = ["Cell", "HierarchicalShrinkage", "Pool", "Prior", "beta_binomial_strength", "normal_pseudo_count"]
+# measurement only: a one-package change for the proportional-CI timing (never merged)
