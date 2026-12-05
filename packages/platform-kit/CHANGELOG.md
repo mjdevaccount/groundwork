@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.33.0]
+
+### Added
+
+- `hostops.fence` (core, stdlib): the server-side change fence for a box's operations API.
+  `read_mode(path)` reads the one switch (off / observe / enforce) at request time and fails
+  closed: a missing file is observe, an unreadable, non-UTF-8 or unknown value is enforce.
+  `decide(route, tier, emergency, mode=, evaluate=)` asks an injected evaluator: enforce refuses
+  a closed fence (423) and one that could not be evaluated (503), observe runs and records
+  `would_refuse`, a non-blank reason crosses. `Recorder` writes every decision down before
+  anything runs: an audit line, `<prefix>_total` and a last-decision timestamp through
+  `textfile.write`, and a push for a crossing that carries a sha8, never the command text.
+
 ## [0.32.0]
 
 ### Added
