@@ -6,6 +6,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.7.0]
+
+### Added
+
+- The research WEB LOOP (the `research` extra), a declared synchronous LLM plane on the llm-ports
+  Chat port: `research.usecases.tool_loop.WebLoop` runs one OpenAI-shaped request through tool
+  rounds bounded by a hard wall clock, a punt gate (`is_punt`: an unsearched or ungrounded refusal
+  is rejected and a tool round forced), a no-tools synthesis pass (the only pass a
+  `response_format` grammar reaches) and a never-blank answer whose `sources` are the URLs it read;
+  the answer is stored to research memory, fail open. The consumer supplies a `WebPlane` (its
+  role, its prompt pack's `render`, its turn `stream` and a trace `scope`) and REQUIRES `today`.
+  `research.usecases.web_tools` binds the consumer's `ToolSpecs` to the five tool handlers
+  (`Toolbox`, `WebTools`); `research.domain.web_prompts` holds the loop's measured bounds, the
+  loop-only punt phrasebook and the prior-research framing.
+
+### Changed
+
+- `llm-ports` floor raised to 1.35.0 (`call.graders.is_grounded`).
+
 ## [1.6.0]
 
 ### Added
