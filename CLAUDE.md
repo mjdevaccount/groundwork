@@ -44,6 +44,12 @@ Operating rules for this workspace. The tour is `README.md`; history is each pac
   (the `mcp-catalog-alone` / `mcp-catalog-unimported` contracts; `mcp-catalog-layers` inside it).
   A check that cannot look exits 2, never 0; a change to a render is a change to the committed
   golden files under `examples/`, made on purpose.
+- **host-kit stands ALONE and ships FILES**: the standard library only, no first-party package, and
+  none imports it (`host-kit-alone` / `host-kit-unimported`). What it ships is `host_kit/files/`,
+  VENDORED into a consumer by `host-kit vendor --write` and held byte-equal by `--check` at the
+  consumer's pin (exit 0/1/2); a consumer's value enters only as a declared token (`vendor.TOKENS`).
+  A change to a shipped file is a release every consumer re-vendors; its harness
+  (`tests/host_kit_tests/lib-env.test.sh`) runs the readers against docker compose.
 - **No consumer knowledge** in any package: no application names, hostnames, addresses, schema
   names, symbol lists or a consumer's environment-variable names. Docstrings state the contract.
   `tests/test_no_consumer_knowledge.py` scans every package against one deny-list (sha256 digests).

@@ -152,6 +152,7 @@ def test_no_file_names_a_consumer() -> None:
         "honesty-stats",
         "learn-kit",
         "mcp-catalog",
+        "host-kit",
     }
     assert expected <= set(packages), packages
     hits: set[str] = set()
