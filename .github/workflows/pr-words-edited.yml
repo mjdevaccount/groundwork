@@ -1,10 +1,16 @@
-# pr-words-edited -- a PR whose title or body is EDITED is ruled again for deny-listed words.
+# pr-words-edited -- an open PR whose title or body is EDITED is ruled again for deny-listed words.
 #
 # ci.yml's `pr-words` job (required through `test`) rules the PR's commit messages, title and body
 # on every push. A title or body edited after that push is never pushed, so ci.yml never re-reads
-# it; re-running the whole gate on every edit (bots edit PR bodies) would cost a full CI run each
-# time. This runs the same ci-kit reusable on `edited` alone. It is NOT a required check: a red
-# here is the PR's visible flag, and the history scan of base reads the squash after the merge.
+# it. Adding `edited` to ci.yml would re-run the whole gate on every edit (bots edit PR bodies) and
+# its PR concurrency group would cancel the run in flight each time, so this runs the same ci-kit
+# reusable on `edited` alone.
+#
+# THE HOLE IT LEAVES: this check is NOT required, so it FLAGS, it does not block. A PR whose `test`
+# is already green and whose auto-merge is armed still merges after a retitle that names a word. With
+# this repository's squash settings the PR title is published only for a multi-commit PR (a single
+# commit's subject is a commit message, already ruled), and the body is never in the squash commit
+# (it is public PR text, which is why it is ruled at all). Blocking it needs this check REQUIRED.
 name: pr-words-edited
 
 on:
@@ -18,7 +24,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  pr-words:
+  pr-words-edited:
+    if: github.event.pull_request.state == 'open' # a merged PR's edit has no merge ref and nothing left to stop
     permissions:
       contents: read
     uses: mjdevaccount/ci-kit/.github/workflows/consumer-words-pr.yml@v1

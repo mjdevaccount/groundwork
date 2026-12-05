@@ -565,13 +565,13 @@ jobs:
       contents: read
     uses: mjdevaccount/ci-kit/.github/workflows/doc-refs.yml@v1
 
-  # What a squash merge PUBLISHES, ruled before it merges: the PR's own commit messages, its title
-  # and its body against the workspace deny-list (ci/consumer-words.json, the file the tree test
-  # reads). The tree test rules files; a squash also writes the title and every commit message into
-  # one public commit, and public history is never rewritten. `test` needs it, so it is required on
-  # every push to a PR; pr-words-edited.yml re-judges a PR whose title or body is edited later. On a
-  # push or a release's workflow_call it passes with a notice (no PR text). Reports as
-  # "pr-words / lint".
+  # A PR's own TEXT, ruled before it merges: its commit messages, title and body against the
+  # workspace deny-list (ci/consumer-words.json, the file the tree test reads). The tree test rules
+  # files; the squash commit is the branch's commit messages under the PR title (a multi-commit PR),
+  # public history is never rewritten, and the body is public PR text. A grant (own_subject) is a
+  # path, so it never excuses a word in this text. `test` needs it, so it is required on every push
+  # to a PR; pr-words-edited.yml FLAGS (not required) a title or body edited later. On a push or a
+  # release's workflow_call it passes with a notice (no PR text). Reports as "pr-words / lint".
   pr-words:
     permissions:
       contents: read

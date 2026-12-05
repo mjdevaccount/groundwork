@@ -55,7 +55,8 @@ Operating rules for this workspace. The tour is `README.md`; history is each pac
   names, symbol lists or a consumer's environment-variable names. Docstrings state the contract.
   `tests/test_no_consumer_knowledge.py` scans every package against one deny-list (sha256 digests,
   `ci/consumer-words.json`); CI's `pr-words` job holds a PR's commit messages, title and body to the
-  same list, because a squash publishes them and public history is never rewritten.
+  same list (the squash commit carries the messages and the title, and public history is never
+  rewritten). A package's `own_subject` grant is a path: it does not cover that text.
 - **Unknown is `None`, never `0`.** Datetimes carry a timezone. Value types are frozen.
 - **Typed surface**: `mypy --strict` and `pyright --verifytypes` at 100% per package.
 - **Coverage floor** in the root `pyproject.toml` is raised, never lowered.
