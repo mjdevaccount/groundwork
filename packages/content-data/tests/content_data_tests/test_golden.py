@@ -92,10 +92,10 @@ def test_check_refuses_one_pack_id_with_golden_entries_from_two_packs(tmp_path: 
     two = Report(
         {ka: plugins.PromptPacks("a", ra, golden={"x.levels": Golden(_out)}),
          kb: plugins.PromptPacks("b", rb, golden={"x.levels": Golden(_out)})},
-        {ka: "radar", kb: "tear"},
-        {"radar": pin, "tear": pin},
+        {ka: "radar", kb: "zeta"},
+        {"radar": pin, "zeta": pin},
     )  # fmt: skip
-    with pytest.raises(ContentRegistryError, match=re.escape("content_prompt_packs (packs ['radar', 'tear'])")):
+    with pytest.raises(ContentRegistryError, match=re.escape("content_prompt_packs (packs ['radar', 'zeta'])")):
         check(two)
 
 
