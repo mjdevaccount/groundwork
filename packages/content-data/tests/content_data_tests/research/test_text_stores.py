@@ -176,7 +176,7 @@ def test_a_store_whose_setup_fails_closes_its_handle(tmp_path, monkeypatch):
     opened: list[sqlite3.Connection] = []
     real = sqlite3.connect
 
-    def _spy(*a, **k):
+    def _recording_connect(*a, **k):
         conn = real(*a, **k)
         opened.append(conn)
         return conn
@@ -184,7 +184,7 @@ def test_a_store_whose_setup_fails_closes_its_handle(tmp_path, monkeypatch):
     def _boom(_conn):
         raise sqlite3.OperationalError("schema refused")
 
-    monkeypatch.setattr(stores.sqlite3, "connect", _spy)
+    monkeypatch.setattr(stores.sqlite3, "connect", _recording_connect)
     with pytest.raises(sqlite3.OperationalError):
         stores.open_store(str(tmp_path / "x.db"), 1, _boom)
     [conn] = opened
