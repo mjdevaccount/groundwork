@@ -159,7 +159,7 @@ jobs:
           PACK_CONTRACTS_LEDGER_HISTORY_REQUIRED: "1"
           CONTENT_CONTRACT_LEDGER_HISTORY_REQUIRED: "1" # content-data's contract ledger, same rule
           GROUNDWORK_TAG_HISTORY_REQUIRED: "1" # tests/test_internal_deps.py: pip/uv sibling parity per release tag
-        run: uv run --no-sync pytest -q --cov --cov-report= --cov-fail-under=0
+        run: uv run --no-sync pytest -q --cov --cov-report= --cov-fail-under=0 --durations=60 --durations-min=1.0
       # One run, four floors (raised only): every package but market-ports, content-data and learn-kit at the
       # pyproject's `fail_under`; each of those three at its own until it reaches that one.
       - name: coverage floor (workspace)
