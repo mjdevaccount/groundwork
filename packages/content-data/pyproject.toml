@@ -1,6 +1,6 @@
 [project]
 name = "content-data"
-version = "1.3.0"
+version = "1.4.0"
 description = "A content-source registry as data: content.yaml validated against built-in and pack-contributed kinds, prompt-pack pins with one fingerprint, a conformance kit a domain runs over its own registry, a Gmail source, a Telegram channel reader, embed-result helpers and a session-bound SQL repository base."
 readme = "README.md"
 license = "MIT"
@@ -28,7 +28,7 @@ dependencies = [
     # The lane core (`platform_kit.lanes`), `PluginLoadError` (`plugins`, which imports pluggy) and
     # `packs`, which brings pack-contracts, whose rule versions the content contract
     # (`content_data.contract`).
-    "platform-kit[packs,plugins] @ git+https://github.com/mjdevaccount/groundwork@platform-kit-v0.37.0#subdirectory=packages/platform-kit",
+    "platform-kit[packs,plugins] @ git+https://github.com/mjdevaccount/groundwork@platform-kit-v0.40.0#subdirectory=packages/platform-kit",
     # Content items and data classes, prompt packs, the Embedder port.
     "llm-ports>=1.26.0",
 ]
@@ -54,8 +54,11 @@ telegram = ["telethon>=1.46.0"]
 # A pack's golden-set grader and agent.yaml snapshot (`registry.packs`, imported inside functions).
 evals = ["pydantic-evals>=2.67", "pydantic-ai-slim>=2.67"]
 # Web research (`research`): the SQLite stores (fetch cache, knowledge, ledger, memory, signal
-# FTS) and the pure text, chunking, lane and fetch-policy rules; structured logs via structlog.
-research = ["structlog>=24.4"]
+# FTS), the pure text, chunking, lane and fetch-policy rules, structured logs via structlog, and
+# the MCP endpoint (`research.mcp`): the MCP SDK's server (2.x, `mcp.server.mcpserver`) on FastAPI.
+# fastapi 0.115.3 is the first whose starlette range reaches 0.41.2, the first that imports
+# `python_multipart` (older starlette imports `multipart`, a PendingDeprecationWarning under mcp).
+research = ["structlog>=24.4", "fastapi>=0.115.3", "mcp>=2.3.0", "pydantic>=2.9"]
 all = ["content-data[db,gmail,telegram,evals,research]"]
 
 [build-system]

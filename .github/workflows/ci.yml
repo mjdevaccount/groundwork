@@ -206,11 +206,13 @@ jobs:
             with: ./packages/primitives-kit
             tests: tests/market_ports_tests/contract/test_core_imports.py
           # Every extra at its floor, platform-kit from the checkout; import-linter for the
-          # contract-firing test, sqlite for the SQL base.
+          # contract-firing test, sqlite for the SQL base, httpx for the research.mcp app's ASGI
+          # client. TestClient's anyio deprecation: the same lowest-starlette test import as above.
           - package: content-data
             extras: "[all]"
             with: ./packages/platform-kit ./packages/pack-contracts
-            test_deps: aiosqlite import-linter
+            test_deps: aiosqlite import-linter httpx
+            ignore_warning: "The anyio.abc.BlockingPortal alias is deprecated"
           # The core alone, no extra: every core module imports and loads no extra's vendor.
           - package: content-data
             with: ./packages/platform-kit ./packages/pack-contracts

@@ -6,6 +6,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.4.0]
+
+### Added
+
+- `content_data.research.mcp` (the `research` extra): a research middleware's model-free routes as
+  one remote MCP endpoint. `domain.identity` (fail-closed config; the ledger caller is the verified
+  proxy identity, never a tool argument), `domain.bounds` (the tools' JSON-schema bounds and the
+  relay's limits), `usecases.relay` (`Relay`: gated, timed, one `tool_call` log line per call that
+  carries a query hash, never the query), `usecases.readiness` (200 only when the middleware takes
+  the bearer AND the key set verifies), `routers.guard` (`AccessGuard`, ASGI: 403 without a
+  verified assertion, the caller stamped on the scope), `routers.tools` (`build_server`: `search`,
+  `reddit`, `evidence`), `routers.app` (`build_app`). The server's name, instructions and any tool
+  description, the token verifier, the upstream adapter, extra hosts and origins, and the
+  readiness-gated heartbeat are injected by the consumer.
+- The `research` extra adds `fastapi`, `mcp>=2.3.0` (the SDK's `mcp.server.mcpserver`) and
+  `pydantic`.
+
+### Changed
+
+- The platform-kit pin moves to `platform-kit-v0.40.0`.
+
 ## [1.3.0]
 
 ### Added
