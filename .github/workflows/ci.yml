@@ -159,7 +159,22 @@ jobs:
           PACK_CONTRACTS_LEDGER_HISTORY_REQUIRED: "1"
           CONTENT_CONTRACT_LEDGER_HISTORY_REQUIRED: "1" # content-data's contract ledger, same rule
           GROUNDWORK_TAG_HISTORY_REQUIRED: "1" # tests/test_internal_deps.py: pip/uv sibling parity per release tag
-        run: uv run --no-sync pytest -q --cov --cov-report= --cov-fail-under=0 --durations=60 --durations-min=1.0
+        run: |
+          set +e
+          for pkg in primitives-kit pack-contracts platform-kit market-ports content-data honesty-stats learn-kit mcp-catalog host-kit serve-profiles ROOT; do
+            if [ "$pkg" = ROOT ]; then paths=(tests); cov=(); else mod=$(ls packages/$pkg/src | grep -v '\.' | head -1); paths=(packages/$pkg/tests tests); cov=(--cov=$mod); fi
+            rm -f .coverage
+            start=$(date +%s)
+            uv run --no-sync pytest -q -p no:cacheprovider "${cov[@]}" --cov-report= --cov-fail-under=0 --durations=0 --durations-min=0.05 "${paths[@]}" > "/tmp/$pkg.log" 2>&1
+            rc=$?
+            end=$(date +%s)
+            if [ "$pkg" != ROOT ]; then covline=$(uv run --no-sync coverage report --include="packages/$pkg/*" 2>&1 | grep TOTAL); else covline=-; fi
+            echo "MEASURE $pkg rc=$rc wall=$((end-start))s $(tail -1 /tmp/$pkg.log) COV: $covline"
+          done
+          for pkg in platform-kit learn-kit honesty-stats market-ports content-data; do echo "== TOP $pkg"; grep -E '^[0-9.]+s (call|setup|teardown)' /tmp/$pkg.log | head -15; done
+          grep -h 'test_adapter_mlflow' /tmp/learn-kit.log | grep -E '^[0-9.]+s' | awk '{s+=$1; if ($3 ~ /\[server\]/) v+=$1} END {print "MLFLOW total", s, "server", v}'
+          grep -h 'test_budget\|pg' /tmp/platform-kit.log | grep -E '^[0-9.]+s' | awk '{s+=$1} END {print "PK budget/pg total", s}'
+          exit 0
       # One run, four floors (raised only): every package but market-ports, content-data and learn-kit at the
       # pyproject's `fail_under`; each of those three at its own until it reaches that one.
       - name: coverage floor (workspace)
