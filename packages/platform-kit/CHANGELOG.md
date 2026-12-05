@@ -12,8 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - `[service]` and `[otel]` exclude `opentelemetry-api` 1.46.0: fastapi 0.165 imports
   `opentelemetry._logs` as a core dependency and 1.46.0 breaks it at runtime (`get_logger`
-  TypeError, fixed in 1.46.1). Excluded, not capped (groundwork#111; released here so content-data
-  1.1.1 can pin it).
+  TypeError, fixed in 1.46.1). Excluded, not capped (groundwork#111).
 
 ## [0.31.0]
 
