@@ -245,7 +245,8 @@ files = [
     "packages/serve-profiles/tests",
     "tests",
     "ci/affected.py",
-    "conftest.py",
+    # the root conftest.py is checked by its own mypy call in ci.yml: its module name, conftest,
+    # is also pack-contracts' tests/conftest.py, and one run refuses the duplicate
 ]
 plugins = ["pydantic.mypy"]
 # opentelemetry-instrumentation 0.67b0 made `BaseInstrumentor` visible to type checkers

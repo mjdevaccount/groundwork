@@ -167,7 +167,10 @@ jobs:
           version: "0.13.13"   # exact = no manifest fetch; a tool-cache hit = no network
       - run: uv sync --frozen --group types
       - name: mypy --strict
-        run: uv run --no-sync mypy
+        # the root conftest.py alone: its module name is also a package's tests/conftest.py
+        run: |
+          uv run --no-sync mypy
+          uv run --no-sync mypy conftest.py
       - name: pyright --verifytypes primitives_kit
         run: uv run --no-sync pyright --verifytypes primitives_kit --ignoreexternal
       - name: pyright --verifytypes platform_kit
