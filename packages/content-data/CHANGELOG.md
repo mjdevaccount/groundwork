@@ -6,6 +6,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.5.0]
+
+### Added
+
+- The research stores' Postgres MIRROR (the `research` extra): `research.domain.mirror_specs`
+  (pure: which SQLite tables are copied, in which mode -- incremental by a monotonic watermark,
+  or full read plus reconcile for the corpus that rewrites in place -- and how each value
+  converts), `research.repositories.mirror_source_repo` (the read side: every store opened
+  `mode=ro`, plain identifiers only, the watermark bound the way the source compares it),
+  `research.repositories.mirror_repo` (the write side: idempotent upserts keyed on the source's
+  primary key, the full-mode reconcile that refuses an empty keep-list, and
+  `research.sync_state`, the per-table freshness and last-error row), its idempotent DDL
+  `mirror_schema.sql` shipped as package data (`ensure_schema`), and
+  `research.usecases.sync_mirror.run_once` (one cycle: each table its own transaction, a failed
+  table recorded, reported through `content_data.observe.degraded`, and skipped). The connection,
+  the loop and the liveness beat are the consumer's.
+- The `research` extra adds `psycopg>=3.2`.
+
 ## [1.4.0]
 
 ### Added
