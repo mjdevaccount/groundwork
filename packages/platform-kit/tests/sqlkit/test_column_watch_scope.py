@@ -3,9 +3,14 @@ backlog entry that outlived its condition is a finding of its own."""
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pytest
 
 from platform_kit.sqlkit.column_watch import ScopeRules, classify_scope, unreadable
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 RULES = ScopeRules(
     exact={"app.audit_log": "append-only audit, no nullable facts"},
@@ -71,3 +76,31 @@ def test_unreadable_claims_nothing_and_counts_none() -> None:
     assert got["n_excused"] is None and got["n_backlog"] is None
     assert "UNKNOWN" in got["note"]
     assert unreadable("x")["note"] == "x"
+
+
+class _BrokenSession:
+    """A session whose catalog read raises inside the savepoint (no database needed)."""
+
+    def begin_nested(self) -> _BrokenSession:
+        return self
+
+    async def __aenter__(self) -> None:
+        return None
+
+    async def __aexit__(self, *exc: object) -> bool:
+        return False
+
+    async def execute(self, *_a: object, **_k: object) -> object:
+        raise RuntimeError("catalog read refused")
+
+
+def test_scope_probe_an_exception_is_unreadable_never_zeros() -> None:
+    import asyncio
+
+    from platform_kit.sqlkit.column_watch.reads import scope_probe
+
+    async def main() -> Mapping[str, object]:
+        return await scope_probe(RULES, min_rows=1)(_BrokenSession(), set())
+
+    got = asyncio.run(main())
+    assert got["n_excused"] is None and got["n_backlog"] is None and got["undecided"] == []
