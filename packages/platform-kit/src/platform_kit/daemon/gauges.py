@@ -40,6 +40,8 @@ from collections import Counter
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final
 
+from platform_kit.textfile import escape_label as _escape
+
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
 
@@ -236,10 +238,6 @@ class AgeSeries:
 
     name: str
     help: str
-
-
-def _escape(v: object) -> str:
-    return str(v).replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
 
 
 def exposition_line(name: str, labels: Mapping[str, object], value: float) -> str:
