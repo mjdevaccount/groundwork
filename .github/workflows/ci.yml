@@ -30,6 +30,7 @@
 #   dependency-review   a PR adding a vulnerable dependency is red (via `test`)
 #   unlocked-installs   a PR adding an install that does not resolve from a lock is red (via `test`)
 #   gitleaks / dup-code / doc-refs   ci-kit's reusable workflows
+#   pr-words     a PR's commit messages, title and body hold no deny-listed word (red via `test`)
 #
 # RUNNERS. Linux jobs run on the self-hosted pool when the repo variable CI_RUNNER is set (a JSON
 # label list), else ubuntu-latest; unset is the kill switch. The two serve-profiles jobs ALWAYS run
@@ -509,7 +510,7 @@ jobs:
   test:
     name: test
     if: always()
-    needs: [changes, lint, types, pytest, test-lowest, py311, build, serve-profiles, serve-profiles-serve, dependency-review, unlocked-installs, gitleaks, dup-code, doc-refs]
+    needs: [changes, lint, types, pytest, test-lowest, py311, build, serve-profiles, serve-profiles-serve, dependency-review, unlocked-installs, gitleaks, dup-code, doc-refs, pr-words]
     runs-on: ubuntu-latest # GitHub-hosted: alls-green runs `python`, which a hosted image ships
     timeout-minutes: 5
     permissions: {}
@@ -563,6 +564,20 @@ jobs:
     permissions:
       contents: read
     uses: mjdevaccount/ci-kit/.github/workflows/doc-refs.yml@v1
+
+  # A PR's own TEXT, ruled before it merges: its commit messages, title and body against the
+  # workspace deny-list (ci/consumer-words.json, the file the tree test reads). The tree test rules
+  # files; the squash commit is the branch's commit messages under the PR title (a multi-commit PR),
+  # public history is never rewritten, and the body is public PR text. A grant (own_subject) is a
+  # path, so it never excuses a word in this text. `test` needs it, so it is required on every push
+  # to a PR; pr-words-edited.yml FLAGS (not required) a title or body edited later. On a push or a
+  # release's workflow_call it passes with a notice (no PR text). Reports as "pr-words / lint".
+  pr-words:
+    permissions:
+      contents: read
+    uses: mjdevaccount/ci-kit/.github/workflows/consumer-words-pr.yml@v1
+    with:
+      deny: ci/consumer-words.json
 
   # No new package install that does not resolve from a lock: ci-kit's `ci-unlocked-installs`
   # (OpenSSF Scorecard Pinned-Dependencies + the kit's rules). Shrink-only baseline
