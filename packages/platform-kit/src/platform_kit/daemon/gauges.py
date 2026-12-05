@@ -149,26 +149,50 @@ class LabelCounter:
     """`count(role, value)` -> the `Total` carrying that (role, value)'s running total.
 
     The value set is CLOSED: a value outside `allowed` raises (a typo is a bug in the caller, never a
-    new series). The count is since this object was built; write it through `Increments`. Thread-safe.
+    new series), unless `other` names the member of `allowed` such a value is counted under (for
+    values the caller does not choose, such as a failure reason a library reports: counted and
+    bounded, never dropped and never a new series). The count is since this object was built;
+    write it through `Increments`. Thread-safe.
     """
 
-    def __init__(self, name: str, label: str, allowed: tuple[str, ...]) -> None:
+    def __init__(self, name: str, label: str, allowed: tuple[str, ...], *, other: str | None = None) -> None:
         if not is_counter(name):  # a counter not named one would be SET over the row
             raise ValueError(f"{name} is a counter: its name must end {COUNTER_SUFFIX!r}")
+        if other is not None and other not in allowed:
+            raise ValueError(f"{name}: other={other!r} must be one of {allowed}")
         self.name: str = name
         self.label: str = label
         self.allowed: tuple[str, ...] = allowed
+        self.other: str | None = other
         self._n: Counter[tuple[str, str]] = Counter()
         self._lock = threading.Lock()
 
     def count(self, role: str, value: str) -> Total:
         """Count one (role, value); -> its running total as a `Total`."""
         if value not in self.allowed:
-            raise ValueError(f"{self.name} {self.label} {value!r} is not one of {self.allowed}")
+            if self.other is None:
+                raise ValueError(f"{self.name} {self.label} {value!r} is not one of {self.allowed}")
+            value = self.other
         with self._lock:
             self._n[(role, value)] += 1
             n = self._n[(role, value)]
         return Total(self.name, float(n), {"role": role, self.label: value})
+
+    def totals(self, roles: Iterable[str]) -> list[Total]:
+        """Every (role, value) running total for `roles` x `allowed`, ZEROS INCLUDED: a series that was
+        counted and saw nothing reads 0, never absent (so its absence means the writer stopped)."""
+        with self._lock:
+            snap = dict(self._n)
+        return [
+            Total(self.name, float(snap.get((r, v), 0)), {"role": r, self.label: v})
+            for r in roles
+            for v in self.allowed
+        ]
+
+    def snapshot(self) -> dict[tuple[str, str], int]:
+        """{(role, value): count} for every pair counted at least once."""
+        with self._lock:
+            return dict(self._n)
 
     def clear(self) -> None:
         """Forget every count (a fresh process)."""
