@@ -1,0 +1,38 @@
+[project]
+name = "host-kit"
+version = "0.1.0"
+description = "The mechanisms a host runs with nothing but bash, POSIX awk and a stdlib python3 -- shipped as files a consumer vendors, rendered with its own values and held byte-equal by a check its CI runs at the pinned version. First file pair: a .env reader (bash and Python twins) that answers exactly what docker compose resolves, or refuses."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+keywords = ["dotenv", "docker-compose", "bash", "vendoring", "ops", "host"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: System Administrators",
+    "Operating System :: POSIX",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Unix Shell",
+    "Topic :: System :: Systems Administration",
+    "Typing :: Typed",
+]
+# The standard library only: a host has no package manager, and the vendoring CLI runs in CI.
+dependencies = []
+
+[project.scripts]
+host-kit = "host_kit.cli:entry"
+
+[project.urls]
+Repository = "https://github.com/mjdevaccount/groundwork"
+Changelog = "https://github.com/mjdevaccount/groundwork/blob/base/packages/host-kit/CHANGELOG.md"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/host_kit"]

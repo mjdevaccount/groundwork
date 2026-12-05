@@ -24,6 +24,7 @@ resolution-markers = [
 members = [
     "content-data",
     "honesty-stats",
+    "host-kit",
     "learn-kit",
     "market-ports",
     "mcp-catalog",
@@ -38,6 +39,7 @@ dev = [
     { name = "asyncpg", specifier = ">=0.30" },
     { name = "content-data", extras = ["all"], editable = "packages/content-data" },
     { name = "honesty-stats", extras = ["arch"], editable = "packages/honesty-stats" },
+    { name = "host-kit", editable = "packages/host-kit" },
     { name = "httpx2" },
     { name = "import-linter", specifier = ">=2.5" },
     { name = "learn-kit", extras = ["all", "optuna-dashboard", "mlflow"], editable = "packages/learn-kit" },
@@ -60,6 +62,7 @@ lint = [
     { name = "actionlint-py", specifier = "==1.7.12.25" },
     { name = "content-data", extras = ["all"], editable = "packages/content-data" },
     { name = "honesty-stats", extras = ["arch"], editable = "packages/honesty-stats" },
+    { name = "host-kit", editable = "packages/host-kit" },
     { name = "import-linter", specifier = ">=2.5" },
     { name = "learn-kit", extras = ["all", "optuna-dashboard", "mlflow"], editable = "packages/learn-kit" },
     { name = "market-ports", extras = ["all"], editable = "packages/market-ports" },
@@ -77,6 +80,7 @@ types = [
     { name = "asyncpg", specifier = ">=0.30" },
     { name = "content-data", extras = ["all"], editable = "packages/content-data" },
     { name = "honesty-stats", extras = ["arch"], editable = "packages/honesty-stats" },
+    { name = "host-kit", editable = "packages/host-kit" },
     { name = "httpx2" },
     { name = "learn-kit", extras = ["all", "optuna-dashboard", "mlflow"], editable = "packages/learn-kit" },
     { name = "market-ports", extras = ["all"], editable = "packages/market-ports" },
@@ -2025,6 +2029,11 @@ requires-dist = [
     { name = "scipy", specifier = ">=1.15" },
 ]
 provides-extras = ["arch"]
+
+[[package]]
+name = "host-kit"
+version = "0.1.0"
+source = { editable = "packages/host-kit" }
 
 [[package]]
 name = "httpcore"
@@ -4260,7 +4269,7 @@ wheels = [
 
 [[package]]
 name = "platform-kit"
-version = "0.33.0"
+version = "0.34.0"
 source = { editable = "packages/platform-kit" }
 dependencies = [
     { name = "tzdata", marker = "sys_platform == 'win32'" },
