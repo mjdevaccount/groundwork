@@ -36,7 +36,7 @@ class TestEvidenceSpans(unittest.TestCase):
         for s in spans:
             per[s["url"]] = per.get(s["url"], 0) + 1
         assert per["https://a.example/"] <= evidence.MAX_SPANS_PER_URL
-        assert "https://b.example/" in per
+        assert per.get("https://b.example/", 0) >= 1
 
     def test_a_slow_page_is_left_behind_not_waited_for(self):
         import threading
@@ -56,7 +56,7 @@ class TestEvidenceSpans(unittest.TestCase):
         spans, st = evidence.build_spans("fed", hits, fetch, lambda q, d: [0.5] * len(d), fetch_timeout=0.3)
         gate.set()
         assert st["n_fetched"] == 1
-        assert "https://slow.example/" in {s["url"] for s in spans}  # snippet survives
+        assert any(s["url"] == "https://slow.example/" for s in spans)  # snippet survives
         assert "late page about fed" not in {s["text"] for s in spans}
 
     def test_a_short_rerank_reply_degrades_to_lexical(self):
