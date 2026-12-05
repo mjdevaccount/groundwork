@@ -213,3 +213,13 @@ def test_a_reply_the_console_cannot_encode_does_not_crash_the_cli(monkeypatch: p
     print("reply: → 中")
     console.flush()
     assert b"reply: \\u2192 \\u4e2d" in raw.getvalue()
+
+
+def test_a_stream_without_reconfigure_is_left_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A replaced stream (a test capture, an embedding host) may have no reconfigure(): main()
+    # must skip it and still run, not raise AttributeError before parsing its arguments.
+    out = io.StringIO()
+    assert not hasattr(out, "reconfigure")
+    monkeypatch.setattr(sys, "stdout", out)
+    assert cli.main(["list"], upstream=FakeUpstream()) == 0
+    assert out.getvalue().strip()
