@@ -382,10 +382,15 @@ jobs:
       mode: history
 
   # The same code written twice fails the PR (jscpd behind a shrink-only baseline).
+  # ONE deliberate twin is ignored by exact path: host-kit's files/textfile.py is
+  # platform_kit/textfile.py byte for byte, so a host python3 can vendor it, and
+  # tests/test_host_kit_twins.py is the guard that holds the two equal.
   dup-code:
     permissions:
       contents: read
     uses: mjdevaccount/ci-kit/.github/workflows/dup-code.yml@v1
+    with:
+      args: --ignore packages/host-kit/src/host_kit/files/textfile.py   # plain, no quotes: the action word-splits under set -f
 
   # A doc reference is reported only when the path existed and is now gone (full history).
   doc-refs:

@@ -48,7 +48,8 @@ Operating rules for this workspace. The tour is `README.md`; history is each pac
   none imports it (`host-kit-alone` / `host-kit-unimported`). What it ships is `host_kit/files/`,
   VENDORED into a consumer by `host-kit vendor --write` and held byte-equal by `--check` at the
   consumer's pin (exit 0/1/2); a consumer's value enters only as a declared token (`vendor.TOKENS`).
-  A change to a shipped file is a release every consumer re-vendors; its harness
+  A shipped file that is ALSO a platform-kit module (`textfile.py`) is its byte twin
+  (`tests/test_host_kit_twins.py`): edit both or neither. A change to a shipped file is a release every consumer re-vendors; its harness
   (`tests/host_kit_tests/lib-env.test.sh`) runs the readers against docker compose.
 - **No consumer knowledge** in any package: no application names, hostnames, addresses, schema
   names, symbol lists or a consumer's environment-variable names. Docstrings state the contract.

@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.2.0]
+
+### Added
+
+- `textfile.py`: the node_exporter textfile writer and strict checker (atomic, 0644, LF only,
+  `malformed` refuses a file the collector would drop whole, `put` proves it served), vendored for a
+  host's system `python3`. It is platform-kit's `textfile` module byte for byte, held so by the
+  workspace test `tests/test_host_kit_twins.py`; it declares no tokens.
+
 ## [0.1.0]
 
 ### Added
