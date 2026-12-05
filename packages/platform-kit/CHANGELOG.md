@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.38.0]
+
+### Added
+
+- `watch.surfaces` (core, stdlib): the three-column table (what fails silently, where it lands, who
+  watches it from outside) as data. `Surface` rows the consumer derives; `attach(rows, layers=,
+  kind_wide=, via=)` joins every watcher layer, the kind-wide watchers and the watchers of the rows
+  a row feeds; `unwatched()`, `unwatched_by_kind()` (every declared kind present, an undeclared one
+  refused), `stale_keys()` (a watcher declared for a surface that is gone), `in_pool()` (exact or a
+  `<prefix>-*` template) and `bad_refs(rows, pools)` (a watcher that is not `<scheme>:<name>` or
+  names nothing in its pool).
+
 ## [0.37.0]
 
 ### Added
