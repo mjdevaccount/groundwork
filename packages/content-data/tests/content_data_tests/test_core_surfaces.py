@@ -130,3 +130,23 @@ async def test_sql_repository_rows_hold_the_loop_for_at_most_inline_rows(monkeyp
             assert seen == [(True, base.INLINE_ROWS - 1)]  # under the bound: no thread hop
     finally:
         await engine.dispose()
+
+
+async def test_rows_as_dicts_needs_only_iteration() -> None:
+    """Iteration is the whole contract: a result that only iterates (a host's test double) converts too."""
+    from content_data.repositories import base
+
+    class Row:
+        def __init__(self, i: int) -> None:
+            self._mapping = {"i": i}
+
+    class OnlyIterates:
+        def __init__(self, n: int) -> None:
+            self.n = n
+
+        def __iter__(self) -> Any:
+            return (Row(i) for i in range(self.n))
+
+    n = base.INLINE_ROWS + 3
+    assert [r["i"] for r in await base.rows_as_dicts(OnlyIterates(n))] == list(range(n))
+    assert await base.rows_as_dicts(OnlyIterates(0)) == []
