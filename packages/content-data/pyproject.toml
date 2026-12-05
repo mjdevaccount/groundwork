@@ -1,6 +1,6 @@
 [project]
 name = "content-data"
-version = "1.1.2"
+version = "1.2.0"
 description = "A content-source registry as data: content.yaml validated against built-in and pack-contributed kinds, prompt-pack pins with one fingerprint, a conformance kit a domain runs over its own registry, a Gmail source, a Telegram channel reader, embed-result helpers and a session-bound SQL repository base."
 readme = "README.md"
 license = "MIT"
@@ -53,7 +53,10 @@ gmail = [
 telegram = ["telethon>=1.46.0"]
 # A pack's golden-set grader and agent.yaml snapshot (`registry.packs`, imported inside functions).
 evals = ["pydantic-evals>=2.67", "pydantic-ai-slim>=2.67"]
-all = ["content-data[db,gmail,telegram,evals]"]
+# Web research (`research`): the SQLite stores (fetch cache, knowledge, ledger, memory, signal
+# FTS) and the pure text, chunking, lane and fetch-policy rules; structured logs via structlog.
+research = ["structlog>=24.4"]
+all = ["content-data[db,gmail,telegram,evals,research]"]
 
 [build-system]
 requires = ["hatchling>=1.27"]
