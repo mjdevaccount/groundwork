@@ -35,6 +35,9 @@ FILES_DIR = Path(__file__).with_name("files")
 TOKENS: Mapping[str, frozenset[str]] = {
     "lib_env.py": frozenset({"HOST_KIT_ENV_FILE"}),
     "lib-env.sh": frozenset({"HOST_KIT_ENV_FILE"}),
+    # platform-kit's `textfile`, stdlib only, for a host python3 with no packages; byte-equal to it
+    # (the workspace's tests/test_host_kit_twins.py), so there is ONE text and two ways to ship it.
+    "textfile.py": frozenset(),
 }
 
 _IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")

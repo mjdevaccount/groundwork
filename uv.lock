@@ -2032,7 +2032,7 @@ provides-extras = ["arch"]
 
 [[package]]
 name = "host-kit"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "packages/host-kit" }
 
 [[package]]
@@ -4269,7 +4269,7 @@ wheels = [
 
 [[package]]
 name = "platform-kit"
-version = "0.34.0"
+version = "0.35.0"
 source = { editable = "packages/platform-kit" }
 dependencies = [
     { name = "tzdata", marker = "sys_platform == 'win32'" },
