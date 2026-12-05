@@ -8,13 +8,20 @@
 #   test-lowest  each package at its declared dependency lower bounds (`--resolution lowest-direct`)
 #   py311        platform-kit's suite on its 3.11 floor (a plain install; the lock is 3.12+)
 #   build        an sdist + wheel per package, `twine check --strict`
+#   serve-profiles        its suite on GitHub-HOSTED windows-latest and ubuntu-latest
+#   serve-profiles-serve  the profile against the real upstream binaries, on the same two hosted
+#                runners: the pins held to what upstream published, the rendered config through
+#                the pinned `llama-swap -validate`, the rendered presets through the pinned build
+#                started as a router, and a CPU smoke (the pinned llama.cpp build
+#                boots the profile's chat flags and answers one completion over HTTP)
 #   test         the one required check: green only when every job above is
 #   dependency-review   a PR adding a vulnerable dependency is red (via `test`)
 #   unlocked-installs   a PR adding an install that does not resolve from a lock is red (via `test`)
 #   gitleaks / dup-code / doc-refs   ci-kit's reusable workflows
 #
 # RUNNERS. Linux jobs run on the self-hosted pool when the repo variable CI_RUNNER is set (a JSON
-# label list), else ubuntu-latest; unset is the kill switch. No job here holds a secret or a
+# label list), else ubuntu-latest; unset is the kill switch. The two serve-profiles jobs ALWAYS run
+# on GitHub-hosted runners (never the pool): what they prove is that a stock machine runs the profile. No job here holds a secret or a
 # write token. release.yml calls this whole workflow before it builds anything to publish.
 name: ci
 
@@ -106,6 +113,8 @@ jobs:
         run: uv run --no-sync pyright --verifytypes mcp_catalog --ignoreexternal
       - name: pyright --verifytypes host_kit
         run: uv run --no-sync pyright --verifytypes host_kit --ignoreexternal
+      - name: pyright --verifytypes serve_profiles
+        run: uv run --no-sync pyright --verifytypes serve_profiles --ignoreexternal
 
   pytest:
     name: pytest (${{ matrix.python }})
@@ -244,6 +253,8 @@ jobs:
           - package: mcp-catalog
           # The standard library only: the vendoring CLI, and the .env readers against compose.
           - package: host-kit
+          # pydantic at its floor: the bundled profile validates and both renders match their goldens.
+          - package: serve-profiles
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -350,12 +361,99 @@ jobs:
             VIRTUAL_ENV="$RUNNER_TEMP/published" uv pip install --dry-run "${whl}${extras:+[$extras]}"
           done
 
+  # serve-profiles' suite on the two platforms a profile renders for, on GitHub-HOSTED runners (the
+  # pytest job above runs it on Linux too, with the workspace's coverage floor). Locked: the
+  # `serve-profiles-ci` group is the package, pytest and pytest-asyncio, nothing else.
+  serve-profiles:
+    name: serve-profiles (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          download-from-astral-mirror: false
+          # renovate: datasource=github-releases depName=astral-sh/uv
+          version: "0.13.13"   # exact = no manifest fetch; a tool-cache hit = no network
+      - run: uv sync --frozen --only-group serve-profiles-ci
+      - name: pytest
+        run: uv run --no-sync pytest -q -p no:cacheprovider packages/serve-profiles/tests
+
+  # The profile against the REAL upstream binaries, on GitHub-HOSTED runners. Every download is
+  # verified against a digest before use (GitHub's asset digest for the binaries, the manifest's
+  # sha256 for the GGUFs, at a pinned Hugging Face revision), so a cache entry that does not match
+  # is downloaded again and a cache cannot change what runs. A download or an upstream read that
+  # fails exits 2, "could not look", and the job is RED: a smoke that could not look never passes.
+  serve-profiles-serve:
+    name: serve-profiles serve (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    env:
+      SERVE_CACHE: ${{ github.workspace }}/.serve-cache
+      MSYS_NO_PATHCONV: "1" # Git Bash on Windows would rewrite the /opt/... host paths below
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          download-from-astral-mirror: false
+          # renovate: datasource=github-releases depName=astral-sh/uv
+          version: "0.13.13"   # exact = no manifest fetch; a tool-cache hit = no network
+      - run: uv sync --frozen --only-group serve-profiles-ci
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .serve-cache
+          key: serve-profiles-${{ runner.os }}-${{ hashFiles('packages/serve-profiles/src/serve_profiles/profiles/*.toml') }}
+      - name: check (the pins against what upstream published)
+        env:
+          GH_TOKEN: ${{ github.token }} # the API's rate limit; public reads only
+        run: uv run --no-sync serve-profiles check
+      - name: render the llama-swap config and the router presets
+        run: |
+          mkdir -p "$RUNNER_TEMP/render"
+          host=(--server /opt/llm/llama-server --models-dir /opt/llm/models --logs-dir /opt/llm/logs)
+          uv run --no-sync serve-profiles render --target llama-swap "${host[@]}" --out "$RUNNER_TEMP/render/config.yaml"
+          uv run --no-sync serve-profiles render --target presets "${host[@]}" --out "$RUNNER_TEMP/render/presets.ini"
+      - name: llama-swap -validate (the pinned version) on the rendered config
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run --no-sync serve-profiles swap-validate --cache "$SERVE_CACHE" --config "$RUNNER_TEMP/render/config.yaml"
+      - name: the pinned llama-server as a router on the rendered presets (every model listed)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run --no-sync serve-profiles presets-validate --cache "$SERVE_CACHE" --presets "$RUNNER_TEMP/render/presets.ini"
+      - name: CPU smoke (the pinned llama.cpp build, the chat flags, one completion over HTTP)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run --no-sync serve-profiles smoke --cache "$SERVE_CACHE"
+
   # The required status check is named `test`; it aggregates every job above so a new leg is
   # covered without editing branch protection.
   test:
     name: test
     if: always()
-    needs: [lint, types, pytest, test-lowest, py311, build, dependency-review, unlocked-installs]
+    needs: [lint, types, pytest, test-lowest, py311, build, serve-profiles, serve-profiles-serve, dependency-review, unlocked-installs]
     runs-on: *runner
     timeout-minutes: 5
     permissions: {}

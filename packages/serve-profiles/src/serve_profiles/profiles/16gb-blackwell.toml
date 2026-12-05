@@ -1,0 +1,434 @@
+# 16gb-blackwell: one 16 GB Blackwell consumer GPU (sm_120) serving one resident vision chat model
+# with multi-token-prediction drafting, plus CPU-only embedding and reranking models beside it.
+#
+# Every value here is either a pin, a flag, or a receipt. Host values (the binary path, the model
+# directory, the port, the log directory) are NOT here: `serve-profiles render` takes them as
+# inputs. The status line of every render says whether an evidence row was measured on exactly
+# the pinned tuple; until one is, the render says UNPROVEN.
+
+profile_format = 1
+name = "16gb-blackwell"
+summary = "One 16 GB Blackwell GPU: a resident 9B vision chat model with MTP drafting, CPU embedders and rerankers."
+
+[hardware]
+vram_gb = 16
+arch = "blackwell"
+platform = "win-x64"
+
+[pins]
+# The stable tag, and the b-build it ships (its nightly-tag.txt asset). Upstream marks every
+# bNNNNN build a prerelease, so an updater that skips prereleases tracks the vX.Y.Z tag, and
+# `serve-profiles check` holds the b-build and the CUDA build to it.
+llama_cpp_release = "v1.0.0"
+llama_cpp_build = "b12359"
+# The build carries native sm_120 code (no PTX JIT). b12170 moved the CUDA 13 builds to 13.5.
+cuda = "13.5"
+# Not taken on purpose: see known_bad `llama-cpp-v1.1.0-mtp`.
+llama_cpp_skip = "v1.1.0"
+llama_swap = "v277"
+# CUDA 13.x runs on an R610 driver by CUDA minor-version compatibility; no floor was measured.
+driver_seen = "610.88"
+
+# ---------------------------------------------------------------------------------------------
+# Models, in serving order. Flags are one string each: a name and at most one value.
+# ---------------------------------------------------------------------------------------------
+
+[[models]]
+id = "qwen3.5-9b"
+role = "chat"
+quantization = "Q6_K"
+residency = "resident"
+ttl = 0
+log = true
+aliases = ["qwen3.5"]
+notes = """\
+The one always-resident chat model: dense 9B, MTP speculative decoding (~150 tok/s), vision.
+3 parallel slots share one 64K KV pool (--kv-unified); see evidence `kv-64k-3-slots`.
+--n-predict 16384 is the server-side output ceiling: a request with no max_tokens once decoded
+42K tokens, exhausted the shared pool, and the MTP failure took down both active slots.
+--image-min-tokens 1024: Qwen-VL grounding needs >= 1024 image tokens (the server warns,
+ggml-org/llama.cpp#16842), and a grounding workload is what this model serves.
+--cache-ram 8192 is the prompt cache that works here (~9x time-to-first-token on a repeated
+prefix); --cache-reuse does not (known_bad `cache-reuse-with-mmproj`).
+--spec-draft-n-max 3 is measured-optimal (evidence `spec-draft-n-max`)."""
+flags = [
+  "-ngl 99",
+  "--ctx-size 65536",
+  "--parallel 3",
+  "--kv-unified",
+  "--cache-ram 8192",
+  "--n-predict 16384",
+  "--image-min-tokens 1024",
+  "--flash-attn on",
+  "--no-warmup",
+  "--cache-type-k q8_0",
+  "--cache-type-v q8_0",
+  "--jinja",
+  "--metrics",
+  "--spec-type draft-mtp",
+  "--spec-draft-n-max 3",
+  "--spec-draft-p-min 0.3",
+]
+
+[models.gguf]
+file = "Qwen3.5-9B-MTP-Q6_K.gguf"
+hf_repo = "unsloth/Qwen3.5-9B-MTP-GGUF"
+hf_file = "Qwen3.5-9B-Q6_K.gguf"
+revision = "9716a636ee4bddc3fed678220b7a33dd2a4160ae"
+source_verified = true
+sha256 = "8ae8fd04e30c5a4af3ef72654729fb0d7f33615cac1ba335dd88084a56287934"
+size_gb = 7.16
+
+[models.mmproj]
+file = "Qwen3.5-9B-mmproj-BF16.gguf"
+hf_repo = "unsloth/Qwen3.5-9B-MTP-GGUF"
+hf_file = "mmproj-BF16.gguf"
+revision = "9716a636ee4bddc3fed678220b7a33dd2a4160ae"
+source_verified = true
+sha256 = "73c90471c349fec797f3969b59249259318ee3fa855a684da7ef35a46f063a9e"
+size_gb = 0.86
+
+[[models]]
+id = "qwen3.6-27b"
+role = "chat"
+quantization = "UD-IQ3_XXS"
+residency = "on-demand"
+ttl = 300
+log = true
+notes = """\
+A/B candidate only, no aliases, so the served names keep resolving to the 9B; loading it evicts
+the 9B. VRAM is tight (12.2 GB of weights on a 16.3 GB card): 12K shared KV, one slot, no mmproj.
+It keeps --cache-reuse: with no mmproj the prompt-cache reuse works."""
+flags = [
+  "-ngl 99",
+  "--ctx-size 12288",
+  "--parallel 1",
+  "--kv-unified",
+  "--cache-reuse 256",
+  "--flash-attn on",
+  "--no-warmup",
+  "--cache-type-k q8_0",
+  "--cache-type-v q8_0",
+  "--jinja",
+  "--metrics",
+  "--spec-type draft-mtp",
+  "--spec-draft-n-max 3",
+  "--spec-draft-p-min 0.3",
+]
+
+[models.gguf]
+file = "Qwen3.6-27B-UD-IQ3_XXS.gguf"
+hf_repo = "unsloth/Qwen3.6-27B-MTP-GGUF"
+revision = "5cb35eb3dcbf52dbce5f87dbc64df6aaffadcace"
+source_verified = true
+sha256 = "a6cd1e829a8ba24a78edeb8f078b724ea7a9873856f1916e356eea5c537c0b40"
+size_gb = 11.37
+
+[[models]]
+id = "embeddings"
+role = "embed"
+quantization = "Q8_0"
+residency = "resident"
+aliases = ["qwen3-embedding"]
+notes = """\
+1024-dim embeddings on the CPU (--device none, -ngl 0) so the chat model owns the GPU
+(evidence `aux-models-on-cpu`). --parallel set explicitly (no flag = auto = 4 slots).
+batch/ubatch 2048: the default 512 ubatch failed requests over 512 tokens.
+--cache-ram 0: the 8192 MiB default is a chat-prefix cache, dead weight for a single-shot,
+non-causal model (evidence `cache-ram-zero-on-aux`)."""
+flags = [
+  "--embeddings",
+  "--pooling last",
+  "--parallel 2",
+  "--batch-size 2048",
+  "--ubatch-size 2048",
+  "--cache-ram 0",
+  "--device none",
+  "-ngl 0",
+  "--ctx-size 8192",
+]
+
+[models.gguf]
+file = "Qwen3-Embedding-0.6B-Q8_0.gguf"
+hf_repo = "Qwen/Qwen3-Embedding-0.6B-GGUF"
+revision = "370f27d7550e0def9b39c1f16d3fbaa13aa67728"
+source_verified = true
+sha256 = "06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439"
+size_gb = 0.6
+
+[[models]]
+id = "embeddings-4b"
+role = "embed"
+quantization = "Q8_0"
+residency = "on-demand"
+aliases = ["qwen3-embedding-4b"]
+notes = """\
+2560-dim embeddings for experiments, never the serving space. CPU only like the 0.6B, with
+--threads 6 so the resident embedder and reranker keep CPU. ~4.3 GB RAM when loaded."""
+flags = [
+  "--embeddings",
+  "--pooling last",
+  "--parallel 2",
+  "--batch-size 2048",
+  "--ubatch-size 2048",
+  "--cache-ram 0",
+  "--device none",
+  "-ngl 0",
+  "--threads 6",
+  "--ctx-size 8192",
+]
+
+[models.gguf]
+file = "Qwen3-Embedding-4B-Q8_0.gguf"
+hf_repo = "Qwen/Qwen3-Embedding-4B-GGUF"
+revision = "f4602530db1d980e16da9d7d3a70294cf5c190be"
+source_verified = true
+sha256 = "b60ae5ce2dd6a0b77f82cadf21def1f310a3e10cde380ad0081b07a9d416949d"
+size_gb = 3.99
+
+[[models]]
+id = "reranker"
+role = "rerank"
+quantization = "Q8_0"
+residency = "on-demand"
+ttl = 300
+aliases = ["bge-reranker"]
+notes = """\
+Native rank head. Emits RAW LOGITS (can be negative): rank by them, never threshold them.
+Kept for stragglers after it lost a retrieval A/B to `reranker-qwen`; the ttl matters, since
+with none a single stray call pinned it in memory for good.
+batch/ubatch stay 2048: see known_bad `rerank-batch-trim`."""
+flags = [
+  "--rerank",
+  "--parallel 2",
+  "--batch-size 2048",
+  "--ubatch-size 2048",
+  "--cache-ram 0",
+  "--device none",
+  "-ngl 0",
+  "--ctx-size 8192",
+]
+
+[models.gguf]
+file = "bge-reranker-v2-m3-Q8_0.gguf"
+hf_repo = "gpustack/bge-reranker-v2-m3-GGUF"
+revision = "3093af03b1a635e67b084b1d8c03c5f5e020fd05"
+source_verified = true
+sha256 = "a43c7c9b11a4c1517e5bf95151960e1621d1b72f7a493364b01e386cf1aaa1d3"
+size_gb = 0.59
+
+[[models]]
+id = "reranker-qwen"
+role = "rerank"
+quantization = "Q8_0"
+residency = "resident"
+aliases = ["qwen3-reranker"]
+notes = """\
+The default reranker. MUST be the ggml-org conversion (known_bad `qwen3-reranker-community-gguf`).
+Emits normalized 0-1 scores, unlike the bge reranker's raw logits."""
+flags = [
+  "--rerank",
+  "--parallel 2",
+  "--batch-size 2048",
+  "--ubatch-size 2048",
+  "--cache-ram 0",
+  "--pooling rank",
+  "-ngl 0",
+  "--ctx-size 8192",
+]
+
+[models.gguf]
+file = "Qwen3-Reranker-0.6B-Q8_0.gguf"
+hf_repo = "ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF"
+hf_file = "qwen3-reranker-0.6b-q8_0.gguf"
+revision = "a02f48bb4f057028298c21fa033da2b30d7742d5"
+source_verified = true
+sha256 = "22c9979ce4fbcdc5acdc310c6641c32797eff1aa980b8f7a2db8a8ea23429a48"
+size_gb = 0.6
+
+# ---------------------------------------------------------------------------------------------
+# llama-swap only: health-check budget, log level, and which models may be loaded together.
+# ---------------------------------------------------------------------------------------------
+
+[swap]
+health_check_timeout = 300
+log_level = "info"
+
+[swap.matrix.vars]
+sml = "qwen3.5-9b"
+b27 = "qwen3.6-27b"
+emb = "embeddings"
+rr = "reranker"
+rrq = "reranker-qwen"
+e4b = "embeddings-4b"
+
+[swap.matrix.sets]
+# One chat model resident with every aux model: no chat-model swap axis, so no swap thrash.
+main = "sml & emb & rr & rrq & e4b"
+# A/B window only: the 27B swaps in for the 9B (both cannot fit).
+ab27 = "b27 & emb & rr & rrq & e4b"
+
+# ---------------------------------------------------------------------------------------------
+# Refused, and why. `serve-profiles validate` holds the pins and flags to these rows.
+# ---------------------------------------------------------------------------------------------
+
+[[known_bad]]
+id = "cuda-13.2"
+kind = "cuda"
+what = "CUDA 13.2 builds"
+why = "Documented Qwen output corruption on CUDA 13.2 builds."
+versions = ["13.2"]
+
+[[known_bad]]
+id = "llama-cpp-v1.1.0-mtp"
+kind = "llama_cpp"
+what = "llama.cpp v1.1.0 (b12774)"
+why = """\
+draft-mtp acceptance halved on v1.1.0 on Blackwell + CUDA (target output byte-identical, draft \
+proposals diverge); the suspect change landed after v1.0.0."""
+upstream = "https://github.com/ggml-org/llama.cpp/issues/33126"
+versions = ["v1.1.0", "b12774"]
+
+[[known_bad]]
+id = "cache-reuse-with-mmproj"
+kind = "flag"
+flag = "--cache-reuse"
+with_mmproj = true
+what = "--cache-reuse on a model loaded with an mmproj"
+why = "A silent no-op: the server logs that cache_reuse is not supported by multimodal and disables it."
+
+[[known_bad]]
+id = "hash-in-folded-cmd"
+kind = "note"
+what = "A '#' comment line inside a llama-swap `cmd: >` folded scalar"
+why = """\
+Every line of a YAML folded scalar is data, so a '#' line becomes literal llama-server arguments: \
+the chat model failed to start (a 500 on every chat request) while the proxy reported the other \
+models ready. The schema refuses '#' in any flag, and the renderer writes no comment inside a cmd."""
+
+[[known_bad]]
+id = "rerank-batch-trim"
+kind = "note"
+what = "Trimming a reranker's --batch-size/--ubatch-size from 2048 to 1024"
+why = """\
+A rerank request batches many query-document pairs, so the logical batch is the sum over the \
+pairs, not one pair: a 2-document test passes while real requests fail. The trim put /v1/rerank \
+at a 16% failure rate (18 of 116 in the hour after the reload, from 0 in the previous 26 days)."""
+
+[[known_bad]]
+id = "qwen3-reranker-community-gguf"
+kind = "note"
+what = "Community GGUF conversions of Qwen3-Reranker-0.6B"
+why = "Missing the classification head: flat ~1e-20 scores. The ggml-org conversion is correct (0.974 vs 0.0001 spread on an acceptance pair)."
+upstream = "https://github.com/ggml-org/llama.cpp/issues/16407"
+
+[[known_bad]]
+id = "plain-gguf-without-mtp"
+kind = "note"
+what = "A plain (non-MTP-packaged) Q6_K of Qwen3.5-9B under --spec-type draft-mtp"
+why = """\
+The pinned sha256 is the MTP-packaged file. A plain GGUF has no MTP layers: drafting is silently \
+disabled on some builds (the model runs ~2x slower with no error) and is a startup error on b12359."""
+
+# ---------------------------------------------------------------------------------------------
+# Receipts. A row proves the pinned tuple only if it was measured on exactly that tuple; a field
+# that was not recorded is left out (unknown), and such a row proves nothing.
+# ---------------------------------------------------------------------------------------------
+
+[[evidence]]
+id = "spec-draft-n-max"
+claim = """\
+--spec-draft-n-max 3 beats 5: longer drafts cost more verify compute than the extra accepted \
+tokens return (--spec-draft-p-min 0.3 already truncates adaptively)."""
+date = 2026-07-30
+method = "A/B, 4 runs x 3 workloads, medians, uncontended"
+models = ["qwen3.5-9b"]
+measured_on = { llama_cpp_build = "b10182", llama_swap = "v244" }
+
+[evidence.table]
+unit = "tok/s"
+columns = ["workload", "n_max=3", "n_max=5", "change"]
+rows = [
+  ["structured", "86.4", "86.1", "flat"],
+  ["prose", "112.8", "100.0", "-11.3%"],
+  ["long", "105.1", "97.7", "-7.0%"],
+]
+
+[[evidence]]
+id = "kv-64k-3-slots"
+claim = """\
+A 64K shared KV pool across 3 slots keeps the 9B at ~12 GB with a real margin; a 96K pool at the \
+same 3 slots is too tight."""
+date = 2026-07-09
+method = "VRAM in use with every aux model resident, aliases resolving, generation working"
+models = ["qwen3.5-9b"]
+measured_on = { llama_cpp_build = "b9596" }
+
+[evidence.table]
+unit = "GB of 16.3"
+columns = ["ctx-size (shared)", "parallel", "VRAM", "margin"]
+rows = [
+  ["98304", "3", "14.2", "2.1"],
+  ["65536", "3", "12.0", "4.2"],
+]
+
+[[evidence]]
+id = "aux-models-on-cpu"
+claim = """\
+Embedding and reranking models run on the CPU: GPU-resident, they pushed a 35B chat model to \
+15.8 of 16.3 GB and driver paging cut its decode from 154 to 10 tok/s."""
+date = 2026-06-12
+method = "Decode throughput of the chat model with the aux models GPU-resident vs on the CPU"
+measured_on = {}
+
+[evidence.table]
+unit = "tok/s (chat decode)"
+columns = ["aux models", "VRAM in use (GB)", "chat decode"]
+rows = [
+  ["on GPU", "15.8", "10"],
+  ["on CPU (-ngl 0)", "not recorded", "154"],
+]
+
+[[evidence]]
+id = "cache-ram-zero-on-aux"
+claim = """\
+--cache-ram defaults to 8192 MiB on every llama-server process; on a single-shot embedding or \
+rerank model it is dead weight, and setting it to 0 is where the memory came back (a batch trim \
+bought almost nothing and broke reranking)."""
+date = 2026-07-30
+method = "Commit charge of the aux processes before and after"
+models = ["embeddings", "embeddings-4b", "reranker", "reranker-qwen"]
+measured_on = { llama_cpp_build = "b10182", llama_swap = "v244" }
+
+[evidence.table]
+unit = "GB committed"
+columns = ["process", "before", "after --cache-ram 0"]
+rows = [
+  ["reranker-qwen (batch trimmed, cache-ram default)", "10.98", "not recorded"],
+]
+
+# ---------------------------------------------------------------------------------------------
+# The hosted CPU smoke: the pinned CPU build boots `target`'s flags (minus the GPU-only ones) on
+# this small public model of the same family (MTP-packaged, with a vision projector), and must
+# return one completion with drafted tokens.
+# ---------------------------------------------------------------------------------------------
+
+[smoke]
+target = "qwen3.5-9b"
+
+[smoke.gguf]
+file = "Qwen3.5-0.8B-UD-IQ2_M.gguf"
+hf_repo = "unsloth/Qwen3.5-0.8B-MTP-GGUF"
+revision = "cf8a611f6ed2c2060046219a19f12cd3d5ecd67c"
+sha256 = "d5171fb931c4864eceebc6978011f56d7ae9b6b035a519de243620f15476c03c"
+size_gb = 0.41
+source_verified = true
+
+[smoke.mmproj]
+file = "Qwen3.5-0.8B-mmproj-F16.gguf"
+hf_repo = "unsloth/Qwen3.5-0.8B-MTP-GGUF"
+hf_file = "mmproj-F16.gguf"
+revision = "cf8a611f6ed2c2060046219a19f12cd3d5ecd67c"
+sha256 = "ea8519d0c6240e465a0265d6912f73d750a17ca7d42150281b778b8b59f05798"
+size_gb = 0.2
+source_verified = true
