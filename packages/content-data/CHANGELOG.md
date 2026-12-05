@@ -24,6 +24,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   `SearchText(..., caller=)` names the ledger caller (default `model`, the auto-read is
   `<caller>_enrich`).
 
+### Changed
+
+- `LedgerRepo.write` and the `Ledger` port take `(kind, provider, **LedgerFields)`: the field list
+  is declared once, in `research.domain.ledger`. Keyword calls are unchanged.
+- The pip pin on platform-kit moves to `platform-kit-v0.37.0`, the code uv installs.
+
 ## [1.2.0]
 
 ### Added
