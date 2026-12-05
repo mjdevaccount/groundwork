@@ -6,6 +6,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.37.0]
+
+### Added
+
+- `sqlkit.probe` (extra `[sql]`): `arm_lock_ceiling(session, ms=)` (`SET LOCAL lock_timeout`, so a
+  health probe errors fast instead of queueing behind a maintenance lock and reading as "down"),
+  `SinkCheck(key, schema, table, ts_col)` (identifiers validated at construction) and
+  `latest_row_ages(session, checks, lookback=, now=)`: each sink's newest row and its age in ONE
+  statement, every read bounded to the window with bound parameters so partitions prune; no row in
+  the window is `age_s=None`.
+- `queue.pgmq.queue_status(depth, oldest_age_s, dead_letter, thresholds)` and `QueueThresholds`:
+  ok / warn / down by depth and head-of-line age; an unreadable depth is down, a recent dead letter
+  is at least warn, an unknown dead-letter count adds nothing.
+- `windmill.admin_job` (extra `[windmill]`): one admin-run job declared once. `build(kind, kw)` is
+  the ONE reading of its keywords (the `AdminRuns.declare` spec + an `AdminJob` with its cron
+  `Beat`s, six-field crons and identifier params enforced), `render_flow(job, target)` the flow
+  (one step on the shipped `post_admin_run` template, the shed retry as its own copy, the failure
+  handler, input defaults baked into the step's expression) and `render_beat(job, beat, target)`
+  its schedule (`no_flow_overlap` from `cron.needs_no_overlap`). `Target` carries the deployment:
+  service URL, key variable path, handler, timezone, owner email; nothing defaulted.
+
 ## [0.36.0]
 
 ### Added
