@@ -138,3 +138,12 @@ def test_recorder_never_raises_and_never_changes_the_verdict(tmp_path: Path, cap
     assert d.run is True
     assert "counter not written" in caplog.text and "push FAILED" in caplog.text
     f.Recorder(directory=tmp_path, name="app_fence.prom", prefix="app_fence").record(d, "ls")  # no pager: fine
+
+
+def test_the_audit_line_never_carries_the_text(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    secret = "PGPASSWORD=hunter2 psql"
+    r = f.Recorder(directory=tmp_path, name="app_fence.prom", prefix="app_fence")
+    with caplog.at_level(logging.WARNING):
+        r.record(_d("observe", _closed), secret)
+    assert f"sha8={f.sha8(secret)} len={len(secret)}" in caplog.text
+    assert "hunter2" not in caplog.text and "PGPASSWORD" not in caplog.text

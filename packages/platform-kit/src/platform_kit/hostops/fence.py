@@ -26,8 +26,9 @@ WHAT FAILS SILENTLY, WHERE IT LANDS. Every decision bumps `<prefix>_total{route,
 `<prefix>_last_decision_timestamp_seconds{route}` in one textfile (`platform_kit.textfile.write`, the
 strict atomic writer), which a node_exporter serves and an alert rule watches from outside. A counter
 write that fails is logged and never changes the verdict; a push that fails is logged and never blocks
-the run. The push carries the reason, route, command LENGTH and a sha8 -- never the command text,
-which can hold a credential; the audit line carries the same sha8 and the text.
+the run. Neither the audit line nor the push carries the command text, which can hold a credential:
+both carry its LENGTH and a sha8. A site that keeps the text (a private journal) logs it itself,
+next to the same sha8.
 """
 
 from __future__ import annotations
@@ -170,8 +171,13 @@ class Recorder:
         log: logging.Logger = _log,
         clock: Callable[[], float] = time.time,
     ) -> None:
-        self.directory, self.name, self.prefix = Path(directory), name, prefix
-        self.pager, self.title, self.log, self.clock = pager, title, log, clock
+        self.directory: Path = Path(directory)
+        self.name: str = name
+        self.prefix: str = prefix
+        self.pager: Pager | None = pager
+        self.title: str = title
+        self.log: logging.Logger = log
+        self.clock: Callable[[], float] = clock
         self._lock = threading.Lock()
         self.counts: dict[tuple[str, str, str], int] = {}
         self.last: dict[str, float] = {}
@@ -199,9 +205,9 @@ class Recorder:
         """At decision time, before anything runs. Never raises; never changes the verdict."""
         would = d.outcome in ("would_refuse", "would_refuse_blind")
         self.log.warning(
-            "fence route=%s mode=%s state=%s outcome=%s would_refuse=%s refused=%s reason=%r sha8=%s what=%r",
+            "fence route=%s mode=%s state=%s outcome=%s would_refuse=%s refused=%s reason=%r sha8=%s len=%d",
             d.route, d.mode, d.state, d.outcome, str(would).lower(), str(not d.run).lower(),
-            d.reason, sha8(what), what[:200],
+            d.reason, sha8(what), len(what),
         )  # fmt: skip
         with self._lock:
             key = (d.route, d.mode, d.outcome)
@@ -214,7 +220,7 @@ class Recorder:
         if d.outcome == "crossed" and self.pager is not None:
             msg = (
                 f"{d.reason} -- {d.route}: command {len(what)} chars, sha8 {sha8(what)} "
-                f"(fence {d.state}, mode {d.mode}; text in the box journal)"
+                f"(fence {d.state}, mode {d.mode})"
             )
             try:
                 self.pager(self.title, msg)
