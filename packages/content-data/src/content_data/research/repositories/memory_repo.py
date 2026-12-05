@@ -18,7 +18,7 @@ from typing import Any
 import structlog
 
 from content_data.research.domain.text import fts_query
-from content_data.research.repositories.stores import fts_candidates
+from content_data.research.repositories.stores import fts_candidates, open_store
 
 log: Any = structlog.get_logger("research.memory")
 
@@ -44,16 +44,18 @@ def question_key(question: str) -> str:
     return re.sub(r"\s+", " ", question).strip().lower()[:300]
 
 
+def _prepare(conn: sqlite3.Connection) -> None:
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.create_function("qkey", 1, lambda q: question_key(q or ""), deterministic=True)
+    conn.executescript(_SCHEMA)
+
+
 class MemoryRepo:
     def __init__(self, path: str):
         self.path = path
 
     def _conn(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self.path, timeout=10)
-        conn.execute("PRAGMA journal_mode=WAL")
-        conn.create_function("qkey", 1, lambda q: question_key(q or ""), deterministic=True)
-        conn.executescript(_SCHEMA)
-        return conn
+        return open_store(self.path, 10, _prepare)
 
     def store(self, model: str, question: str, answer: str, fetched: Iterable[str] | None = None) -> None:
         """Persist a completed research answer; an identical question (by `question_key`) REPLACES

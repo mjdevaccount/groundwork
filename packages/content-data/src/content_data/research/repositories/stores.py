@@ -56,6 +56,18 @@ class StorePaths:
         )
 
 
+def open_store(path: str, timeout: float, setup: Callable[[sqlite3.Connection], object]) -> sqlite3.Connection:
+    """`sqlite3.connect(path)` then `setup(conn)` (pragmas, schema). A setup that raises closes the
+    handle before re-raising: a store that cannot be prepared must not leak an open database."""
+    conn = sqlite3.connect(path, timeout=timeout)
+    try:
+        setup(conn)
+    except BaseException:
+        conn.close()
+        raise
+    return conn
+
+
 class LazySchemaStore:
     """A SQLite store that opens per call and applies its schema on the FIRST successful open.
     Fail-open: an unopenable file logs `open_event` and returns None, never raises -- the ledger
@@ -70,10 +82,8 @@ class LazySchemaStore:
 
     def _conn(self) -> sqlite3.Connection | None:
         try:
-            conn = sqlite3.connect(self.path, timeout=5)
-            if not self._ready:
-                conn.executescript(self.SCHEMA)
-                self._ready = True
+            conn = open_store(self.path, 5, lambda c: None if self._ready else c.executescript(self.SCHEMA))
+            self._ready = True
             return conn
         except Exception as exc:
             log.warning(self.OPEN_EVENT, err=repr(exc))

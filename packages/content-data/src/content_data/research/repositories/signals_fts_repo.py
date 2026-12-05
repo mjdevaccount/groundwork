@@ -18,6 +18,7 @@ from typing import Any
 import structlog
 
 from content_data.research.domain.text import fts_query
+from content_data.research.repositories.stores import open_store
 
 log: Any = structlog.get_logger("research.signals_fts")
 
@@ -46,6 +47,11 @@ def floor_iso(days: float, now: float | None = None) -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime((now or time.time()) - days * 86400))
 
 
+def _prepare(conn: sqlite3.Connection) -> None:
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.executescript(_SCHEMA)
+
+
 class SignalsFtsRepo:
     def __init__(self, shadow_path: str, source_path: str, *, sync_interval_s: float = SYNC_INTERVAL_S):
         self.path = shadow_path
@@ -55,10 +61,7 @@ class SignalsFtsRepo:
         self._lock = threading.Lock()
 
     def _conn(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self.path, timeout=10)
-        conn.execute("PRAGMA journal_mode=WAL")
-        conn.executescript(_SCHEMA)
-        return conn
+        return open_store(self.path, 10, _prepare)
 
     def sync(self, force: bool = False) -> None:
         """Mirror new clean signal.db rows into the shadow. Fail-open; a sync already running or

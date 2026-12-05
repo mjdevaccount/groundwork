@@ -18,7 +18,7 @@ from typing import Any
 
 import structlog
 
-from content_data.research.repositories.stores import fts_candidates
+from content_data.research.repositories.stores import fts_candidates, open_store
 
 log: Any = structlog.get_logger("research.knowledge")
 
@@ -40,15 +40,17 @@ CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(text, content=chunks, c
 """
 
 
+def _prepare(conn: sqlite3.Connection) -> None:
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.executescript(_SCHEMA)
+
+
 class KnowledgeRepo:
     def __init__(self, path: str):
         self.path = path
 
     def _conn(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self.path, timeout=10)
-        conn.execute("PRAGMA journal_mode=WAL")
-        conn.executescript(_SCHEMA)
-        return conn
+        return open_store(self.path, 10, _prepare)
 
     def ingest(self, doc: dict[str, Any], chunk: Callable[[str], list[str]]) -> tuple[str, int]:
         """Upsert one `{url, title, content, tags?}` -> (`added|updated|unchanged|error`, chunks).

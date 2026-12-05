@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from contextlib import closing
 
 import pytest
 
@@ -57,7 +58,7 @@ def test_a_tracking_param_still_hits(fc):
 
 def test_expired_entries_are_not_served(fc):
     fc.put("https://x.com/a", "stale " * 100)
-    with sqlite3.connect(fc.path) as c:
+    with closing(sqlite3.connect(fc.path)) as c, c:
         c.execute("UPDATE fetch_cache SET ts = ts - ?", (fc.ttl_s + 60,))
     assert fc.get("https://x.com/a") is None
 
@@ -76,7 +77,7 @@ def test_rows_are_bounded(tmp_path):
     fc = FetchCacheRepo(str(tmp_path / "fc.db"), max_rows=5)
     for i in range(12):
         fc.put(f"https://x.com/{i}", "b" * 600)
-    with sqlite3.connect(fc.path) as c:
+    with closing(sqlite3.connect(fc.path)) as c, c:
         assert c.execute("SELECT count(*) FROM fetch_cache").fetchone()[0] <= 5
 
 

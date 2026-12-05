@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from contextlib import closing
 
 from content_data.research.domain.text import fts_query, item_codes_line, query_terms, signal_day
 from content_data.research.repositories import signals_fts_repo
@@ -84,7 +85,7 @@ def test_memory_dedup_replaces_on_the_collapsed_key_both_sides(tmp_path):
     m.store("m", "What  did ACME   report?", answer)
     m.store("m", "what did acme report?", answer + " 2")
     m.store("m", "WHAT DID ACME REPORT?", answer + " 3")
-    with sqlite3.connect(tmp_path / "memory.db") as c:
+    with closing(sqlite3.connect(tmp_path / "memory.db")) as c, c:
         assert c.execute("SELECT COUNT(*) FROM research").fetchone()[0] == 1
         assert c.execute("SELECT COUNT(*) FROM research_fts WHERE research_fts = '\"acme\"'").fetchone()[0] == 1
 
@@ -117,7 +118,7 @@ def test_an_unreadable_knowledge_store_is_unknown_not_empty(tmp_path):
 
 
 def _signal_db(path, rows):
-    with sqlite3.connect(path) as c:
+    with closing(sqlite3.connect(path)) as c, c:
         c.executescript(SIGNAL_SCHEMA)
         c.executemany(
             "INSERT INTO events(event_id, source, source_url, event_class, headline, body, tickers, "
@@ -164,3 +165,28 @@ def test_signals_shadow_never_writes_the_source(tmp_path):
     before = (tmp_path / "signal.db").read_bytes()
     SignalsFtsRepo(str(tmp_path / "s.db"), str(tmp_path / "signal.db")).sync(force=True)
     assert (tmp_path / "signal.db").read_bytes() == before
+
+
+def test_a_store_whose_setup_fails_closes_its_handle(tmp_path, monkeypatch):
+    """open_store: a setup that raises must not leave an open database behind."""
+    import pytest
+
+    from content_data.research.repositories import stores
+
+    opened: list[sqlite3.Connection] = []
+    real = sqlite3.connect
+
+    def _spy(*a, **k):
+        conn = real(*a, **k)
+        opened.append(conn)
+        return conn
+
+    def _boom(_conn):
+        raise sqlite3.OperationalError("schema refused")
+
+    monkeypatch.setattr(stores.sqlite3, "connect", _spy)
+    with pytest.raises(sqlite3.OperationalError):
+        stores.open_store(str(tmp_path / "x.db"), 1, _boom)
+    [conn] = opened
+    with pytest.raises(sqlite3.ProgrammingError):  # closed: any use refuses
+        conn.execute("SELECT 1")

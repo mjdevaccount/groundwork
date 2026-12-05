@@ -4,6 +4,7 @@ refuses to turn a dark ledger into zeros."""
 from __future__ import annotations
 
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -17,7 +18,7 @@ def led(tmp_path):
 
 
 def _rows(led):
-    with sqlite3.connect(led.path) as c:
+    with closing(sqlite3.connect(led.path)) as c, c:
         return c.execute(
             "SELECT kind, provider, lane, query_hash, url_host, n_results, cache_hit, error "
             "FROM search_calls ORDER BY id"
@@ -64,7 +65,7 @@ def test_a_broken_ledger_never_raises(tmp_path):
 def test_expired_rows_are_pruned_on_the_scheduled_write(tmp_path):
     led = LedgerRepo(str(tmp_path / "l.db"), prune_every=2)
     led.write("search", "searxng", query="old")
-    with sqlite3.connect(led.path) as c:
+    with closing(sqlite3.connect(led.path)) as c, c:
         c.execute("UPDATE search_calls SET ts = ts - ?", (led.retention_days * 86400 + 3600,))
     led.write("search", "searxng", query="new")  # the 2nd write prunes
     assert len(_rows(led)) == 1, "the expired row should be gone, the fresh one kept"
