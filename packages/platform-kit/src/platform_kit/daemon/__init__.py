@@ -15,8 +15,10 @@
                 AsyncGaugeStore over a caller's executor (a sync `(sql, params) -> rows` callable or
                 an async one): upsert, counter add, retire, prune, read (stdlib, no driver)
     gauge_publish GaugePublisher: one process's writes -- counters as increments, the re-vouch that
-                keeps a quiet series from aging into the prune, one bad series costing only itself
-                (stdlib); gauge_session adapts an async SQLAlchemy session (extra `[sql]`)
+                keeps a quiet series from aging into the prune, one bad series costing only itself,
+                publish() from any thread, read_render() where an unreadable table is one counted
+                error, prune() whose "could not run" is None (stdlib); gauge_session adapts an async
+                SQLAlchemy session (extra `[sql]`)
     cadence     every (the async cadence loop; Next.AGAIN / Next.STOP), coalesced (the wake-driven
                 loop: a burst of wakes is one run), WakeFanout (per-key wake events, one per consumer
                 loop), EventLog (stdlib)

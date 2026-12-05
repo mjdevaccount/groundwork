@@ -7,6 +7,7 @@
     pager    notify_pager(notifier, channel): page through `platform_kit.notify` -- stdlib
     surfaces Surface rows + attach / unwatched / stale_keys / bad_refs: the what-fails-silently,
              where-it-lands, who-watches join over rows the consumer derives -- stdlib
+    worklist judge(counts, unhealthy): a window of `sqlkit.worklist_*` verdicts as one Probe -- stdlib
     state    WatchdogStateStore over the consumer's state table + its `ddl` -- extra `[sql]`
 
 Every consumer fact is an input: the owner list, the watch kinds, the market gate,
