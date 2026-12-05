@@ -15,6 +15,10 @@ Ledger row written for every run:
   `learn_artifact_uri` (the fit's `artifact_uri`) only when the fit set one. A fit metric of a
   reserved name is replaced.
 
+`fit` runs in a worker thread (`asyncio.to_thread`): the protocol makes it pure, and a fit is
+the CPU-heavy stage, so on the caller's event loop it held every other task for its whole length
+(a 6.4s hierarchical shrinkage fit inside a web service). The other stages run on the loop.
+
 `record` writes the same verdict row for a gate run outside a `Loop`. `Run.as_dict` is a run as
 plain fields (an admin endpoint's response) and `failed` says whether it should read red.
 
@@ -28,6 +32,7 @@ Rationale: llm-ports ADR-0010.
 
 from __future__ import annotations
 
+import asyncio
 import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -178,7 +183,7 @@ async def run[E](loop: Loop[E], ledger: RunLedger, *, clock: Callable[[], float]
         stage = "evidence"
         evidence = await loop.evidence()
         stage = "fit"
-        fit = loop.fit(evidence)
+        fit = await asyncio.to_thread(loop.fit, evidence)  # pure CPU: off the caller's event loop
         fit_metrics, model = dict(fit.metrics), dict(fit.model)
         stage = "clauses"
         verdict = decide(kind, loop.clauses(fit, evidence), subject=subject, unevaluated=policy)

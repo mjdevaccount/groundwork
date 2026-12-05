@@ -1,6 +1,6 @@
 [project]
 name = "learn-kit"
-version = "0.4.1"
+version = "0.4.2"
 description = "The fit side of model evaluation: one gate, one run ledger and one loop runner for learning loops, earned weights, a promoted candidate's lifecycle rules, a test fingerprint, a discrete-time hazard from censored spells, hierarchical empirical-Bayes shrinkage of rates and means, labelled-example readers, and probability calibrators, a verbal-confidence map and forecast combiners, with scikit-learn, venn-abers, River, Optuna and scikit-survival behind extras, and the run ledger and model registry on MLflow behind another."
 readme = "README.md"
 license = "MIT"
