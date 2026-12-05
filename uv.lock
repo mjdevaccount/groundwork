@@ -838,7 +838,7 @@ wheels = [
 
 [[package]]
 name = "content-data"
-version = "1.4.0"
+version = "1.5.0"
 source = { editable = "packages/content-data" }
 dependencies = [
     { name = "llm-ports" },
@@ -855,6 +855,7 @@ all = [
     { name = "google-auth", extra = ["requests"] },
     { name = "httplib2" },
     { name = "mcp" },
+    { name = "psycopg" },
     { name = "pydantic" },
     { name = "pydantic-ai-slim" },
     { name = "pydantic-evals" },
@@ -881,6 +882,7 @@ gmail = [
 research = [
     { name = "fastapi" },
     { name = "mcp" },
+    { name = "psycopg" },
     { name = "pydantic" },
     { name = "structlog" },
 ]
@@ -899,6 +901,7 @@ requires-dist = [
     { name = "llm-ports", specifier = ">=1.26.0" },
     { name = "mcp", marker = "extra == 'research'", specifier = ">=2.3.0" },
     { name = "platform-kit", extras = ["packs", "plugins"], editable = "packages/platform-kit" },
+    { name = "psycopg", marker = "extra == 'research'", specifier = ">=3.2" },
     { name = "pydantic", specifier = ">=2.14" },
     { name = "pydantic", marker = "extra == 'research'", specifier = ">=2.9" },
     { name = "pydantic-ai-slim", marker = "extra == 'evals'", specifier = ">=2.67" },
