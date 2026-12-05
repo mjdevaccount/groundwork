@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.6.0]
+
+### Added
+
+- The research service's upstream CLIENTS (the `research` extra): `research.adapters.searxng.Searx`
+  (`SearchProvider`: GET /search, the cached /config registry that keeps its last good value),
+  `research.adapters.crawl4ai.Crawl4ai` (`Renderer`: the JS tier, None to fall back),
+  `research.adapters.web_page.WebPage` (`PlainFetch`: the SSRF-guarded direct fetch that re-checks
+  EVERY redirect hop, `is_internal_host`, `UserAgents` per host family), `research.adapters.reach.Reach`
+  (the /readyz `Probe`: any status is up, a transport error is down) and
+  `research.adapters.yahoo_chart.YahooChart` (`MetaFetch`). Each is built on
+  `platform_kit.http.sync_client` with the consumer's `RequestCounter` (keyword `counter=`), one
+  fixed client label each.
+- The `research` extra adds `httpx>=0.28.1`.
+
 ## [1.5.0]
 
 ### Added
