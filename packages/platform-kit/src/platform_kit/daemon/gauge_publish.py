@@ -21,6 +21,16 @@ Three rules a writer gets wrong alone, held here once:
 streak's first and on every one after (`first=False`), and `hooks.recovered` when a write lands
 again. `write_sync` (a thread with no event loop) RAISES, so its caller decides how loud to be.
 
+The process-side residue, held here so no consumer re-writes it:
+
+  `publish(daemon, gauges)`  write from wherever the caller is (a heartbeat hook does not know if it
+                             runs on an event loop or a sync streamer thread); never raises
+  `read_render(...)`         every row through `render_rows`, BLIND IS NOT ZERO: a read that fails or
+                             does not finish inside `timeout_s` renders the live rows alone and counts
+                             ONE error, so an unreadable table never renders as "nothing to report"
+  `prune(older_than_s)`      the janitor: rows no live process vouched for, plus rows the exposition
+                             cannot render, in one transaction; None when it could not run, never 0
+
 The transaction is the caller's: `unit()` opens one and yields an `AsyncTxn` (execute + commit);
 `sync_unit()` is a context manager yielding an `Execute` that commits on a clean exit. Standard
 library only; `platform_kit.daemon.gauge_session` adapts an async SQLAlchemy session.
@@ -28,22 +38,32 @@ library only; `platform_kit.daemon.gauge_session` adapts an async SQLAlchemy ses
 
 from __future__ import annotations
 
+import asyncio
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Protocol
 
 from platform_kit.daemon.gauge_store import AsyncGaugeStore, GaugeStore
-from platform_kit.daemon.gauges import Gauge, Increments, SeriesKey, series_key, split_renderable
+from platform_kit.daemon.gauges import (
+    AgeSeries,
+    Gauge,
+    Increments,
+    SeriesKey,
+    render_rows,
+    series_key,
+    split_renderable,
+)
 from platform_kit.sqlkit import qualified
 
 if TYPE_CHECKING:
+    import datetime as dt
     from collections.abc import Iterable, Mapping, Sequence
     from contextlib import AbstractAsyncContextManager, AbstractContextManager
 
     from platform_kit.daemon.gauge_store import Execute
 
-__all__ = ["VOUCH_S", "AsyncTxn", "GaugePublisher", "PublishHooks"]
+__all__ = ["VOUCH_S", "AsyncTxn", "GaugePublisher", "PruneResult", "PublishHooks"]
 
 #: The default re-vouch interval: every series this process wrote is re-written at least this often.
 VOUCH_S = 3600.0
@@ -70,12 +90,28 @@ class PublishHooks:
     failed(daemon, exc, first)     a write that did not land; `first` = the first of a failure streak
     recovered(daemon)              the first write that landed after a streak
     retired(row)                   one row a write's `retire=` deleted (daemon, name, labels, observed_at)
+    unreadable(exc)                `read_render` could not read the table (it renders the live rows alone)
+    prune_failed(exc)              `prune` could not run (it returns None)
     """
 
     refused: Callable[[str, str, bool], None] = _nothing
     failed: Callable[[str, Exception, bool], None] = _nothing
     recovered: Callable[[str], None] = _nothing
     retired: Callable[[dict[str, Any]], None] = _nothing
+    unreadable: Callable[[Exception], None] = _nothing
+    prune_failed: Callable[[Exception], None] = _nothing
+
+
+@dataclass(frozen=True)
+class PruneResult:
+    """What one `prune` deleted: rows aged past the window, and rows the exposition cannot render."""
+
+    aged: list[dict[str, Any]]
+    unrenderable: list[dict[str, Any]]
+
+    @property
+    def count(self) -> int:
+        return len(self.aged) + len(self.unrenderable)
 
 
 class GaugePublisher:
@@ -103,6 +139,8 @@ class GaugePublisher:
         self.last_vouch: dict[str, float] = {}  # daemon -> clock() of its last re-vouch
         self._refused_seen: set[tuple[str, str]] = set()
         self._failing = False
+        #: `publish`'s scheduled writes, held until done (a bare task can be collected mid-flight)
+        self.pending: set[asyncio.Task[bool]] = set()
 
     # -- the vouch ---------------------------------------------------------------------------------
     def revouch_extras(self, daemon: str, gauges: Iterable[Gauge], now: float) -> list[Gauge]:
@@ -193,6 +231,77 @@ class GaugePublisher:
         if refused:
             raise ValueError(f"{len(refused)} gauge(s) refused, {n} written: {'; '.join(refused[:3])}")
         return n
+
+    # -- from any thread -----------------------------------------------------------------------------
+    def publish(self, daemon: str, gauges: Iterable[Gauge]) -> None:
+        """Write from wherever the caller is; never raises. Inside a running event loop the async
+        `write` is scheduled on it (held in `pending` until done); on a thread with no loop
+        `write_sync` runs here, a raise reported through `hooks.failed` and the first landed write
+        after a streak through `hooks.recovered`."""
+        rows = list(gauges)
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            loop = None
+        if loop is not None:
+            task = loop.create_task(self.write(daemon, rows))
+            self.pending.add(task)
+            task.add_done_callback(self.pending.discard)
+            return
+        try:
+            self.write_sync(daemon, rows)
+        except Exception as exc:  # never raises: reported, not thrown
+            self.note_failure(daemon, exc)
+            return
+        if self._failing:
+            self._failing = False
+            self.hooks.recovered(daemon)
+
+    # -- the read and the janitor -------------------------------------------------------------------
+    def _need_unit(self, what: str) -> Callable[[], AbstractAsyncContextManager[AsyncTxn]]:
+        if self._unit is None:
+            raise RuntimeError(f"GaugePublisher.{what} needs `unit=` (an async transaction factory)")
+        return self._unit
+
+    async def read_render(
+        self,
+        *,
+        now: dt.datetime | None = None,
+        live: Iterable[Mapping[str, Any]] = (),
+        age: AgeSeries | None = None,
+        on_error: Callable[[Mapping[str, Any], Exception], None] | None = None,
+        timeout_s: float | None = None,
+    ) -> tuple[list[str], int]:
+        """-> (exposition lines, errors): every row plus `live` through `render_rows`. A read that
+        fails or does not finish inside `timeout_s` renders `live` alone, counts ONE error and is
+        reported through `hooks.unreadable`."""
+        live = list(live)
+        try:
+            unit = self._need_unit("read_render")
+            async with asyncio.timeout(timeout_s), unit() as txn:
+                rows = await AsyncGaugeStore(txn.execute, self.table).read_all()
+        except Exception as exc:  # TimeoutError too: a read that did not finish failed
+            self.hooks.unreadable(exc)
+            lines, errors = render_rows([], now=now, live=live, age=age, on_error=on_error)
+            return lines, errors + 1
+        return render_rows(rows, now=now, live=live, age=age, on_error=on_error)
+
+    async def prune(self, older_than_s: float, *, now: dt.datetime | None = None) -> PruneResult | None:
+        """Delete every row no live process vouched for in `older_than_s` seconds, and every row the
+        exposition cannot render (any age: some writer got past the refusal), in one transaction.
+        None when it could not run (reported through `hooks.prune_failed`): "did not look" is never 0."""
+        if older_than_s <= 0:
+            raise ValueError(f"prune: older_than_s must be positive, got {older_than_s}")
+        try:
+            async with self._need_unit("prune")() as txn:
+                store = AsyncGaugeStore(txn.execute, self.table)
+                aged = await store.prune_older_than(older_than_s, now)
+                bad = await store.prune_unrenderable()
+                await txn.commit()
+        except Exception as exc:  # never raises: reported, not thrown
+            self.hooks.prune_failed(exc)
+            return None
+        return PruneResult(aged, bad)
 
     def note_failure(self, daemon: str, exc: Exception) -> None:
         """Report a failed write through `hooks.failed` (`first` once per streak). `write` calls it;

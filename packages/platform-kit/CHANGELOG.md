@@ -6,6 +6,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.39.0]
+
+### Added
+
+- `watch.worklist.judge(counts, unhealthy, window=)`: a window of `sqlkit.worklist_*` verdicts as one
+  `Probe` -- any jammed pass DOWN, any filling WARN, no verdict of any kind INSUFFICIENT (the plane is
+  silent, not clean), else OK; the detail names each jammed or filling list once.
+- `daemon.gauge_publish.GaugePublisher` grows the process-side residue every consumer re-wrote:
+  `publish(daemon, gauges)` (schedules the async write inside a running loop, held in `pending`;
+  writes synchronously on a thread with no loop; never raises), `read_render(now=, live=, age=,
+  on_error=, timeout_s=)` (a read that fails or outlives `timeout_s` renders the live rows alone
+  and counts ONE error) and `prune(older_than_s)` -> `PruneResult(aged, unrenderable)` or None when
+  it could not run. `PublishHooks` gains `unreadable` and `prune_failed`.
+
 ## [0.38.0]
 
 ### Added
