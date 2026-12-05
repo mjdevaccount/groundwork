@@ -19,13 +19,12 @@ platform = "win-x64"
 # The stable tag, and the b-build it ships (its nightly-tag.txt asset). Upstream marks every
 # bNNNNN build a prerelease, so an updater that skips prereleases tracks the vX.Y.Z tag, and
 # `serve-profiles check` holds the b-build and the CUDA build to it.
-llama_cpp_release = "v1.0.0"
-llama_cpp_build = "b12359"
+llama_cpp_release = "v1.1.1"
+llama_cpp_build = "b12977"
 # The build carries native sm_120 code (no PTX JIT). b12170 moved the CUDA 13 builds to 13.5.
 cuda = "13.5"
-# Not taken on purpose: see known_bad `llama-cpp-v1.1.0-mtp`.
-llama_cpp_skip = "v1.1.0"
-llama_swap = "v277"
+# v1.1.0 is passed, not skipped: see known_bad `llama-cpp-v1.1.0-mtp` (fixed in v1.1.1).
+llama_swap = "v278"
 # CUDA 13.x runs on an R610 driver by CUDA minor-version compatibility; no floor was measured.
 driver_seen = "610.88"
 
@@ -285,7 +284,8 @@ kind = "llama_cpp"
 what = "llama.cpp v1.1.0 (b12774)"
 why = """\
 draft-mtp acceptance halved on v1.1.0 on Blackwell + CUDA (target output byte-identical, draft \
-proposals diverge); the suspect change landed after v1.0.0."""
+proposals diverge); the suspect change landed after v1.0.0. Fixed by ggml-org/llama.cpp#33384 \
+(no __restrict__ in the CUDA flash-attention vector helpers with PDL), which ships in v1.1.1 (b12977)."""
 upstream = "https://github.com/ggml-org/llama.cpp/issues/33126"
 versions = ["v1.1.0", "b12774"]
 

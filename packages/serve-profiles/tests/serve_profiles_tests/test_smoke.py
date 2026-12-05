@@ -163,17 +163,17 @@ def _upstream_with_builds(tmp_path: Path) -> FakeUpstream:
     cpu_lin = _tgz(src / "l.tgz", {"build/bin/llama-server": b"x"})
     up.add(
         "ggml-org/llama.cpp",
-        "b12359",
-        asset("llama-b12359-bin-win-cpu-x64.zip", (src / "w.zip").as_uri(), sha(cpu_win)),
-        asset("llama-b12359-bin-ubuntu-x64.tar.gz", (src / "l.tgz").as_uri(), sha(cpu_lin)),
+        "b12977",
+        asset("llama-b12977-bin-win-cpu-x64.zip", (src / "w.zip").as_uri(), sha(cpu_win)),
+        asset("llama-b12977-bin-ubuntu-x64.tar.gz", (src / "l.tgz").as_uri(), sha(cpu_lin)),
     )
     sw_win = _zip(src / "sw.zip", {"llama-swap.exe": b"x"})
     sw_lin = _tgz(src / "sl.tgz", {"llama-swap": b"x"})
     up.add(
         "mostlygeek/llama-swap",
-        "v277",
-        asset("llama-swap_277_windows_amd64.zip", (src / "sw.zip").as_uri(), sha(sw_win)),
-        asset("llama-swap_277_linux_amd64.tar.gz", (src / "sl.tgz").as_uri(), sha(sw_lin)),
+        "v278",
+        asset("llama-swap_278_windows_amd64.zip", (src / "sw.zip").as_uri(), sha(sw_win)),
+        asset("llama-swap_278_linux_amd64.tar.gz", (src / "sl.tgz").as_uri(), sha(sw_lin)),
     )
     return up
 

@@ -1,6 +1,6 @@
 [project]
 name = "serve-profiles"
-version = "0.1.0"
+version = "0.1.1"
 description = "Known-good llama.cpp serving profiles: the upstream builds that run together, the models and the flags each runs with, the versions refused and why, and the measurements behind each choice -- validated by a pydantic schema, rendered as a llama-swap config or a llama.cpp router presets INI, held to what upstream published, and booted on a CPU runner."
 readme = "README.md"
 license = "MIT"

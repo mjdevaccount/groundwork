@@ -61,17 +61,17 @@ class FakeUpstream:
 
 
 def consistent_upstream() -> FakeUpstream:
-    """What upstream published for the bundled pins (stable v1.0.0 ships b12359, CUDA 13.5 built)."""
+    """What upstream published for the bundled pins (stable v1.1.1 ships b12977, CUDA 13.5 built)."""
     up = FakeUpstream()
-    up.add("ggml-org/llama.cpp", "v1.0.0", asset("nightly-tag.txt", "https://example.invalid/tag"))
-    up.texts["https://example.invalid/tag"] = "b12359\n"
+    up.add("ggml-org/llama.cpp", "v1.1.1", asset("nightly-tag.txt", "https://example.invalid/tag"))
+    up.texts["https://example.invalid/tag"] = "b12977\n"
     up.add(
         "ggml-org/llama.cpp",
-        "b12359",
-        asset("llama-b12359-bin-win-cuda-13.5-x64.zip"),
+        "b12977",
+        asset("llama-b12977-bin-win-cuda-13.5-x64.zip"),
         asset("cudart-llama-bin-win-cuda-13.5-x64.zip"),
-        asset("llama-b12359-bin-win-cuda-12.4-x64.zip"),
+        asset("llama-b12977-bin-win-cuda-12.4-x64.zip"),
         prerelease=True,
     )
-    up.add("mostlygeek/llama-swap", "v277", asset("llama-swap_277_linux_amd64.tar.gz"))
+    up.add("mostlygeek/llama-swap", "v278", asset("llama-swap_278_linux_amd64.tar.gz"))
     return up

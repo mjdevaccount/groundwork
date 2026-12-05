@@ -7,6 +7,16 @@ the committed golden files under `tests/serve_profiles_tests/golden/`, made on p
 
 ## [Unreleased]
 
+## [0.1.1]
+
+### Changed
+
+- `16gb-blackwell` pins llama.cpp v1.1.1 (b12977) and llama-swap v278, the tuple a host running
+  the profile already pins. v1.1.0 is passed, not skipped, so `llama_cpp_skip` is gone (a skip at
+  or below the release is stale); the `llama-cpp-v1.1.0-mtp` known-bad row stays and names the
+  upstream fix (ggml-org/llama.cpp#33384, in v1.1.1). CUDA 13.5 and every flag are unchanged, and
+  the render is still UNPROVEN: no evidence row was measured on the new tuple.
+
 ## [0.1.0]
 
 ### Added

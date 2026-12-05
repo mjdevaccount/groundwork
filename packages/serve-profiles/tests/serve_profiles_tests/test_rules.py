@@ -113,7 +113,11 @@ def test_check_pins_against_a_consistent_upstream() -> None:
 
 def test_check_stops_at_a_taken_skip_without_reading_upstream() -> None:
     d = data()
-    d["pins"] |= {"llama_cpp_release": "v1.1.0", "llama_cpp_build": "b12774"}  # also a known_bad row
+    d["pins"] |= {
+        "llama_cpp_release": "v1.1.0",
+        "llama_cpp_build": "b12774",
+        "llama_cpp_skip": "v1.1.0",
+    }  # also known_bad
     up = consistent_upstream()
     got = rules.check(profile(d), up)
     assert len(got) == 1 and "close this change" in got[0]
@@ -125,7 +129,7 @@ def test_check_reports_each_finding_once() -> None:
     d["pins"]["llama_cpp_skip"] = "v0.9.0"  # stale: at or below the release
     d["known_bad"][1]["versions"].append("v0.9.0")
     got = rules.check(profile(d), consistent_upstream())
-    assert got == ["llama_cpp_skip=v0.9.0 is at or below llama_cpp_release=v1.0.0 - the skip is stale; delete it"]
+    assert got == ["llama_cpp_skip=v0.9.0 is at or below llama_cpp_release=v1.1.1 - the skip is stale; delete it"]
     assert rules.check(profile(), consistent_upstream()) == []
 
 
@@ -138,19 +142,19 @@ def test_check_pins_a_release_upstream_does_not_have() -> None:
 
 def test_check_pins_a_release_with_no_tag_asset_and_a_build_with_no_release() -> None:
     up = consistent_upstream()
-    up.add("ggml-org/llama.cpp", "v1.0.0")  # no nightly-tag.txt
+    up.add("ggml-org/llama.cpp", "v1.1.1")  # no nightly-tag.txt
     assert any("names no b-build" in g for g in rules.check_pins(profile(), up))
     up = consistent_upstream()
-    del up.releases[("ggml-org/llama.cpp", "b12359")]
-    assert any("has no llama-b12359-bin-win-cuda-13.5-x64.zip" in g for g in rules.check_pins(profile(), up))
+    del up.releases[("ggml-org/llama.cpp", "b12977")]
+    assert any("has no llama-b12977-bin-win-cuda-13.5-x64.zip" in g for g in rules.check_pins(profile(), up))
 
 
 def test_check_pins_the_llama_swap_pin() -> None:
     up = consistent_upstream()
-    del up.releases[("mostlygeek/llama-swap", "v277")]
-    assert rules.check_pins(profile(), up) == ["llama_swap=v277 is not a release of mostlygeek/llama-swap"]
-    up.add("mostlygeek/llama-swap", "v277", asset("x"), prerelease=True)
-    assert rules.check_pins(profile(), up) == ["llama_swap=v277 is a PRERELEASE upstream"]
+    del up.releases[("mostlygeek/llama-swap", "v278")]
+    assert rules.check_pins(profile(), up) == ["llama_swap=v278 is not a release of mostlygeek/llama-swap"]
+    up.add("mostlygeek/llama-swap", "v278", asset("x"), prerelease=True)
+    assert rules.check_pins(profile(), up) == ["llama_swap=v278 is a PRERELEASE upstream"]
 
 
 def test_check_pins_could_not_look() -> None:
@@ -177,8 +181,9 @@ def test_known_bad_fires_on_a_refused_pin_or_flag() -> None:
 def test_a_skip_needs_a_reason() -> None:
     d = data()
     d["known_bad"] = [r for r in d["known_bad"] if r["kind"] != "llama_cpp"]
+    d["pins"]["llama_cpp_skip"] = "v1.2.0"  # above the release, with no row saying why
     assert rules.validate(profile(d)) == [
-        "llama_cpp_skip=v1.1.0 has no llama_cpp known_bad row saying why it is skipped"
+        "llama_cpp_skip=v1.2.0 has no llama_cpp known_bad row saying why it is skipped"
     ]
 
 
@@ -189,8 +194,8 @@ def test_the_bundled_tuple_is_unproven() -> None:
 
 def test_a_row_on_the_exact_tuple_proves_it_and_a_partial_one_does_not() -> None:
     d = data()
-    d["evidence"][0]["measured_on"] = {"llama_cpp_build": "b12359", "cuda": "13.5", "llama_swap": "v277"}
+    d["evidence"][0]["measured_on"] = {"llama_cpp_build": "b12977", "cuda": "13.5", "llama_swap": "v278"}
     verdict = rules.proof(profile(d))
     assert verdict.status == "proven" and [e.id for e in verdict.rows] == ["spec-draft-n-max"]
-    d["evidence"][0]["measured_on"] = {"llama_cpp_build": "b12359", "llama_swap": "v277"}  # CUDA not recorded
+    d["evidence"][0]["measured_on"] = {"llama_cpp_build": "b12977", "llama_swap": "v278"}  # CUDA not recorded
     assert rules.proof(profile(d)).status == "unproven"
