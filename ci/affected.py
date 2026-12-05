@@ -41,7 +41,6 @@ OUTPUTS (`--github-output`), each consumed by `.github/workflows/ci.yml`:
                 each one to `success`: a selected job that skipped is red)
 
 Exit 0, 2 when it could not look (a missing file, a git read that failed, an unknown member).
-`--explain` prints the decision for a list of paths without git (the selftest's entry point).
 """
 
 from __future__ import annotations
@@ -67,8 +66,9 @@ PYPROJECT = "pyproject.toml"
 
 #: Root pyproject tables read only by jobs that run on EVERY change (lint, types): a change confined
 #: to them selects no package. Any other table (pytest, coverage, uv, the dependency groups) is
-#: everything.
-LINT_ONLY = frozenset({"tool.ruff", "tool.mypy", "tool.importlinter", "tool.vulture"})
+#: everything. NOT `tool.importlinter`: content-data's suite reads its contracts and proves each one
+#: fires (test_contracts.py). A table a test reads leaves this set.
+LINT_ONLY = frozenset({"tool.ruff", "tool.mypy", "tool.vulture"})
 
 #: Members with their own coverage floor in ci.yml (raised only until each reaches the workspace's).
 #: tests/test_ci_affected.py holds this set equal to the floors the workflow declares.
@@ -109,10 +109,10 @@ class Contract:
     paths: tuple[str, ...]
     locked: tuple[str, ...] = ()
     jobs: tuple[str, ...] = ()
-
-    def cover(self) -> list[str]:
-        """The SOURCE globs this suite carries coverage for (omitted from the floor when it skips)."""
-        return [p for p in self.paths if "/src/" in p]
+    #: source globs whose coverage ONLY this suite's tests complete: omitted from the floor when it
+    #: does not run (its inputs, these files included, are then unchanged). Declared, never derived:
+    #: a job contract runs no pytest and covers nothing.
+    cover: tuple[str, ...] = ()
 
 
 @dataclass
@@ -173,6 +173,7 @@ def load_contracts(root: Path = ROOT) -> list[Contract]:
             tuple(r["paths"]),
             tuple(canon(x) for x in r.get("locked", ())),
             tuple(r.get("jobs", ())),
+            tuple(r.get("cover", ())),
         )
         for r in rows
     ]
@@ -258,15 +259,17 @@ def classify(path: str, graph: dict[str, Member]) -> tuple[str, str]:
 
 
 def contract_digest(c: Contract, files: dict[str, str], lock: dict[str, Any]) -> str:
-    """The sha256 over (path, blob id) of every file its globs match, and its names' lock entries.
+    """The sha256 over its matched files' blob ids and its locked names' whole lock CLOSURE.
 
-    `files` is path -> blob id at one commit. fnmatch: `*` crosses `/`.
+    A bump of anything the real dependency runs on moves it. `files` is path -> blob id at one
+    commit. fnmatch: `*` crosses `/`.
     """
     h = hashlib.sha256()
     for p in sorted(p for p in files if any(fnmatch.fnmatchcase(p, g) for g in c.paths)):
         h.update(f"{p}\0{files[p]}\n".encode())
-    entries = _entries(lock)
-    for name in sorted(c.locked):
+    entries, graph = _entries(lock), _lock_graph(lock)
+    held = set().union(*(_closure(name, graph) for name in c.locked)) if c.locked else set()
+    for name in sorted(held):
         h.update(f"lock:{name}\0{entries.get(name)}\n".encode())
     return h.hexdigest()
 
@@ -377,7 +380,7 @@ def outputs(
         pytest_args = " ".join([*cov, *paths, "tests"])
         contract_arg = ",".join(sorted(d.contracts)) or "none"
     off = [c for c in contracts if c.id not in d.contracts]
-    cov_omit = ",".join(g for c in off for g in c.cover())
+    cov_omit = ",".join(g for c in off for g in c.cover)
     lowest = [leg for leg in legs if leg["package"] in d.packages]
     jobs = ["pytest"]
     if lowest:

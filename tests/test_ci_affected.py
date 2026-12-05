@@ -201,7 +201,7 @@ def test_an_adapter_edit_moves_its_contract_digest_and_selects_it(contract: Any)
         assert contract.package in d.packages
         out = A.outputs(d, GRAPH, CONTRACTS, LEGS)
         assert set(contract.jobs) <= set(json.loads(out["jobs"]))
-        assert not any(g in out["cov_omit"].split(",") for g in contract.cover())
+        assert not any(g in out["cov_omit"].split(",") for g in contract.cover)
 
 
 @pytest.mark.parametrize("contract", CONTRACTS, ids=lambda c: c.id)
@@ -224,7 +224,7 @@ def test_a_consumer_only_edit_leaves_the_contract_out_and_says_so(contract: Any)
     out = A.outputs(d, GRAPH, CONTRACTS, LEGS)
     assert not set(contract.jobs) & set(json.loads(out["jobs"]))
     assert contract.id not in out["contracts"].split(",")
-    assert set(contract.cover()) <= set(out["cov_omit"].split(","))
+    assert set(contract.cover) <= set(out["cov_omit"].split(","))
 
 
 def _bump(lock: dict[str, Any], name: str) -> dict[str, Any]:
@@ -247,6 +247,27 @@ def test_a_lock_bump_of_its_dependency_selects_its_contract(contract: Any) -> No
         assert base != head, name
         d = _decide(["uv.lock"], digests={**SAME, contract.id: (base, head)}, roots={"uv.lock": (LOCK, head_lock)})
         assert contract.id in d.contracts, name
+
+
+@pytest.mark.parametrize("contract", [c for c in CONTRACTS if c.locked], ids=lambda c: c.id)
+def test_a_bump_of_anything_its_dependency_runs_on_moves_its_digest(contract: Any) -> None:
+    tree = _tree()
+    graph = A._lock_graph(LOCK)
+    under = set().union(*(A._closure(n, graph) for n in contract.locked)) - set(contract.locked)
+    assert under, f"{contract.id}: its locked names pull in nothing"
+    for name in sorted(under)[:: max(1, len(under) // 8)]:  # a spread of the closure, not all of it
+        assert A.contract_digest(contract, tree, LOCK) != A.contract_digest(contract, tree, _bump(LOCK, name)), name
+    outside = next(p["name"] for p in LOCK["package"] if A.canon(p["name"]) not in under | set(contract.locked))
+    assert A.contract_digest(contract, tree, LOCK) == A.contract_digest(contract, tree, _bump(LOCK, A.canon(outside)))
+
+
+@pytest.mark.parametrize("contract", CONTRACTS, ids=lambda c: c.id)
+def test_a_contract_covers_only_its_own_inputs_and_a_job_contract_covers_nothing(contract: Any) -> None:
+    for glob in contract.cover:
+        assert glob in contract.paths, glob
+        assert "/src/" in glob, glob
+    if contract.jobs:
+        assert contract.cover == (), "a job contract runs no pytest: omitting its source would drop it off the floor"
 
 
 def test_a_lock_bump_selects_the_members_whose_closure_holds_it() -> None:
@@ -287,6 +308,8 @@ def test_a_root_pyproject_change_to_a_lint_or_types_table_selects_no_package(tab
     [
         lambda doc: doc["tool"]["pytest"]["ini_options"].update(addopts=["-x"]),
         lambda doc: doc["tool"]["coverage"]["report"].update(fail_under=99),
+        # content-data's suite reads the import-linter contracts and proves each one fires
+        lambda doc: doc["tool"]["importlinter"]["contracts"].pop(),
         lambda doc: doc["tool"]["uv"]["sources"].pop("host-kit"),
         lambda doc: doc["dependency-groups"]["dev"].append("probe>=1"),
         lambda doc: doc.update(project={"name": "probe"}),

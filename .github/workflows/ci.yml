@@ -58,10 +58,11 @@ on:
 permissions: {}
 
 # A PR's runs replace each other (a new push makes the old verdict moot). Every other run is its
-# own group, by event and commit: a base commit's verdict is never cancelled by the next merge
+# own group, by event, ref and commit (two tags on one commit each release; under workflow_call
+# github.workflow is the CALLER's name): a base commit's verdict is never cancelled by the next merge
 # (release.yml reads it), and the nightly never queues behind or replaces a push run.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || format('{0}-{1}', github.event_name, github.sha) }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || format('{0}-{1}-{2}', github.event_name, github.ref, github.sha) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
