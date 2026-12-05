@@ -89,6 +89,31 @@ def test_app_include_with_prefix_is_composed() -> None:
     assert got["app/routes/a.py"] == {"router": "/v1/x"}
 
 
+def test_non_router_assignments_and_other_keywords_are_ignored() -> None:
+    got = _p(a='x = 1\nrouter = APIRouter(tags=["t"], prefix="/a", deprecated=False)')
+    assert got == {"app/routes/a.py": {"router": "/a"}}
+
+
+def test_a_plain_module_import_alias_resolves_the_child() -> None:
+    got = _p(
+        kid='router = APIRouter(prefix="/k")',
+        p='import app.routes.kid as kmod\nrouter = APIRouter(prefix="/p")\nrouter.include_router(kmod.router)',
+    )
+    assert got["app/routes/kid.py"] == {"router": "/p/k"}
+
+
+def test_an_imported_receiver_that_is_not_a_router_mounts_at_the_root() -> None:
+    """`api.include_router(r, prefix=)` where `api` is imported but no module-level APIRouter: the root."""
+    got = _p(
+        kid='router = APIRouter(prefix="/k")',
+        main=(
+            "from app.routes.factory import api\nfrom app.routes.kid import router as k\n"
+            'api.include_router(k, prefix="/v2")'
+        ),
+    )
+    assert got["app/routes/kid.py"] == {"router": "/v2/k"}
+
+
 def test_the_same_mount_twice_is_one_mount() -> None:
     got = _p(
         kid='router = APIRouter(prefix="/k")',
