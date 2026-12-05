@@ -60,9 +60,9 @@ def test_no_default_when_more_than_one_profile_ships(
 
 def test_check(capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main(["check"], upstream=consistent_upstream()) == 0
-    assert "v1.0.0 is stable, ships b12359, builds CUDA 13.5" in capsys.readouterr().out
+    assert "v1.1.1 is stable, ships b12977, builds CUDA 13.5" in capsys.readouterr().out
     up = consistent_upstream()
-    del up.releases[("mostlygeek/llama-swap", "v277")]
+    del up.releases[("mostlygeek/llama-swap", "v278")]
     assert cli.main(["check"], upstream=up) == 1
     assert cli.main(["check"], upstream=FakeUpstream(fail=True)) == 2
 
@@ -175,7 +175,7 @@ def test_render_to_stdout_is_utf8_with_lf(capfdbinary: pytest.CaptureFixture[byt
     assert out.startswith(b"# Rendered by serve-profiles") and b"\r\n" not in out
 
 
-@pytest.mark.parametrize("case", [([], 0, "OK -- llama.cpp b12359 lists every model"), (["gone"], 1, "FINDING gone")])
+@pytest.mark.parametrize("case", [([], 0, "OK -- llama.cpp b12977 lists every model"), (["gone"], 1, "FINDING gone")])
 def test_presets_validate(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
