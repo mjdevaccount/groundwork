@@ -19,6 +19,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   only; every store degrades instead of raising when it cannot open. `research.domain` joins the
   `content-core-is-light` import contract.
 
+### Changed
+
+- The pip pin on platform-kit moves to `platform-kit-v0.34.0`, the code uv installs.
+
 ## [1.1.2]
 
 ### Fixed
