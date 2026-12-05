@@ -15,6 +15,7 @@ interpreter hand the loop back every switch interval; a small result never pays 
 from __future__ import annotations
 
 import asyncio
+from itertools import islice
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import text
@@ -23,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
-    from sqlalchemy.engine import Result, Row
+    from sqlalchemy.engine import Row
 
 #: Rows `_rows` converts on the event loop before handing the rest to a worker thread (~7ms of
 #: dict-building at ~3.6us a row): the bound on how long one read holds the loop.
@@ -35,21 +36,22 @@ def _dicts(rows: Iterable[Row[Any]]) -> list[dict[str, Any]]:
     return [dict(r._mapping) for r in rows]
 
 
-async def rows_as_dicts(res: Result[Any]) -> list[dict[str, Any]]:
+async def rows_as_dicts(res: Iterable[Row[Any]]) -> list[dict[str, Any]]:
     """Every row of a buffered result as a dict, holding the event loop for at most `INLINE_ROWS`.
 
     Args:
         res: A result an async session's `execute` returned (fully buffered, so reading it does no
-            I/O and is safe on another thread). Not a `stream()` result.
+            I/O and is safe on another thread), or any iterable of rows. Not a `stream()` result.
 
     Returns:
         The rows in order. The first `INLINE_ROWS` are converted on the loop; the remainder, when
         there is one, in a worker thread.
     """
-    head = _dicts(res.fetchmany(INLINE_ROWS))
+    rows = iter(res)  # iteration is the whole contract (1.1.1 called `fetchmany`, which a plain iterable lacks)
+    head = _dicts(islice(rows, INLINE_ROWS))
     if len(head) < INLINE_ROWS:
         return head
-    return head + await asyncio.to_thread(_dicts, res)
+    return head + await asyncio.to_thread(_dicts, rows)
 
 
 class SqlRepository:

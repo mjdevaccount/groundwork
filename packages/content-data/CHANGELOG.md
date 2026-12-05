@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.1.2]
+
+### Fixed
+
+- `rows_as_dicts` (and so `SqlRepository._rows`) needs only iteration of the result again. 1.1.1
+  called `fetchmany`, which a real `Result` has but a host's iterable test double does not; every
+  such double failed with `AttributeError`. The bounded inline head is now taken with
+  `itertools.islice` over the same iterator whose tail goes to the worker thread.
+
 ## [1.1.1]
 
 ### Fixed
