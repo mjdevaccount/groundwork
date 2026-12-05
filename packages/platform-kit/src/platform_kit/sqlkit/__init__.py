@@ -6,6 +6,9 @@
     identifier(name, what)  a consumer-supplied bare column / trigger name, validated for the same reason.
     savepoint(session)      one SAVEPOINT per member of a fan-out over a SHARED session.
     json_text(value)        a python value as the text a `CAST(:x AS jsonb)` bind takes.
+    json_value(value)       a jsonb value read back: text decoded, anything else as is.
+    jsonable(value)         a python value as JSON-native python for a response body (ISO datetimes,
+                            sorted sets, tuples as lists), everything else untouched.
     sqlstate(exc)           the SQLSTATE an error carries, directly or through a wrapper's driver error.
     is_contention(exc)      the lock / serialization / deadlock SQLSTATEs a new attempt can clear.
     is_wire_desync(exc)     libpq's protocol desync, which carries no SQLSTATE.
@@ -108,6 +111,33 @@ def json_text(value: Any) -> str | None:
     if value is None:
         return None
     return json.dumps(_plain(value), default=str, allow_nan=False)
+
+
+def json_value(value: Any) -> Any:
+    """A jsonb column as python: `json.loads` when the driver handed back TEXT, else `value` as is.
+
+    A driver decodes json/jsonb on a typed read, but a raw-text statement has no result type and a
+    codec-less path hands the text back: a `'[]'` then reads as a truthy two-character "list". None
+    stays None. A jsonb scalar string arrives already decoded with no quotes left to parse, so read
+    only columns whose JSON is a container (object / array) through this."""
+    return json.loads(value) if isinstance(value, str) else value
+
+
+def jsonable(value: Any) -> Any:
+    """`value` as JSON-native python for a response body or a dump line: anything with `isoformat`
+    (datetime, date, time) as its ISO text, sets and frozensets as sorted lists, tuples as lists,
+    walked through dicts and lists. Everything else is returned AS IS (Decimal, NaN, keys): the
+    caller's encoder renders it. Unlike `json_text`, which must never fail an audit write, this
+    changes nothing it was not asked to, so a serialized body stays byte-equal across a refactor."""
+    if hasattr(value, "isoformat"):
+        return value.isoformat()
+    if isinstance(value, dict):
+        return {k: jsonable(x) for k, x in value.items()}
+    if isinstance(value, list | tuple):
+        return [jsonable(x) for x in value]
+    if isinstance(value, set | frozenset):
+        return sorted(jsonable(x) for x in value)
+    return value
 
 
 #: SQLSTATEs meaning "another transaction held it; the same statement can succeed on a new attempt".
