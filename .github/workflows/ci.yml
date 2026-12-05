@@ -53,7 +53,7 @@ jobs:
         with:
           download-from-astral-mirror: false
           # renovate: datasource=github-releases depName=astral-sh/uv
-          version: "0.13.12"   # exact = no manifest fetch; a tool-cache hit = no network
+          version: "0.13.13"   # exact = no manifest fetch; a tool-cache hit = no network
       - run: uv sync --frozen --group lint
       - name: ruff check
         run: uv run --no-sync ruff check --output-format=github .
@@ -84,7 +84,7 @@ jobs:
         with:
           download-from-astral-mirror: false
           # renovate: datasource=github-releases depName=astral-sh/uv
-          version: "0.13.12"   # exact = no manifest fetch; a tool-cache hit = no network
+          version: "0.13.13"   # exact = no manifest fetch; a tool-cache hit = no network
       - run: uv sync --frozen --group types
       - name: mypy --strict
         run: uv run --no-sync mypy
@@ -138,7 +138,7 @@ jobs:
         with:
           download-from-astral-mirror: false
           # renovate: datasource=github-releases depName=astral-sh/uv
-          version: "0.13.12"   # exact = no manifest fetch; a tool-cache hit = no network
+          version: "0.13.13"   # exact = no manifest fetch; a tool-cache hit = no network
           python-version: ${{ matrix.python }}
       - run: uv sync --frozen
       - name: pytest
@@ -246,7 +246,7 @@ jobs:
         with:
           download-from-astral-mirror: false
           # renovate: datasource=github-releases depName=astral-sh/uv
-          version: "0.13.12"   # exact = no manifest fetch; a tool-cache hit = no network
+          version: "0.13.13"   # exact = no manifest fetch; a tool-cache hit = no network
           python-version: "3.12"
       - run: uv venv
       - name: install at the lowest bounds
@@ -297,7 +297,7 @@ jobs:
         with:
           download-from-astral-mirror: false
           # renovate: datasource=github-releases depName=astral-sh/uv
-          version: "0.13.12"   # exact = no manifest fetch; a tool-cache hit = no network
+          version: "0.13.13"   # exact = no manifest fetch; a tool-cache hit = no network
           python-version: "3.11"
       - run: uv venv
       - name: install platform-kit on 3.11
@@ -328,7 +328,7 @@ jobs:
         with:
           download-from-astral-mirror: false
           # renovate: datasource=github-releases depName=astral-sh/uv
-          version: "0.13.12"   # exact = no manifest fetch; a tool-cache hit = no network
+          version: "0.13.13"   # exact = no manifest fetch; a tool-cache hit = no network
       - run: uv build --all-packages --no-sources
       - name: twine check
         run: uv run --frozen --only-group lint twine check --strict dist/*
