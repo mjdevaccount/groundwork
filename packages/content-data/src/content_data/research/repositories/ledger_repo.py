@@ -22,10 +22,11 @@ import threading
 import time
 import urllib.parse
 from contextlib import closing
-from typing import Any
+from typing import Any, Unpack
 
 import structlog
 
+from content_data.research.domain.ledger import LedgerFields
 from content_data.research.repositories.stores import LazySchemaStore
 
 log: Any = structlog.get_logger("research.ledger")
@@ -93,23 +94,9 @@ class LedgerRepo(LazySchemaStore):
         self._writes = 0
         self._lock = threading.Lock()
 
-    def write(
-        self,
-        kind: str,
-        provider: str,
-        *,
-        caller: str | None = None,
-        lane: str | None = None,
-        query: str | None = None,
-        url: str | None = None,
-        n_results: int | None = None,
-        engines: str | None = None,
-        latency_ms: int | None = None,
-        nbytes: int | None = None,
-        cache_hit: bool = False,
-        error: object = None,
-    ) -> None:
-        """Record one external call; never raises."""
+    def write(self, kind: str, provider: str, **fields: Unpack[LedgerFields]) -> None:
+        """Record one external call; never raises. The fields are `domain.ledger.LedgerFields`."""
+        url, error = fields.get("url"), fields.get("error")
         try:
             conn = self._conn()
             if conn is None:
@@ -128,17 +115,17 @@ class LedgerRepo(LazySchemaStore):
                     "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     (
                         int(time.time()),
-                        caller,
+                        fields.get("caller"),
                         kind,
-                        lane,
+                        fields.get("lane"),
                         provider,
-                        _query_hash(query),
+                        _query_hash(fields.get("query")),
                         (urllib.parse.urlparse(url).hostname or "").lower() if url else None,
-                        n_results,
-                        engines,
-                        latency_ms,
-                        nbytes,
-                        1 if cache_hit else 0,
+                        fields.get("n_results"),
+                        fields.get("engines"),
+                        fields.get("latency_ms"),
+                        fields.get("nbytes"),
+                        1 if fields.get("cache_hit") else 0,
                         (str(error)[:200] if error else None),
                     ),
                 )

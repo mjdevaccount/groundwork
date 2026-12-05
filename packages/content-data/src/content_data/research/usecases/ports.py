@@ -5,7 +5,9 @@ fetchers and the ledger. A consumer's composition root binds them to its adapter
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, Protocol, Unpack, runtime_checkable
+
+from content_data.research.domain.ledger import LedgerFields
 
 #: (query, documents, timeout_s) -> one relevance score per document, INPUT order. May raise.
 Rerank = Callable[[str, list[str], float], list[float]]
@@ -22,22 +24,10 @@ class SearchProvider(Protocol):
 
 @runtime_checkable
 class Ledger(Protocol):
-    def write(
-        self,
-        kind: str,
-        provider: str,
-        *,
-        caller: str | None = None,
-        lane: str | None = None,
-        query: str | None = None,
-        url: str | None = None,
-        n_results: int | None = None,
-        engines: str | None = None,
-        latency_ms: int | None = None,
-        nbytes: int | None = None,
-        cache_hit: bool = False,
-        error: object = None,
-    ) -> None: ...
+    """One row per metered call; `LedgerRepo` is the store. The fields are declared once, in
+    `domain.ledger.LedgerFields`."""
+
+    def write(self, kind: str, provider: str, **fields: Unpack[LedgerFields]) -> None: ...
 
 
 @runtime_checkable
