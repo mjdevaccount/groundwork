@@ -4,6 +4,7 @@
     queue_metrics(session, ...) one row per queue from `pgmq.metrics_all()`, plus a recent
                                 dead-letter count when the caller names a counter function
     QueueMetrics                that row, frozen
+    queue_status(depth, ...)    that row as ok / warn / down against `QueueThresholds`
     dead_letter_ddl(name)       the statements creating the counter `queue_metrics` reads (a migration, a test)
 
 THE SESSION IS THE CALLER'S and nothing here commits. That is the point: a handler that deletes a
@@ -40,7 +41,15 @@ from platform_kit.sqlkit import qualified
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-__all__ = ["DEAD_LETTER_WINDOW", "PgmqQueue", "QueueMetrics", "dead_letter_ddl", "queue_metrics"]
+__all__ = [
+    "DEAD_LETTER_WINDOW",
+    "PgmqQueue",
+    "QueueMetrics",
+    "QueueThresholds",
+    "dead_letter_ddl",
+    "queue_metrics",
+    "queue_status",
+]
 
 #: The default look-back for the recent dead-letter count. A LIFETIME count would pin a badge to
 #: "warn" forever off one ancient failure; a window lets a fixed queue read clean again.
@@ -184,6 +193,42 @@ async def queue_metrics(
             )
         )
     return out
+
+
+@dataclass(frozen=True)
+class QueueThresholds:
+    """When a queue is `warn` and when `down`: by depth (messages unconsumed) and by the age of the
+    oldest one (head-of-line latency: is the consumer keeping up, is its backend alive)."""
+
+    depth_warn: int = 50
+    depth_down: int = 500
+    age_warn_s: int = 30 * 60
+    age_down_s: int = 2 * 60 * 60
+
+    def __post_init__(self) -> None:
+        if not 0 < self.depth_warn <= self.depth_down or not 0 < self.age_warn_s <= self.age_down_s:
+            raise ValueError(f"QueueThresholds: need 0 < warn <= down for depth and age, got {self}")
+
+
+def queue_status(
+    depth: int | None,
+    oldest_age_s: int | None,
+    dead_letter: int | None,
+    thresholds: QueueThresholds | None = None,
+) -> str:
+    """`down` | `warn` | `ok`. A depth that could not be read (None) is `down`: the queue's own
+    metrics did not answer. An empty queue's age is None and counts as zero. Any RECENT dead letter
+    is at least `warn` (a consumer gave up on a message); an unknown count (None) adds nothing.
+    `thresholds` None is `QueueThresholds()`."""
+    t = thresholds or QueueThresholds()
+    if depth is None:
+        return "down"
+    age = oldest_age_s or 0
+    if depth >= t.depth_down or age >= t.age_down_s:
+        return "down"
+    if depth >= t.depth_warn or age >= t.age_warn_s or (dead_letter or 0) > 0:
+        return "warn"
+    return "ok"
 
 
 def dead_letter_ddl(
