@@ -834,7 +834,7 @@ wheels = [
 
 [[package]]
 name = "content-data"
-version = "1.1.0"
+version = "1.1.1"
 source = { editable = "packages/content-data" }
 dependencies = [
     { name = "llm-ports" },
@@ -2447,7 +2447,7 @@ wheels = [
 
 [[package]]
 name = "learn-kit"
-version = "0.4.1"
+version = "0.4.2"
 source = { editable = "packages/learn-kit" }
 dependencies = [
     { name = "honesty-stats" },
