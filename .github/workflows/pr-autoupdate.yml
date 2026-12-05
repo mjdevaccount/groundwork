@@ -93,10 +93,9 @@ jobs:
       max-in-flight: 1
       # the App by its generic names (ci-kit README "Generic names", v1.42.0)
       app-client-id: ${{ vars.EDGE_BOT_APP_ID }}
-      # EXACTLY the branch-protection required contexts (gh api .../branches/base/protection
-      # -q .required_status_checks.contexts), matched by name against the PR's statusCheckRollup.
-      # A context added to protection but not here is ignored by the queue: keep them in step.
-      required-checks: "test,gitleaks (secret scan) / scan,dup-code / lint,doc-refs / lint"
+      # `auto` (ci-kit v1.113.0): the branch-protection required contexts, read every run -- no copy
+      # here to drift (the hand-kept list missed a context once one was added to protection).
+      required-checks: auto
     secrets:
       app-private-key: ${{ secrets.EDGE_BOT_PRIVATE_KEY }}
       ntfy-url: ${{ secrets.NTFY_URL }}
