@@ -63,8 +63,8 @@ def test_the_good_shapes_construct() -> None:
         retired="2026-06-23 gone", schedules=("manual",), freshness=None, cadence_h=None, heartbeat=None
     ).retired
     assert _base(schedules=("queue:email_vision", "manual")).schedules
-    s = _base(freshness_where="source = 'tear_feed'", work_unit="pull_t")
-    assert s.freshness_key == "ops.t_tbl WHERE source = 'tear_feed'"
+    s = _base(freshness_where="source = 'beta_feed'", work_unit="pull_t")
+    assert s.freshness_key == "ops.t_tbl WHERE source = 'beta_feed'"
 
 
 @pytest.mark.parametrize(
