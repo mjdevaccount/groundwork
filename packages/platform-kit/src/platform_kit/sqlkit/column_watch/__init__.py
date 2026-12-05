@@ -13,6 +13,9 @@ every reader treats as a quiet input. The rule is deliberately that narrow.
                     the per-producer pass and the closed-era watch
     never_nonnull, classify_suppressions
                     the pure rule and the expiry classifier every declaration goes through
+    ScopeRules, classify_scope
+                    what the watch is NOT looking at: every table with rows is watched, excused,
+                    backlogged or UNDECIDED; `reads.scope_probe` is the live `Io.scope`
 
 The SQL `Io` is `platform_kit.sqlkit.column_watch.reads.Reads` (`[sql]`); this package's core
 is the standard library. Every table name, column name, window, floor and sentence is the
@@ -37,6 +40,7 @@ from platform_kit.sqlkit.column_watch.producers import (
     unwritten_by_every_live_producer,
     watch_closures,
 )
+from platform_kit.sqlkit.column_watch.scope import ScopeRules, classify_scope, unreadable
 from platform_kit.sqlkit.column_watch.verdict import (
     DEFAULT_ALSO,
     ROWS,
@@ -63,16 +67,19 @@ __all__ = [
     "PartitionResult",
     "ReopenedFn",
     "ScopeFn",
+    "ScopeRules",
     "UndeclaredFn",
     "VisibleFn",
     "Window",
     "Wording",
+    "classify_scope",
     "classify_suppressions",
     "judge_partitions",
     "never_nonnull",
     "not_written_keys",
     "partition_key",
     "run",
+    "unreadable",
     "unwritten_by_every_live_producer",
     "verdict",
     "watch_closures",
