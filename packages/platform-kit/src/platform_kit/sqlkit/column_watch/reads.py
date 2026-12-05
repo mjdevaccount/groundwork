@@ -30,6 +30,7 @@ from sqlalchemy import text
 
 from platform_kit.sqlkit import qualified
 from platform_kit.sqlkit.column_watch.probe import Io, ScopeFn
+from platform_kit.sqlkit.column_watch.scope import ScopeRules, classify_scope, unreadable
 from platform_kit.sqlkit.column_watch.verdict import ROWS, Window
 
 if TYPE_CHECKING:
@@ -189,3 +190,43 @@ class Reads:
             closed_reopened=self.closed_reopened,
             scope=scope,
         )
+
+
+#: Tables whose catalog row ESTIMATE (`reltuples`) is at least :floor, as `schema.table` in a
+#: column `t`. NO TABLE IS SCANNED: the question is which tables carry enough rows to be worth a
+#: decision, and an estimate answers it at zero cost on a shared database. System schemas are
+#: excluded by `left()`, which needs no LIKE escape. A partitioned or extension-managed parent whose
+#: own estimate is 0 (a hypertable parent) needs the caller's own statement: pass `sql=`.
+SQL_TABLES_WITH_ROWS = """
+    SELECT n.nspname || '.' || c.relname AS t
+      FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE c.relkind IN ('r', 'p')
+       AND left(n.nspname, 3) <> 'pg_'
+       AND n.nspname <> 'information_schema'
+       AND c.reltuples >= :floor
+"""
+
+
+def scope_probe(rules: ScopeRules, *, min_rows: int, sql: str = SQL_TABLES_WITH_ROWS) -> ScopeFn:
+    """The `ScopeFn` for `Io.scope`: `classify_scope` over the live catalog.
+
+    Args:
+        rules: the recorded out-of-scope reasons and the backlog.
+        min_rows: the row floor a table must reach to need a decision.
+        sql: the tables-with-rows statement (one column `t`, bound `:floor`); the default reads
+            plain catalog estimates.
+
+    The read runs in a SAVEPOINT of its own: a failed statement aborts the whole transaction, and
+    catching it without rolling back leaves the caller's transaction dead. AN UNREADABLE CATALOG IS
+    `unreadable()` (None counts), never zeros: a zero would read as full coverage.
+    """
+
+    async def probe(session: Any, watched: set[str]) -> dict[str, Any]:
+        try:
+            async with session.begin_nested():
+                rows = (await session.execute(text(sql), {"floor": int(min_rows)})).all()
+        except Exception:
+            return unreadable()
+        return classify_scope({str(r[0]) for r in rows}, watched, rules)
+
+    return probe

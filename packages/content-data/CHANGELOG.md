@@ -6,6 +6,86 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.5.0]
+
+### Added
+
+- The research stores' Postgres MIRROR (the `research` extra): `research.domain.mirror_specs`
+  (pure: which SQLite tables are copied, in which mode -- incremental by a monotonic watermark,
+  or full read plus reconcile for the corpus that rewrites in place -- and how each value
+  converts), `research.repositories.mirror_source_repo` (the read side: every store opened
+  `mode=ro`, plain identifiers only, the watermark bound the way the source compares it),
+  `research.repositories.mirror_repo` (the write side: idempotent upserts keyed on the source's
+  primary key, the full-mode reconcile that refuses an empty keep-list, and
+  `research.sync_state`, the per-table freshness and last-error row), its idempotent DDL
+  `mirror_schema.sql` shipped as package data (`ensure_schema`), and
+  `research.usecases.sync_mirror.run_once` (one cycle: each table its own transaction, a failed
+  table recorded, reported through `content_data.observe.degraded`, and skipped). The connection,
+  the loop and the liveness beat are the consumer's.
+- The `research` extra adds `psycopg>=3.2`.
+
+## [1.4.0]
+
+### Added
+
+- `content_data.research.mcp` (the `research` extra): a research middleware's model-free routes as
+  one remote MCP endpoint. `domain.identity` (fail-closed config; the ledger caller is the verified
+  proxy identity, never a tool argument), `domain.bounds` (the tools' JSON-schema bounds and the
+  relay's limits), `usecases.relay` (`Relay`: gated, timed, one `tool_call` log line per call that
+  carries a query hash, never the query), `usecases.readiness` (200 only when the middleware takes
+  the bearer AND the key set verifies), `routers.guard` (`AccessGuard`, ASGI: 403 without a
+  verified assertion, the caller stamped on the scope), `routers.tools` (`build_server`: `search`,
+  `reddit`, `evidence`), `routers.app` (`build_app`). The server's name, instructions and any tool
+  description, the token verifier, the upstream adapter, extra hosts and origins, and the
+  readiness-gated heartbeat are injected by the consumer.
+- The `research` extra adds `fastapi`, `mcp>=2.3.0` (the SDK's `mcp.server.mcpserver`) and
+  `pydantic`.
+
+### Changed
+
+- The platform-kit pin moves to `platform-kit-v0.40.0`.
+
+## [1.3.0]
+
+### Added
+
+- `content_data.research.usecases` (the `research` extra): the web-research mechanism behind
+  ports. `ports` (`SearchProvider`, `Rerank`, `Ledger`, `PageCache`, `Renderer`, `PlainFetch`);
+  `Search` (lanes, recency window, zero-under-a-time-filter retry, rerank with the authority prior,
+  canonical-URL dedup, one ledger row per call), `SearchText`, `Fetcher` (the one fetch path: SSRF
+  refusal, two cache tiers, two fetch tiers), `Evidence` and `evidence_spans` (dated spans, no
+  model), `Knowledge`, `MemoryRecall` / `SignalsSearch` (age-decayed local recall), `Inflight`
+  (observe and cancel), `Quotes`, `readiness`, `rerank_meter`. Rerank and recall failures mark
+  `content_data.observe.degraded`; nothing here reads a clock zone, an environment or a vendor.
+- The consumer's policy is injected, never held: `Search(..., today=, parked=)` takes the calendar
+  day that ends a recency window (a UTC host is a day ahead of a US-session evening) and the
+  parked-engine table; `evidence_spans.within_recency(hits, days, today, asof=None)`;
+  `SearchText(..., caller=)` names the ledger caller (default `model`, the auto-read is
+  `<caller>_enrich`).
+
+### Changed
+
+- `LedgerRepo.write` and the `Ledger` port take `(kind, provider, **LedgerFields)`: the field list
+  is declared once, in `research.domain.ledger`. Keyword calls are unchanged.
+- The pip pin on platform-kit moves to `platform-kit-v0.37.0`, the code uv installs.
+
+## [1.2.0]
+
+### Added
+
+- `content_data.research` under the new `research` extra (structlog): the local SQLite stores of a
+  web-research service and their pure domain. `research.repositories`: `StorePaths`, `LedgerRepo`
+  (every metered call; the query is hashed, never stored; `metrics()` emits `research_ledger_up 0`
+  and nothing else when the ledger cannot be read, plus a newest-call timestamp so a ledger that
+  stops advancing is visible from outside), `FetchCacheRepo`, `KnowledgeRepo`, `MemoryRepo` and
+  `SignalsFtsRepo`. `research.domain`: `chunking`, `lanes`, `policy`, `text`. Stdlib `sqlite3`
+  only; every store degrades instead of raising when it cannot open. `research.domain` joins the
+  `content-core-is-light` import contract.
+
+### Changed
+
+- The pip pin on platform-kit moves to `platform-kit-v0.36.0`, the code uv installs.
+
 ## [1.1.2]
 
 ### Fixed

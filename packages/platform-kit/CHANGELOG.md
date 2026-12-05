@@ -6,6 +6,108 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.40.0]
+
+### Added
+
+- `service.serve`: an ASGI app awaited on the CALLER's event loop. `build_server(app, budget=,
+  **uvicorn_kw)` -> `QuietServer` (uvicorn with its own signal capture off: the caller's term guard is
+  the one signal owner); `serve_until_cancelled(server)` turns a cancel of the awaiting task into
+  uvicorn's graceful shutdown (stop accepting, drain in-flight requests, lifespan shutdown) and only
+  then re-raises; a server that never started is `SystemExit(3)`. `StopBudget` (`config.Domain`
+  "serve": `SERVE_GRACEFUL_S`, `SERVE_STOP_GRACE_S`, `SERVE_STOP_MARGIN_S`) refuses at construction a
+  graceful wait plus margin past the container's stop grace, and `build_server` holds an explicit
+  `timeout_graceful_shutdown` to the same budget (`check_stop_budget`). The `service` extra gains
+  `uvicorn`.
+
+## [0.39.0]
+
+### Added
+
+- `watch.worklist.judge(counts, unhealthy, window=)`: a window of `sqlkit.worklist_*` verdicts as one
+  `Probe` -- any jammed pass DOWN, any filling WARN, no verdict of any kind INSUFFICIENT (the plane is
+  silent, not clean), else OK; the detail names each jammed or filling list once.
+- `daemon.gauge_publish.GaugePublisher` grows the process-side residue every consumer re-wrote:
+  `publish(daemon, gauges)` (schedules the async write inside a running loop, held in `pending`;
+  writes synchronously on a thread with no loop; never raises), `read_render(now=, live=, age=,
+  on_error=, timeout_s=)` (a read that fails or outlives `timeout_s` renders the live rows alone
+  and counts ONE error) and `prune(older_than_s)` -> `PruneResult(aged, unrenderable)` or None when
+  it could not run. `PublishHooks` gains `unreadable` and `prune_failed`.
+
+## [0.38.0]
+
+### Added
+
+- `watch.surfaces` (core, stdlib): the three-column table (what fails silently, where it lands, who
+  watches it from outside) as data. `Surface` rows the consumer derives; `attach(rows, layers=,
+  kind_wide=, via=)` joins every watcher layer, the kind-wide watchers and the watchers of the rows
+  a row feeds; `unwatched()`, `unwatched_by_kind()` (every declared kind present, an undeclared one
+  refused), `stale_keys()` (a watcher declared for a surface that is gone), `in_pool()` (exact or a
+  `<prefix>-*` template) and `bad_refs(rows, pools)` (a watcher that is not `<scheme>:<name>` or
+  names nothing in its pool).
+
+## [0.37.0]
+
+### Added
+
+- `sqlkit.probe` (extra `[sql]`): `arm_lock_ceiling(session, ms=)` (`SET LOCAL lock_timeout`, so a
+  health probe errors fast instead of queueing behind a maintenance lock and reading as "down"),
+  `SinkCheck(key, schema, table, ts_col)` (identifiers validated at construction) and
+  `latest_row_ages(session, checks, lookback=, now=)`: each sink's newest row and its age in ONE
+  statement, every read bounded to the window with bound parameters so partitions prune; no row in
+  the window is `age_s=None`.
+- `queue.pgmq.queue_status(depth, oldest_age_s, dead_letter, thresholds)` and `QueueThresholds`:
+  ok / warn / down by depth and head-of-line age; an unreadable depth is down, a recent dead letter
+  is at least warn, an unknown dead-letter count adds nothing.
+- `windmill.admin_job` (extra `[windmill]`): one admin-run job declared once. `build(kind, kw)` is
+  the ONE reading of its keywords (the `AdminRuns.declare` spec + an `AdminJob` with its cron
+  `Beat`s, six-field crons and identifier params enforced), `render_flow(job, target)` the flow
+  (one step on the shipped `post_admin_run` template, the shed retry as its own copy, the failure
+  handler, input defaults baked into the step's expression) and `render_beat(job, beat, target)`
+  its schedule (`no_flow_overlap` from `cron.needs_no_overlap`). `Target` carries the deployment:
+  service URL, key variable path, handler, timezone, owner email; nothing defaulted.
+
+## [0.36.0]
+
+### Added
+
+- `daemon.build_clock.BuildClock(prefix, what=, phases=, extras=)` (core, stdlib): an on-demand
+  build's cost by phase (`P_seconds{phase}`), declared extra gauges, `Ps_total{outcome}`,
+  `P_last_attempt_failed` (a STATE: holds until a real success) and `P_inflight_seconds`, owned
+  per `running()` block so a cancelled queued build cannot clear a hung one's clock. Absent until a
+  build starts; the cost gauges absent until one finishes. Undeclared phases/extras are refused.
+- `sqlkit.json_value()` (a jsonb value a codec-less read handed back as text, decoded) and
+  `sqlkit.jsonable()` (JSON-native python for a response body: ISO datetimes, sorted sets, tuples
+  as lists; everything else untouched).
+- `service.admin_run.ceilings(specs, measured)`: each declared kind beside its measured p50/p95
+  and `ceiling_is_real` (seconds vs milliseconds converted); an unreadable ledger (None) is None
+  per row, never the "no runs yet" shape.
+- `lanes.freshness.run_arm(state, last_run=, limit_h=, clock=, now=)`: over an `ok` output verdict,
+  no finished run of the lane's own inside the limit is STOPPED (a shared table's other writer
+  must not vouch for a dead schedule); an uncountable silence or no limit is `unknown`.
+
+## [0.35.0]
+
+### Added
+
+- `watch.registrants` (core, stdlib): populate a watchdog registry by DISCOVERY.
+  `discover(root, pkg, marker, skip=)` reads source and returns the modules whose text matches the
+  caller's registration marker; `load(modules)` imports them. Finding none raises
+  `NoRegistrantsError` (an empty registry is not a quiet one); a registrant that cannot import
+  propagates. A new watchdog module is found without a hand-kept import list.
+- `watch.state.WatchdogStateStore.uncovered_failures(now=, jobs_table=, kind=, key_arg=,
+  cooldown_s=, lookback_h=)`: the failing triggers (a watchdog, or `<watchdog>/<subject>` for each
+  stored subject) that no follow-up job of `kind` in the caller's job table covers. A naive or
+  missing `now` is refused; the job table name is validated, kind and key bound.
+- `sqlkit.column_watch.scope` (core, stdlib): what the column watch is NOT looking at.
+  `ScopeRules(exact=, prefix=, fragment=, backlog=)`, every reason non-blank, frozen;
+  `classify_scope(with_rows, watched, rules)` splits every table carrying rows into watched,
+  excused, backlogged or UNDECIDED and names a backlog entry that outlived its condition;
+  `unreadable()` is the verdict with None counts.
+- `sqlkit.column_watch.reads.scope_probe(rules, min_rows=, sql=)`: the live `Io.scope` over the
+  catalog, read in a savepoint; a failed read is `unreadable()`, never zeros. `SQL_TABLES_WITH_ROWS`
+  is the plain-Postgres default; a host with its own row estimate passes its statement.
+
 ## [0.34.0]
 
 ### Added

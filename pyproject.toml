@@ -178,7 +178,7 @@ runtime-evaluated-decorators = ["dataclasses.dataclass"]
 "packages/mcp-catalog/tests/mcp_catalog_tests/_fixture.py" = ["PLR0913", "PLR0917"]
 # host-kit: the vendored files are program text a consumer copies and runs with a bare python3
 # (a CLI module, no package docstring conventions); its tests carry no docstrings (D).
-"packages/host-kit/src/host_kit/files/*" = ["D", "TC003", "PLR0911", "PLR0912", "PLR0915", "C901", "PLW2901", "T201"]
+"packages/host-kit/src/host_kit/files/*" = ["D", "TC003", "PLR0911", "PLR0912", "PLR0913", "PLR0915", "C901", "PLW2901", "T201"]
 "packages/host-kit/tests/**" = ["D"]
 "tests/**" = ["D"]
 # Windmill infers a step's input schema from main()'s signature; the shipped templates keep the
@@ -566,6 +566,7 @@ source_modules = [
     "content_data.registry.schema",
     "content_data.mail.domain",
     "content_data.api",
+    "content_data.research.domain",
 ]
 # A direct import only: grimp cannot tell module scope from a lazy import, so the module-scope
 # rule is test_core_imports.py, run by a core-only test-lowest leg.
