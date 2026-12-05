@@ -78,12 +78,17 @@ class UserAgents:
     browser: str = "Mozilla/5.0"
 
     def for_url(self, url: str) -> str:
-        host = urllib.parse.urlparse(url).hostname or ""
-        if host.endswith("sec.gov"):
+        host = (urllib.parse.urlparse(url).hostname or "").lower()
+        if _on(host, "sec.gov"):
             return f"{self.sec_contact} personal research" if self.sec_contact else self.sec_fallback
-        if host.endswith("reddit.com"):
+        if _on(host, "reddit.com"):
             return self.reddit
         return self.browser
+
+
+def _on(host: str, domain: str) -> bool:
+    """`host` IS `domain` or a subdomain of it -- never a lookalike that merely ends in it."""
+    return host == domain or host.endswith("." + domain)
 
 
 def html_to_text(html: str) -> str:

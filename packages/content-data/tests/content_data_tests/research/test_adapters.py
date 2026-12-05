@@ -139,6 +139,9 @@ def test_user_agents_per_host_family_and_html_strip(counter: RequestCounter) -> 
     assert UserAgents(sec_fallback="fallback").for_url("https://www.sec.gov/x") == "fallback"
     assert agents.for_url("https://old.reddit.com/r/x") == "web:reader:v1 (by someone)"
     assert agents.for_url("https://news.example/x") == "Mozilla/5.0"
+    assert agents.for_url("https://sec.gov/x") == "ops@vendor.example personal research"
+    assert agents.for_url("https://evilsec.gov/x") == "Mozilla/5.0"  # a lookalike suffix is not the domain
+    assert agents.for_url("https://notreddit.com/x") == "Mozilla/5.0"
     assert [ln.strip() for ln in html_to_text("<div>a</div><div>b</div>").splitlines()] == ["a", "b"]
 
     seen: list[str] = []
