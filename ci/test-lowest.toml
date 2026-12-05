@@ -1,0 +1,98 @@
+# The test-lowest legs (.github/workflows/ci.yml `test-lowest`): a plain (non-editable) install of
+# one package at its lowest declared bounds, so the test imports the built package, not the
+# checkout, and a lower bound nobody ever ran is caught. ci/affected.py hands the job the legs of
+# the packages a change selects (every leg on a push to base and nightly); each leg is a matrix
+# entry, keys as before: package, extras, with, test_deps, tests, ignore_warning.
+# tests/test_ci_affected.py: every member has at least one leg, and every leg names a member.
+
+[[leg]]
+package = "primitives-kit"
+
+[[leg]]
+package = "pack-contracts"
+
+# Every extra at its floor, with its first-party dependencies (primitives-kit, pack-contracts)
+# from the checkout at THEIR floors.
+# The suite's test-only clients install AFTER, at normal resolution (a driver's oldest
+# release is not a bound this package declares). The Postgres tests skip in this leg (no
+# database): the locked pytest job runs them. The lowest starlette predates anyio's
+# BlockingPortal move, a deprecation in a TEST import (TestClient) this package never makes.
+[[leg]]
+package = "platform-kit"
+extras = "[alertmanager,auth,config,daemon,dlt,http,otel,packs,plugins,service,sql,windmill]"
+with = "./packages/primitives-kit ./packages/pack-contracts"
+test_deps = "aiosqlite asyncpg httpx pyyaml"
+ignore_warning = "The anyio.abc.BlockingPortal alias is deprecated"
+
+# Every extra at its floor, primitives-kit from the checkout; the suite is async.
+[[leg]]
+package = "market-ports"
+extras = "[all]"
+with = "./packages/primitives-kit"
+
+# The core alone, no extra: every core module imports and loads no extra's vendor.
+[[leg]]
+package = "market-ports"
+with = "./packages/primitives-kit"
+tests = "tests/market_ports_tests/contract/test_core_imports.py"
+
+# Every extra at its floor, platform-kit from the checkout; import-linter for the
+# contract-firing test, sqlite for the SQL base, httpx for the research.mcp app's ASGI
+# client. TestClient's anyio deprecation: the same lowest-starlette test import as above.
+[[leg]]
+package = "content-data"
+extras = "[all]"
+with = "./packages/platform-kit ./packages/pack-contracts"
+test_deps = "aiosqlite import-linter httpx"
+ignore_warning = "The anyio.abc.BlockingPortal alias is deprecated"
+
+# The core alone, no extra: every core module imports and loads no extra's vendor.
+[[leg]]
+package = "content-data"
+with = "./packages/platform-kit ./packages/pack-contracts"
+tests = "tests/content_data_tests/test_core_imports.py"
+
+# numpy and scipy at their floors (the oldest releases with Python 3.12 wheels); the
+# `[arch]` suites skip.
+[[leg]]
+package = "honesty-stats"
+
+# The `[arch]` extra at its floor, with the snooping, MCS and bootstrap suites.
+[[leg]]
+package = "honesty-stats"
+extras = "[arch]"
+
+# Every extra at its floor, honesty-stats from the checkout (pandas: the sklearn suite feeds
+# a pandas column; it is no bound this package declares).
+[[leg]]
+package = "learn-kit"
+extras = "[all,optuna-dashboard]"
+with = "./packages/honesty-stats"
+test_deps = "pandas"
+
+# The MLflow extra at its floor (mlflow-skinny, SQLAlchemy, Alembic): the ledger and
+# registry suite on a local SQLite store. Its tracking-server half needs the full mlflow
+# distribution, no bound of the extra, and skips here; the locked pytest job runs it.
+[[leg]]
+package = "learn-kit"
+extras = "[mlflow]"
+with = "./packages/honesty-stats"
+tests = "tests/learn_kit_tests/test_adapter_mlflow.py"
+
+# The core alone, no extra: the adapter suites skip, and every core module imports and
+# loads no fitting library.
+[[leg]]
+package = "learn-kit"
+with = "./packages/honesty-stats"
+
+# PyYAML and jsonschema at their floors; the example catalog renders and checks green.
+[[leg]]
+package = "mcp-catalog"
+
+# The standard library only: the vendoring CLI, and the .env readers against compose.
+[[leg]]
+package = "host-kit"
+
+# pydantic at its floor: the bundled profile validates and both renders match their goldens.
+[[leg]]
+package = "serve-profiles"

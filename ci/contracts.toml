@@ -1,0 +1,64 @@
+# CONTRACT SUITES: tests (or whole CI jobs) that prove an adapter against the REAL dependency -- a
+# server process, a downloaded binary, an upstream API. Every other test of the package runs on
+# every change that selects it, against the package's own fakes; a contract suite runs only when
+# its INPUTS moved (ci/affected.py):
+#
+#   paths    globs (fnmatch: `*` crosses `/`) over the files the suite proves: the adapter, the
+#            suite itself, any pin file. Their blob ids at the commit go into the digest.
+#   locked   distributions whose uv.lock entries, with their whole locked closure, go into the
+#            digest (a bump of the dependency or of anything it runs on re-runs the suite).
+#   jobs     CI jobs this contract gates (whole jobs on hosted runners, instead of marked tests).
+#   cover    source globs whose coverage only this suite completes: omitted from the coverage
+#            floor when it does not run (the files are then byte-for-byte unchanged). Declared,
+#            never derived; a job contract runs no pytest and covers nothing.
+#
+# The digest of (paths' blob ids + locked entries) at the change's base and head: equal = it does
+# not run, and the run says so; different = it runs. A push to base and the nightly run every
+# suite, which is where upstream drift (a server or an API that changed under an unchanged pin) is
+# caught. Tests mark themselves `@pytest.mark.contract("<id>")`; the root conftest deselects the
+# ids a run does not list. tests/test_ci_affected.py holds the ids, the marks and the globs equal.
+#
+# FAKES STAY HONEST: where a port has a fake and a real adapter, ONE contract suite runs against
+# both -- the fake on every change, the real adapter here -- so a fake that drifts from the real
+# thing fails on the adapter's next real run.
+
+[[contract]]
+id = "mlflow-server"
+package = "learn-kit"
+# learn-kit's run ledger and model registry against a real `mlflow server` (REST handlers,
+# server-side validation): learn_kit_tests/_store_contract.py, the suite the in-memory stores
+# pass in test_store_contract.py, run over the adapter. The local SQLite-store half of the same
+# module stays on every run. Its paths include the learn-kit core the adapter serialises (the row
+# and version types, the store protocols, the registry's refusals, the loop the suite drives and
+# the gate whose verdict it writes): tests/test_ci_affected.py holds that import closure inside.
+paths = [
+    "packages/learn-kit/src/learn_kit/adapters/mlflow/*",
+    "packages/learn-kit/src/learn_kit/_types.py",
+    "packages/learn-kit/src/learn_kit/_protocols.py",
+    "packages/learn-kit/src/learn_kit/_extras.py",
+    "packages/learn-kit/src/learn_kit/registry.py",
+    "packages/learn-kit/src/learn_kit/stores.py",
+    "packages/learn-kit/src/learn_kit/gate.py",
+    "packages/learn-kit/src/learn_kit/stores.py",
+    "packages/learn-kit/src/learn_kit/gate.py",
+    "packages/learn-kit/src/learn_kit/loop.py",
+    "packages/learn-kit/tests/learn_kit_tests/test_adapter_mlflow.py",
+    "packages/learn-kit/tests/learn_kit_tests/_store_contract.py",
+]
+locked = ["mlflow", "mlflow-skinny", "flask", "sqlalchemy", "alembic"]
+# Measured 2026-12-05: learn-kit with this suite deselected and the adapter omitted is 99.3%, the
+# same 8 missing lines as the full run (floor 99.0).
+cover = ["packages/learn-kit/src/learn_kit/adapters/mlflow/*"]
+
+[[contract]]
+id = "serve-upstream"
+package = "serve-profiles"
+# The profile against the real llama.cpp / llama-swap binaries and the pinned GGUFs on GitHub-
+# hosted runners (job `serve-profiles-serve`): the pins are data under src/ (profiles/*.toml), so
+# a pin bump is a path change. Upstream itself is read on every push to base and nightly.
+paths = [
+    "packages/serve-profiles/src/*",
+    "packages/serve-profiles/pyproject.toml",
+]
+locked = ["serve-profiles"] # the package's own locked closure (pydantic and below): the jobs install it
+jobs = ["serve-profiles-serve"]

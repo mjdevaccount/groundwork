@@ -1,6 +1,7 @@
 # Releasing ONE package. One trigger, one pipeline:
 #
-#   push of a `<package>-vX.Y.Z` tag   ci (the whole gate, reused) -> build that package
+#   push of a `<package>-vX.Y.Z` tag   gate: the tagged commit's own ci verdict on `base`
+#                                      (or, when it has none, ci for that package) -> build it
 #                                      -> attest it (SLSA build provenance, Sigstore)
 #                                      -> GitHub release with its sdist + wheel
 #                                      -> download the PUBLISHED assets and verify them
@@ -28,16 +29,92 @@ on:
 permissions: {}
 
 jobs:
+  # THE GATE IS THE COMMIT'S OWN VERDICT. A tag lands on a commit that was merged to `base`, and
+  # every push to `base` runs the whole ci workflow (each commit in its own concurrency group, so
+  # a later merge never cancels it). Re-running that gate for the tag re-tested the same bytes for
+  # five minutes. This job reads the verdict instead:
+  #   green        a ci run of this commit on `base` (push, schedule or dispatch) succeeded -> build
+  #   running      one is queued or in progress -> wait for it (a tag pushed right after its merge)
+  #   red          its runs failed and none succeeded -> the release is RED: re-run ci on base first
+  #   none         the commit is not on `base`, or its only runs were cancelled -> `ci` below runs
+  #                the gate for THIS package and its dependents (ci.yml's `packages` input)
+  # The tag is resolved to its commit through the API (an annotated tag is an object of its own).
+  gate:
+    name: tagged commit is green on base
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      actions: read  # the ci workflow's runs for this commit
+      contents: read # the tag's commit, and whether `base` contains it
+    outputs:
+      verdict: ${{ steps.verdict.outputs.verdict }}
+      package: ${{ steps.verdict.outputs.package }}
+    steps:
+      - name: read the tagged commit's ci verdict on base
+        id: verdict
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          pkg="${TAG%-v*}"
+          echo "package=$pkg" >> "$GITHUB_OUTPUT"
+          sha=$(gh api "repos/$REPO/commits/$TAG" --jq .sha)
+          on_base=$(gh api "repos/$REPO/compare/base...$sha" --jq '.status == "identical" or .status == "behind"')
+          verdict=none
+          if [ "$on_base" = true ]; then
+            deadline=$((SECONDS + 40 * 60))
+            while :; do
+              runs=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$sha&branch=base&per_page=100" \
+                --jq '[.workflow_runs[] | select(.event == "push" or .event == "schedule" or .event == "workflow_dispatch")
+                       | {id, event, status, conclusion, url: .html_url}]')
+              if jq -e 'any(.[]; .conclusion == "success")' <<<"$runs" >/dev/null; then
+                verdict=green; break
+              fi
+              if jq -e 'any(.[]; .status != "completed")' <<<"$runs" >/dev/null; then
+                if [ "$SECONDS" -ge "$deadline" ]; then
+                  echo "::error::ci on base for $sha still running after 40 min"; exit 1
+                fi
+                sleep 20; continue
+              fi
+              if jq -e 'any(.[]; .conclusion != "cancelled" and .conclusion != "skipped")' <<<"$runs" >/dev/null; then
+                echo "::error::$TAG ($sha): its ci runs on base are red and none succeeded: $(jq -c . <<<"$runs")"
+                exit 1
+              fi
+              # a tag pushed with its merge can arrive before GitHub has created the push run
+              if [ "$(jq length <<<"$runs")" -eq 0 ] && [ "$SECONDS" -lt 120 ]; then sleep 20; continue; fi
+              break
+            done
+          fi
+          echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
+          if [ "$verdict" = green ]; then
+            note="its own ci run on base passed: not re-run"
+          else
+            note="no ci verdict on base: ci runs for $pkg and its dependents"
+          fi
+          printf '### %s -> %s\non base: %s; %s\n' "$TAG" "$sha" "$on_base" "$note" >> "$GITHUB_STEP_SUMMARY"
+
+  # Only when the commit has no verdict on base (it is not on base, or its runs were cancelled).
   ci:
     name: ci
+    needs: gate
+    if: needs.gate.outputs.verdict == 'none'
     permissions:
       contents: read
       pull-requests: read # ci-kit gitleaks
     uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository]
+    with:
+      packages: ${{ needs.gate.outputs.package }}
 
   build:
     name: build
-    needs: ci
+    needs: [gate, ci]
+    # green on base (ci skipped), or no verdict and the package's own ci passed. Nothing else.
+    if: >-
+      always() && needs.gate.result == 'success'
+      && ((needs.gate.outputs.verdict == 'green' && needs.ci.result == 'skipped')
+          || (needs.gate.outputs.verdict == 'none' && needs.ci.result == 'success'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
