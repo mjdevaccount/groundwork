@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import io
+import sys
 from typing import TYPE_CHECKING
 
 import pytest
@@ -194,3 +196,30 @@ def test_presets_validate_could_not_look(tmp_path: Path, capsys: pytest.CaptureF
     argv = ["presets-validate", "--cache", str(tmp_path), "--presets", str(tmp_path / "absent.ini")]
     assert cli.main(argv, upstream=FakeUpstream()) == 2
     assert "no presets file" in capsys.readouterr().err
+
+
+def test_a_reply_the_console_cannot_encode_does_not_crash_the_cli(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Windows CI: stdout is cp1252, and a model reply holding a character outside it raised
+    # UnicodeEncodeError after the smoke had passed. main() makes the streams escape instead.
+
+    raw = io.BytesIO()
+    console = io.TextIOWrapper(raw, encoding="cp1252", errors="strict")
+    monkeypatch.setattr(sys, "stdout", console)
+    with pytest.raises(UnicodeEncodeError):  # the failure, proven on the unconfigured stream
+        print("→ 中")
+    console.seek(0)
+    console.truncate()
+    assert cli.main(["list"], upstream=FakeUpstream()) == 0
+    print("reply: → 中")
+    console.flush()
+    assert b"reply: \\u2192 \\u4e2d" in raw.getvalue()
+
+
+def test_a_stream_without_reconfigure_is_left_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A replaced stream (a test capture, an embedding host) may have no reconfigure(): main()
+    # must skip it and still run, not raise AttributeError before parsing its arguments.
+    out = io.StringIO()
+    assert not hasattr(out, "reconfigure")
+    monkeypatch.setattr(sys, "stdout", out)
+    assert cli.main(["list"], upstream=FakeUpstream()) == 0
+    assert out.getvalue().strip()

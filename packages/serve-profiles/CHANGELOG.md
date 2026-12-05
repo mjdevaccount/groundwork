@@ -7,6 +7,13 @@ the committed golden files under `tests/serve_profiles_tests/golden/`, made on p
 
 ## [Unreleased]
 
+### Fixed
+
+- The CLI no longer crashes when it prints text the console cannot encode. On a cp1252 console
+  (Windows) a `smoke` reply holding a character outside the code page raised
+  `UnicodeEncodeError` after the smoke had passed, so the run exited 1 on its output alone.
+  stdout and stderr now escape such characters (`backslashreplace`).
+
 ## [0.1.1]
 
 ### Changed
