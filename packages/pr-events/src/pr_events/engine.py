@@ -10,7 +10,8 @@ Events (`Event.kind`):
   there BEHIND is stuck. Where something does, BEHIND is the queue's normal state, and silent.
 - `STALE`: a ready PR that has not moved for `stale.Stale.after` (`stale` says what moving is, and
   why a PR a working merge queue carries is not stale), with the verdict of why it sits. Said once
-  per (PR, verdict) per still streak, and again after `Stale.restate`.
+  per (PR, verdict) per still streak, and again after `Stale.restate`. A verdict in
+  `Stale.urgent` (one only a person clears) is said at first sight, still or not.
 - `GONE`: the PR left the open list (merged or closed).
 - `BLIND`: a read failed (any page of it), or its list was still truncated after `max_pages`
   pages -- once per streak, with the reader's own words. A blind read carries its PRs from the last
@@ -27,6 +28,10 @@ Two ways to read (`Watch`):
   for every repository at once, whichever repositories the PRs are in -- there is no list to forget.
   BLIND names `search`.
 
+`Watch.board()` is every open PR the last read saw, one `Row` each: its verdict, its age, how long
+since it last moved (the same still clock STALE reads, seeded from the answer's own dates, so a
+fresh `Watch` needs no stored state) and its check rollup.
+
 `Watch` takes the reader, the "does something update this repository's branches" predicate and the
 clock as arguments, so it runs against a fake as easily as against `gh`.
 """
@@ -34,7 +39,7 @@ clock as arguments, so it runs against a fake as easily as against `gh`.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Literal
 
 from pr_events import checks, query
@@ -45,7 +50,7 @@ from pr_events.query import Reader
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping, Sequence
 
-__all__ = ["MAX_PAGES", "SEARCH_LABEL", "Event", "Kind", "Reader", "Watch", "events"]
+__all__ = ["MAX_PAGES", "SEARCH_LABEL", "Event", "Kind", "Reader", "Row", "Watch", "events"]
 
 Kind = Literal["RED", "CONFLICT", "BEHIND", "STALE", "GONE", "BLIND"]
 #: The label a failed search read is BLIND under.
@@ -77,6 +82,39 @@ class Event:
         if self.sha is None:
             return where
         return f"{where} @{self.sha} {self.detail}".rstrip()
+
+
+@dataclass(frozen=True)
+class Row:
+    """One open PR on the board (`Watch.board`).
+
+    Attributes:
+        repo: the repository's label.
+        number: the PR number.
+        verdict: why it sits (`Stale.verdict`, else `stale.summary`); DRAFT for a draft, BATCH for a
+            merge queue's batch PR.
+        detail: the verdict's evidence.
+        age: since it was opened (`None`: undated).
+        moved: since it last moved (`None`: no still clock, `Watch(stale=None)`).
+        ci: its head's check rollup (`SUCCESS`, `FAILURE`, `PENDING`, ...; `NONE` without one).
+    """
+
+    repo: str
+    number: int
+    verdict: str
+    detail: str
+    age: timedelta | None
+    moved: timedelta | None
+    ci: str
+
+    def __str__(self) -> str:
+        def when(t: timedelta | None) -> str:
+            return st.age_text(t) if t is not None else "?"
+
+        line = (
+            f"{self.repo}#{self.number} {self.verdict} age {when(self.age)} moved {when(self.moved)} ago ci {self.ci}"
+        )
+        return f"{line}: {self.detail}" if self.detail else line
 
 
 def _tail(pr: Mapping[str, Any], flag_labels: Iterable[str]) -> str:
@@ -212,6 +250,8 @@ class Watch:
         #: (slug, PR number) -> {verdict: when STALE said it} for the current still streak
         self.stale_said: dict[Key, dict[str, datetime]] = {}
         self.open: dict[str, set[int]] = {}
+        #: (slug, PR number) -> its node from the last read that saw it (what `board` shows)
+        self.last: dict[Key, Mapping[str, Any]] = {}
         self.blind: set[str] = set()
         self.reads: int = 0
         self.rate: Mapping[str, Any] = {}
@@ -307,10 +347,14 @@ class Watch:
         out: list[Event] = []
         for pr in prs:
             key = (slug, int(pr["number"]))
-            if pr.get("isDraft") or s.is_batch(pr) or not still(pr) or self._held_by_queue(pr, moving):
+            sits = still(pr)
+            if pr.get("isDraft") or s.is_batch(pr) or (not sits and not s.urgent) or self._held_by_queue(pr, moving):
                 self.stale_said.pop(key, None)
                 continue
-            verdict, detail = s.verdict(label, pr) if s.verdict else st.summary(label, pr, self.spec)
+            verdict, detail = self._verdict(label, pr)
+            if not sits and verdict not in s.urgent:
+                self.stale_said.pop(key, None)
+                continue
             said = self.stale_said.setdefault(key, {})
             if verdict in said and now - max(said.values()) < s.restate:
                 continue
@@ -320,10 +364,15 @@ class Watch:
             out.append(Event("STALE", label, key[1], _sha(pr), text))
         return out
 
+    def _verdict(self, label: str, pr: Mapping[str, Any]) -> tuple[str, str]:
+        s = self.stale
+        return s.verdict(label, pr) if s is not None and s.verdict else st.summary(label, pr, self.spec)
+
     def _scan(self, slug: str, prs: Sequence[Mapping[str, Any]], updating: bool, now: datetime) -> list[Event]:
         label = self.label(slug)
         out: list[Event] = []
         for pr in prs:
+            self.last[slug, int(pr["number"])] = pr
             if pr.get("isDraft"):
                 continue
             evs = events(label, pr, self_updating=updating, spec=self.spec, flag_labels=self.flag_labels)
@@ -334,7 +383,7 @@ class Watch:
         out = []
         for gone in sorted(self.open.get(slug, set()) - now_open):
             out.append(Event("GONE", self.label(slug), gone))
-            for memory in (self.said, self.since, self.stale_said):
+            for memory in (self.said, self.since, self.stale_said, self.last):
                 memory.pop((slug, gone), None)
         return out
 
@@ -398,6 +447,41 @@ class Watch:
         for slug in self.repos:
             out += self._repo(slug, now)
         return out
+
+    def board(self) -> list[Row]:
+        """Every open PR the last read saw, one row each, in repository then number order.
+
+        Returns:
+            Its verdict (what STALE would say), age, time since it last moved, and check rollup. Empty
+            before a read. A PR still open but unseen by a later truncated read keeps its last node.
+        """
+        now = self.clock()
+        shape = self.stale or st.Stale()
+        rows: list[Row] = []
+        for slug, number in sorted(self.last):
+            pr = self.last[slug, number]
+            label = self.label(slug)
+            if shape.is_batch(pr):
+                verdict, detail = "BATCH", str(pr.get("title") or "")
+            elif pr.get("isDraft"):
+                verdict, detail = "DRAFT", ""
+            else:
+                verdict, detail = self._verdict(label, pr)
+            opened = st.ts(pr.get("createdAt"))
+            since = self.since.get((slug, number))
+            ci = str(dict_(head(pr).get("statusCheckRollup")).get("state") or "NONE")
+            rows.append(
+                Row(
+                    label,
+                    number,
+                    verdict,
+                    detail,
+                    now - opened if opened else None,
+                    now - since[1] if since else None,
+                    ci,
+                )
+            )
+        return rows
 
     def usage(self) -> str:
         """What the reads have cost: `reads=N cost=C remaining=R reset=T` (`?` before an answer said)."""
