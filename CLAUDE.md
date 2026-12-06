@@ -51,6 +51,10 @@ Operating rules for this workspace. The tour is `README.md`; history is each pac
   A shipped file that is ALSO a platform-kit module (`textfile.py`) is its byte twin
   (`tests/test_host_kit_twins.py`): edit both or neither. A change to a shipped file is a release every consumer re-vendors; its harness
   (`tests/host_kit_tests/lib-env.test.sh`) runs the readers against docker compose.
+- **pr-events stands ALONE**: the standard library only, no first-party package, and none imports it
+  (`pr-events-alone` / `pr-events-unimported`; `pr-events-layers` inside it). Queue machinery is
+  never the PR's red, an unreadable or truncated read is never green or GONE, and each guard has a
+  test that fails under the mutant removing it (`test_engine.py`).
 - **No consumer knowledge** in any package: no application names, hostnames, addresses, schema
   names, symbol lists or a consumer's environment-variable names. Docstrings state the contract.
   `tests/test_no_consumer_knowledge.py` scans every package against one deny-list (sha256 digests,

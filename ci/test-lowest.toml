@@ -96,3 +96,7 @@ package = "host-kit"
 # pydantic at its floor: the bundled profile validates and both renders match their goldens.
 [[leg]]
 package = "serve-profiles"
+
+# The standard library only: the classifier, the watch against a scripted reader, the command.
+[[leg]]
+package = "pr-events"

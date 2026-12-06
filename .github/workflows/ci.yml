@@ -192,6 +192,8 @@ jobs:
         run: uv run --no-sync pyright --verifytypes host_kit --ignoreexternal
       - name: pyright --verifytypes serve_profiles
         run: uv run --no-sync pyright --verifytypes serve_profiles --ignoreexternal
+      - name: pyright --verifytypes pr_events
+        run: uv run --no-sync pyright --verifytypes pr_events --ignoreexternal
 
   # The selected packages' suites and the root suite (every package's metadata, the README, this
   # selector's own must-fire tests), with each selected package's coverage floor. A contract suite
