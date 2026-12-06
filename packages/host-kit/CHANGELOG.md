@@ -18,11 +18,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   gather with only a log line, so nothing else would say so. A writer whose new version renamed its
   file and left the old one behind broke a scrape this way. The rules follow expfmt: a missing HELP
   is its own value, an empty one is none, HELP keeps trailing blanks and is unescaped; only a
-  summary/histogram folds its suffixes (`_total` never folds); a family with no samples, and a
-  sibling the collector drops whole, merge nothing. `check=False` still opts out.
+  summary/histogram folds its suffixes (`_total` never folds); a family with no samples merges
+  nothing. Every sibling is compared, even one `malformed` rejects (the collector still merges an
+  uppercase TYPE or a duplicate series). `check=False` still opts out.
 - `write(..., peers=[globs])`: a family split across files (one per instance) whose HELP or TYPE
   changes names its peer files, which may then lag the change. Without it every writer is refused
-  against the others' old text and none can move first. Series and suffix claims still count.
+  against the others' old text and none can move first. Series and suffix claims still count; a
+  bare string is a TypeError (it would iterate as characters, and `*` matches every file).
 - Fails closed: a directory that cannot be listed, or a sibling `*.prom` that cannot be read
   (a dangling symlink included), is an `OSError` from `write` and a new `put` rc 2 (could not look,
   nothing proven), never a silent pass. `put`'s family-clash scan used to skip an unreadable
