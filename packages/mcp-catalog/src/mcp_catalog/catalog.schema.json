@@ -131,12 +131,40 @@
             "kind",
             "path"
           ],
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "snapshot"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "toolset_meta"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "toolset_meta"
+              ]
+            }
+          },
           "properties": {
             "kind": {
-              "const": "csharp"
+              "description": "csharp: `path` is C# source roots scanned for [McpServerTool]; snapshot: `path` is committed tools/list snapshot files (for a server whose tool names come from configuration), each tool's toolset at `_meta[toolset_meta]`",
+              "enum": [
+                "csharp",
+                "snapshot"
+              ]
+            },
+            "toolset_meta": {
+              "type": "string",
+              "minLength": 1,
+              "description": "kind snapshot only: the `_meta` key that holds each tool's toolset"
             },
             "path": {
-              "description": "the C# source root, relative to the repository, or several roots when the server is composed from more than one tree (a kit consumed by source); `{placeholders}` expand from the layout's vars",
+              "description": "the C# source root (kind csharp) or the tools/list snapshot file (kind snapshot), relative to the repository, or several when the server is composed from more than one tree (a kit consumed by source); `{placeholders}` expand from the layout's vars",
               "oneOf": [
                 {
                   "type": "string",

@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.5.0]
+
+### Added
+
+- `source.kind: snapshot`: `path` names committed `tools/list` snapshot files (`{"tools": [...]}`),
+  each tool's toolset read from `_meta[toolset_meta]` (required for this kind, refused for
+  `csharp`). For a server whose tool NAMES come from configuration, such as a kit server each
+  consumer prefixes, no source scan can read them; the consumer's contract snapshot (pinned to the
+  built server by its own CI) is the served set. A missing or unreadable file, no tools, or a tool
+  with no name or no toolset is `Blind`; a name listed twice is `source-duplicate`. The same
+  `source-uncatalogued` / `source-missing` / `source-retired` / `source-toolset` findings follow.
+- `rules.snapshot_tools`.
+
 ## [0.4.0]
 
 ### Added

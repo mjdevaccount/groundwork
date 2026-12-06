@@ -166,36 +166,79 @@ def csharp_tools(src_root: pathlib.Path) -> dict[str, str]:
     return out
 
 
+def _source_root(server: str, raw: str, vars_: Vars | None) -> str:
+    """One `source.path` entry, its `{placeholders}` expanded; anything that cannot expand is `Blind`."""
+    if "{" in raw and vars_ is None:
+        raise Blind(f"source path {raw} for server {server} has placeholders and no values were given")
+    try:
+        rel = expand(raw, vars_) if vars_ is not None and "{" in raw else raw
+    except (RecursionError, UnicodeDecodeError) as exc:  # a self-referencing or undecodable var
+        raise Blind(f"source path {raw} for server {server} does not expand: {type(exc).__name__}") from exc
+    if not rel.strip():  # an empty value would make the repository root itself a "source root"
+        raise Blind(f"source path {raw} for server {server} expands to nothing")
+    return rel
+
+
+def snapshot_tools(path: pathlib.Path, toolset_meta: str) -> list[tuple[str, str]]:
+    """[(tool name, toolset)] in a committed `tools/list` snapshot, in file order (repeats kept).
+
+    The file is a `tools/list` result, `{"tools": [...]}`. Each tool's toolset is the string at
+    `_meta[toolset_meta]`: a server whose served names come from CONFIGURATION (a kit server that
+    prefixes its tools per consumer) has no source a scan could read them from, so its contract
+    snapshot is the served set. Unreadable, not that shape, no tools, or a tool with no name or no
+    toolset is `Blind`: the check cannot place that tool, which is never the same as it not being served.
+    """
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError as exc:
+        raise Blind(f"source snapshot {path} does not exist") from exc
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise Blind(f"source snapshot {path} is unreadable: {type(exc).__name__}") from exc
+    tools = data.get("tools") if isinstance(data, dict) else None
+    if not isinstance(tools, list) or not tools:
+        raise Blind(f"source snapshot {path} holds no tools/list result (a non-empty `tools` list)")
+    out: list[tuple[str, str]] = []
+    for i, tool in enumerate(tools):
+        name = tool.get("name") if isinstance(tool, dict) else None
+        meta = tool.get("_meta") if isinstance(tool, dict) else None
+        toolset = meta.get(toolset_meta) if isinstance(meta, dict) else None
+        if not isinstance(name, str) or not name:
+            raise Blind(f"source snapshot {path} tool #{i} has no name")
+        if not isinstance(toolset, str) or not toolset:
+            raise Blind(f"source snapshot {path} tool {name} has no _meta[{toolset_meta!r}] toolset")
+        out.append((name, toolset))
+    return out
+
+
 def source_tools(
     server: str, src: Json, root: pathlib.Path, vars_: Vars | None
 ) -> tuple[dict[str, str], list[Finding]]:
-    """({tool: toolset} over every source root of `server`, a finding per tool two roots both serve).
+    """({tool: toolset} over every source root of `server`, a finding per tool served twice).
 
-    `path` is one root or a list (a server composed from its own tree and a kit consumed by source).
-    Each root expands its `{placeholders}` and must hold at least one tool: a root that is missing or
-    empty is `Blind` -- the check cannot see that tree, which is never the same as it serving nothing.
+    `kind: csharp`: `path` is one root or a list (a server composed from its own tree and a kit
+    consumed by source); each must hold at least one `[McpServerTool]`. `kind: snapshot`: `path` is
+    one or more `tools/list` snapshot files, the toolset read from `_meta[toolset_meta]`. Every entry
+    expands its `{placeholders}`; a root or file that is missing or empty is `Blind` -- the check
+    cannot see that tree, which is never the same as it serving nothing.
     """
     paths = src["path"] if isinstance(src["path"], list) else [src["path"]]
     code: dict[str, str] = {}
     where: dict[str, str] = {}
     dupes: list[Finding] = []
     for raw in paths:
-        if "{" in raw and vars_ is None:
-            raise Blind(f"source path {raw} for server {server} has placeholders and no values were given")
-        try:
-            rel = expand(raw, vars_) if vars_ is not None and "{" in raw else raw
-        except (RecursionError, UnicodeDecodeError) as exc:  # a self-referencing or undecodable var
-            raise Blind(f"source path {raw} for server {server} does not expand: {type(exc).__name__}") from exc
-        if not rel.strip():  # an empty value would make the repository root itself a "source root"
-            raise Blind(f"source path {raw} for server {server} expands to nothing")
-        found = csharp_tools(root / rel)
-        if not found:
-            raise Blind(f"no [McpServerTool] methods under {raw} for server {server}")
-        for tool, toolset in found.items():
+        rel = _source_root(server, raw, vars_)
+        if src.get("kind") == "snapshot":
+            found = snapshot_tools(root / rel, src["toolset_meta"])
+        else:
+            tree = csharp_tools(root / rel)
+            if not tree:
+                raise Blind(f"no [McpServerTool] methods under {raw} for server {server}")
+            found = list(tree.items())
+        for tool, toolset in found:
             if tool in code:
                 msg = f"SOURCE {where[tool]} and {raw} both serve '{tool}' for server {server}: the gateway gets two"
                 dupes.append(Finding(f"source-duplicate {server}/{tool}", msg))
-                continue  # the first root listed keeps it: one finding, not a toolset echo of it
+                continue  # the first entry listed keeps it: one finding, not a toolset echo of it
             code[tool], where[tool] = toolset, raw
     return code, dupes
 

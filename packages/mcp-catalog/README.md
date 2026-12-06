@@ -15,7 +15,7 @@ everything else a render of it or a check against it.
   tiers and owners, validated before anything else reads the file.
 - **Render**: the catalog to a Claude Code `mcpServers` entry, a Claude Desktop config, and an
   agentgateway profile whose rules allow exactly the catalog's tools per target.
-- **Checks**: agent charters, hook scripts, C# tool sources, live client configs, plugin hook
+- **Checks**: agent charters, hook scripts, C# tool sources (or a committed tools/list snapshot), live client configs, plugin hook
   matchers and a gateway's served profile, each against the catalog; naming conventions.
 - **Baseline**: accepted findings in a shrink-only file; `--against REF` refuses one that grew.
 - **Usage meter**: calls per server and tool from Claude Code transcripts, against each tier.
