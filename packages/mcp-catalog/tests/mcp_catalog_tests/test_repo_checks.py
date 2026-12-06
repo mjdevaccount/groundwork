@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import TYPE_CHECKING
 
 import pytest
@@ -291,6 +292,86 @@ class TestComposedSources:
     def test_an_empty_or_repeated_root_list_fails_the_schema(self, path: list[str]) -> None:
         cat = base_catalog()
         cat["servers"]["ops"]["source"]["path"] = path
+        assert schema_findings(cat) != []
+
+
+class TestSnapshotSources:
+    """A server whose tool NAMES come from configuration (a kit server prefixed per consumer) has no
+    source a scan can read them from: its committed tools/list snapshot is the served set."""
+
+    META = "tools/toolset"
+
+    def _snap(self, repo: Repo, tools: object) -> Json:
+        (repo.root / "snap").mkdir(exist_ok=True)
+        (repo.root / "snap" / "tools.json").write_text(json.dumps({"tools": tools}), encoding="utf-8")
+        cat = base_catalog()
+        cat["servers"]["ops"]["source"] = {"kind": "snapshot", "path": "snap/tools.json", "toolset_meta": self.META}
+        return cat
+
+    def _tool(self, name: str, toolset: str) -> dict[str, object]:
+        return {"name": name, "_meta": {self.META: toolset}, "inputSchema": {"type": "object"}}
+
+    def _served(self) -> list[dict[str, object]]:
+        names = [("ops_run_cmd", "ops"), ("ops_get_health", "ops"), ("misc_say_hi", "misc")]
+        return [self._tool(name, toolset) for name, toolset in names]
+
+    def test_the_snapshot_is_the_served_set_both_ways(self, repo: Repo) -> None:
+        cat = self._snap(repo, self._served())
+        repo.write(cat=cat)
+        assert schema_findings(cat) == []
+        assert repo.keys() == []
+        cat = self._snap(repo, [*self._served(), self._tool("ops_drop_all", "ops")])
+        repo.write(cat=cat)
+        assert repo.keys() == ["source-uncatalogued ops/ops_drop_all"]
+        cat = self._snap(repo, self._served()[:2])
+        repo.write(cat=cat)
+        assert repo.keys() == ["source-missing ops/misc_say_hi"]
+
+    def test_the_toolset_is_read_from_meta(self, repo: Repo) -> None:
+        tools = self._served()
+        tools[2] = self._tool("misc_say_hi", "ops")
+        repo.write(cat=self._snap(repo, tools))
+        assert repo.keys() == ["source-toolset ops/misc_say_hi"]
+
+    def test_a_name_listed_twice_is_a_finding(self, repo: Repo) -> None:
+        repo.write(cat=self._snap(repo, [*self._served(), self._tool("ops_get_health", "ops")]))
+        assert repo.keys() == ["source-duplicate ops/ops_get_health"]
+
+    @pytest.mark.parametrize(
+        ("tools", "match"),
+        [
+            ([], "holds no tools/list result"),
+            ("nope", "holds no tools/list result"),
+            ([{"_meta": {META: "ops"}}], "tool #0 has no name"),
+            ([{"name": "ops_get_health"}], "tool ops_get_health has no _meta"),
+            ([{"name": "ops_get_health", "_meta": {"other": "ops"}}], "tool ops_get_health has no _meta"),
+            ([{"name": "ops_get_health", "_meta": {META: ""}}], "tool ops_get_health has no _meta"),
+        ],
+    )
+    def test_a_tool_the_check_cannot_place_is_blind(self, repo: Repo, tools: object, match: str) -> None:
+        repo.write(cat=self._snap(repo, tools))
+        with pytest.raises(Blind, match=match):
+            repo.keys()
+
+    def test_a_missing_or_unreadable_snapshot_is_blind_never_empty(self, repo: Repo) -> None:
+        cat = self._snap(repo, self._served())
+        cat["servers"]["ops"]["source"]["path"] = "snap/nowhere.json"
+        repo.write(cat=cat)
+        with pytest.raises(Blind, match="does not exist"):
+            repo.keys()
+        (repo.root / "snap" / "bad.json").write_text("{not json", encoding="utf-8")
+        cat["servers"]["ops"]["source"]["path"] = "snap/bad.json"
+        repo.write(cat=cat)
+        with pytest.raises(Blind, match="is unreadable: JSONDecodeError"):
+            repo.keys()
+
+    def test_toolset_meta_is_required_for_a_snapshot_and_refused_for_csharp(self) -> None:
+        cat = base_catalog()
+        cat["servers"]["ops"]["source"] = {"kind": "snapshot", "path": "snap/tools.json"}
+        assert schema_findings(cat) != []
+        cat["servers"]["ops"]["source"] = {"kind": "csharp", "path": "Servers", "toolset_meta": self.META}
+        assert schema_findings(cat) != []
+        cat["servers"]["ops"]["source"] = {"kind": "rust", "path": "Servers"}
         assert schema_findings(cat) != []
 
 
