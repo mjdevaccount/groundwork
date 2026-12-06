@@ -267,15 +267,17 @@ def _conflicts(directory: Path, name: str, text: str, peers: Iterable[str] = ())
     """Every way `text` as `name` breaks the collector's merge with the other files in `directory`.
 
     A missing HELP counts as its own value: the collector gives that file the default "Metric read
-    from ..." text, which then disagrees with the other file's explicit one. A sibling `malformed`
-    rejects is skipped (the collector drops it whole, so nothing of it merges). A sibling matching
-    a `peers` glob may lag a HELP/TYPE change (a rollout); its series and suffix claims still count."""
+    from ..." text, which then disagrees with the other file's explicit one. EVERY sibling is
+    compared, even one `malformed` rejects: that checker is stricter than the collector, which still
+    merges an uppercase TYPE or a duplicate series, so skipping it would be a false pass. A sibling
+    matching a `peers` glob may lag a HELP/TYPE change (a rollout); its series and suffix claims
+    still count."""
+    if isinstance(peers, str):  # a bare string iterates as characters, and "*" matches every file
+        raise TypeError("peers is a list of glob patterns, not one string")
     globs = tuple(peers)
     mine = _shape(text)
     out: list[str] = []
     for other, body in _others(directory, name):
-        if malformed(body):
-            continue
         theirs = _shape(body)
         lagging = any(fnmatchcase(other, g) for g in globs)
         for fam in sorted(set() if lagging else mine.names & theirs.names):
