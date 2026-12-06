@@ -261,7 +261,7 @@ def test_event_strings() -> None:
     assert str(Event("BLIND", "r", detail="why")) == "BLIND r: why"
     assert str(Event("GONE", "r", 3)) == "GONE r#3"
     assert str(Event("CONFLICT", "r", 3, "abc", "")) == "CONFLICT r#3 @abc"
-    assert engine.__all__ == ["MAX_PAGES", "Event", "Kind", "Reader", "Watch", "events"]
+    assert engine.__all__ == ["MAX_PAGES", "SEARCH_LABEL", "Event", "Kind", "Reader", "Watch", "events"]
 
 
 # -- paging and memory --------------------------------------------------------------------------------

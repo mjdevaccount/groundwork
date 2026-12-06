@@ -56,18 +56,38 @@ def pr(
     labels: Sequence[str] = (),
     total: int | None = None,
     rollup: str | None = None,
+    checks: Sequence[Mapping[str, Any]] = (),
+    created: str | None = None,
+    committed: str | None = None,
+    login: str = "someone",
+    title: str = "",
+    ref: str = "topic",
+    slug: str | None = None,
 ) -> dict[str, Any]:
-    """One open PR: its own failing checks (`fails`), Mergify's failing ones (`machinery`)."""
+    """One open PR: its own failing checks (`fails`), Mergify's failing ones (`machinery`), any other
+    check nodes (`checks`), its dates, author, title and head branch; `slug` names its repository
+    (a search hit)."""
     nodes = [run(f, "FAILURE") for f in fails] + [run(m, "FAILURE", app="mergify") for m in machinery]
-    commit = head(*nodes, total=total, rollup=rollup or ("FAILURE" if nodes else "SUCCESS"), oid=sha * 5)
-    return {
+    nodes += [dict(c) for c in checks]
+    commit = head(*nodes, total=total, rollup=rollup or ("FAILURE" if fails or machinery else "SUCCESS"), oid=sha * 5)
+    if committed is not None:
+        commit["committedDate"] = committed
+    out: dict[str, Any] = {
         "number": num,
         "isDraft": draft,
         "mergeable": mergeable,
         "mergeStateStatus": mss,
+        "title": title,
+        "headRefName": ref,
+        "author": {"login": login},
         "labels": {"nodes": [{"name": n} for n in labels]},
         "commits": {"nodes": [{"commit": commit}]},
     }
+    if created is not None:
+        out["createdAt"] = created
+    if slug is not None:
+        out["repository"] = {"nameWithOwner": slug}
+    return out
 
 
 def repo(*prs: Mapping[str, Any], total: int | None = None, after: str | None = None, **extra: Any) -> dict[str, Any]:
@@ -81,8 +101,23 @@ def repo(*prs: Mapping[str, Any], total: int | None = None, after: str | None = 
     return {"pullRequests": prs_node, **extra}
 
 
+def search(*prs: Mapping[str, Any], total: int | None = None, after: str | None = None) -> dict[str, Any]:
+    """A `search` node with these hits (`total` above their count = a truncated answer).
+
+    `after` is the page's end cursor: a page that names one has a next page.
+    """
+    node: dict[str, Any] = {"issueCount": len(prs) if total is None else total, "nodes": list(prs)}
+    if after is not None:
+        node["pageInfo"] = {"hasNextPage": True, "endCursor": after}
+    return node
+
+
 class Script:
-    """A reader that answers each repository's reads in order: a dict is a repository, a str a failure."""
+    """A reader that answers each repository's reads in order: a dict is a repository, a str a failure.
+
+    A search read (variable `q`) is answered from the steps under `"search"`, a dict being the
+    `search` node.
+    """
 
     def __init__(self, steps: Mapping[str, Sequence[Mapping[str, Any] | str]]) -> None:
         self.steps = {k: list(v) for k, v in steps.items()}
@@ -90,5 +125,6 @@ class Script:
 
     def __call__(self, query: str, /, **variables: str) -> tuple[Mapping[str, Any] | None, str]:
         self.calls.append(dict(variables))
-        step = self.steps[f"{variables['o']}/{variables['n']}"].pop(0)
-        return (None, step) if isinstance(step, str) else ({"repository": step}, "")
+        field = "search" if "q" in variables else "repository"
+        step = self.steps["search" if field == "search" else f"{variables['o']}/{variables['n']}"].pop(0)
+        return (None, step) if isinstance(step, str) else ({field: step}, "")

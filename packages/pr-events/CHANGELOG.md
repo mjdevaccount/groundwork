@@ -6,6 +6,31 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.2.0]
+
+### Added
+
+- `query.search_query`: one read for every pull request a GitHub search matches (`is:open is:pr
+  user:<owner>`), across repositories, each PR naming its repository and carrying the updater
+  probes. `Watch(search=...)` reads it once per tick instead of once per repository: no repository
+  list to forget. A failed or truncated search is `BLIND search`; a repository whose last PR closed
+  says `GONE`.
+- `STALE` events and `pr_events.stale`: a ready PR still for `Stale.after` (60 min) is said with the
+  verdict of why it sits (`stale.summary`, or the caller's `Stale.verdict`), once per (PR, verdict)
+  per still streak and again after `Stale.restate` (4h). A bot's own re-pushes are not progress
+  (`Stale.bots`); a PR a moving merge queue carries is not stale (`Stale.batch_heads`). A PR seen for
+  the first time is dated from the answer. `Watch(stale=None)` turns it off.
+- Both reads ask for `rateLimit`; `Watch.reads`, `Watch.rate` and `Watch.usage()` say what they
+  cost. The command prints the usage on stderr after the first pass and hourly.
+- `PR_FIELDS`: both reads carry `title`, `headRefName`, `createdAt`, `author`, `autoMergeRequest`
+  and the head's `committedDate`; `extra=` adds scalar fields (`body`).
+- The command: `--search`, `--stale-after`, `--restate`, `--bot`, `--no-stale`; `--repos` is no
+  longer required (exactly one of `--repos` and `--search`).
+
+### Changed
+
+- `gh.graphql` accepts an answer naming a `search` as well as a `repository`.
+
 ## [0.1.0]
 
 ### Added
