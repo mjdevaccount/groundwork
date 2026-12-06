@@ -162,6 +162,9 @@ jobs:
   github-release:
     name: GitHub release
     needs: build
+    # always(): `build` runs past a skipped `ci`, and a job with no `if:` is skipped when ANY ancestor
+    # was (tests/test_workflow_skip_propagation.py). Without it a green base published nothing.
+    if: always() && needs.build.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -184,6 +187,7 @@ jobs:
   verify:
     name: verify published assets
     needs: github-release
+    if: always() && needs.github-release.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
