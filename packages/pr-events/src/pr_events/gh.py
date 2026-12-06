@@ -1,7 +1,7 @@
 """The one thin reader: a GraphQL query through the `gh` CLI (`gh api graphql`), never retried here.
 
-It answers `query.Reader`'s contract: `(data, "")` when the response names a repository and carries
-no error, else `(None, why)` with gh's or GraphQL's own words: a partial answer (`data` beside
+It answers `query.Reader`'s contract: `(data, "")` when the response names a repository or a search
+and carries no error, else `(None, why)` with gh's or GraphQL's own words: a partial answer (`data` beside
 `errors`) is a failed read (auth, rate limit, not found, a timeout, gh missing). A caller that
 wants retries or a budget injects its own reader instead; this one is the floor.
 """
@@ -52,7 +52,7 @@ def graphql(query: str, /, **variables: str) -> tuple[Mapping[str, Any] | None, 
         **variables: the query's string variables.
 
     Returns:
-        `(data, "")` when `data.repository` is present, else `(None, why)`.
+        `(data, "")` when `data.repository` or `data.search` is present, else `(None, why)`.
     """
     return _run("gh", TIMEOUT_S, query, variables)
 
@@ -83,6 +83,6 @@ def _run(gh: str, timeout: float, query: str, variables: Mapping[str, str]) -> t
     if done.returncode != 0:
         return None, _why(done.stderr or done.stdout or f"gh exited {done.returncode}")
     data = body.get("data")
-    if isinstance(data, Mapping) and isinstance(data.get("repository"), Mapping):
+    if isinstance(data, Mapping) and any(isinstance(data.get(k), Mapping) for k in ("repository", "search")):
         return data, ""
-    return None, "no repository in the response"
+    return None, "no repository or search in the response"
