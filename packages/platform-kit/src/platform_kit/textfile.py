@@ -25,8 +25,9 @@ collector reads. Every hand-rolled writer has to learn the same rules, each from
                                     another file in the directory declares differently (ValueError)
     put(directory, name, text, exporter_url=, prefix=)   write, then prove it served -> Put(rc, message)
 
-`put` exit codes, for a CLI that wraps it: 0 written and served, 1 refused (nothing changed), 3 written
-but the exporter did not answer (unproven). A pusher that stops pushing leaves its file in place, so
+`put` exit codes, for a CLI that wraps it: 0 written and served, 1 refused (nothing changed), 2 the
+directory or a sibling file could not be read or written (fail closed, nothing proven), 3 written but
+the exporter did not answer (unproven). A pusher that stops pushing leaves its file in place, so
 `node_textfile_mtime_seconds` is the age a staleness rule reads.
 """
 
@@ -291,7 +292,7 @@ def write(directory: str | os.PathLike[str], name: str, text: str, *, check: boo
 
 @dataclass(frozen=True)
 class Put:
-    """A `put` verdict: rc 0 served, 1 refused (nothing changed), 3 written but unproven."""
+    """A `put` verdict: rc 0 served, 1 refused (nothing changed), 2 could not look, 3 written but unproven."""
 
     rc: int
     message: str
@@ -345,14 +346,19 @@ def put(
     the write the exporter must expose this file's `node_textfile_mtime_seconds` AND every pushed
     series; if not, the previous file is restored (or the new one removed) and the put is refused.
     An exporter that does not answer is rc 3: written, unproven. A directory or sibling file that
-    cannot be read raises OSError (never a pass). A served put's message carries the sha256 of the
-    text, the receipt a remote pusher checks."""
+    cannot be read or written is rc 2 (fail closed: the check could not look, so nothing passes). A
+    served put's message carries the sha256 of the text, the receipt a remote pusher checks."""
     d = Path(directory)
-    if why := _refusal(d, name, text, prefix):
-        return Put(1, f"refused: {why}")
     path = d / name
-    before = path.read_bytes() if path.exists() else None
-    write(d, name, text)
+    try:
+        if why := _refusal(d, name, text, prefix):
+            return Put(1, f"refused: {why}")
+        before = path.read_bytes() if path.exists() else None
+        write(d, name, text)
+    except ValueError as e:  # a sibling that appeared after the clash scan
+        return Put(1, f"refused: {e}")
+    except OSError as e:
+        return Put(2, f"could not check or write {path} ({type(e).__name__}: {e}); nothing proven")
     try:
         body = fetch(exporter_url)
     except Exception as e:

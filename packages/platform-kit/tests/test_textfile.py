@@ -177,8 +177,10 @@ def test_put_passes_unrelated_neighbours_and_fails_closed_on_an_unreadable_one(t
     got = _put(tmp_path, "push_a.prom", GOOD, _judge(tmp_path))
     assert got.rc == 0, got.message
     (tmp_path / "dir.prom").mkdir()  # listed but unreadable: the check could not look, so no pass
-    with pytest.raises(OSError):
-        _put(tmp_path, "push_a.prom", GOOD, _judge(tmp_path))
+    got = _put(tmp_path, "push_b.prom", GOOD.replace("push_x", "push_y"), _judge(tmp_path))
+    assert got.rc == 2 and "could not check" in got.message, got.message
+    assert not (tmp_path / "push_b.prom").exists()
+    assert _put(tmp_path / "missing", "push_a.prom", GOOD, _judge(tmp_path)).rc == 2
 
 
 # A writer's new version renamed its file but left the old one behind: the same family, a different
@@ -195,7 +197,7 @@ def test_write_refuses_a_family_another_file_declares_differently(tmp_path: Path
     assert "1 series also in job_seed.prom" in str(e.value)
     assert not (tmp_path / "job.prom").exists()  # refused: nothing written
     retyped = NEW_RUN.replace("copy phase: rc of the last run", "rc of the last copy phase (0 ok)")
-    with pytest.raises(ValueError, match="TYPE for job_rc is counter here, gauge in job_seed.prom"):
+    with pytest.raises(ValueError, match=r"TYPE for job_rc is counter here, gauge in job_seed\.prom"):
         tf.write(tmp_path, "job.prom", retyped.replace("gauge", "counter").replace('"seed"', '"top"'))
     with pytest.raises(ValueError, match="HELP for job_rc differs"):  # a missing HELP is its own value
         tf.write(tmp_path, "job.prom", 'job_rc{phase="top"} 0\n')
@@ -212,10 +214,10 @@ def test_write_passes_a_rewrite_and_a_consistent_family_split(tmp_path: Path) ->
 
 
 def test_write_fails_closed_when_the_directory_cannot_be_listed(tmp_path: Path) -> None:
-    with pytest.raises(OSError):
+    with pytest.raises(FileNotFoundError):
         tf.write(tmp_path / "missing", "job.prom", NEW_RUN)
-    (tmp_path / "dir.prom").mkdir()
-    with pytest.raises(OSError):
+    (tmp_path / "dir.prom").mkdir()  # IsADirectoryError on POSIX, PermissionError on Windows
+    with pytest.raises((IsADirectoryError, PermissionError)):
         tf.write(tmp_path, "job.prom", NEW_RUN)
     assert not (tmp_path / "job.prom").exists()
 

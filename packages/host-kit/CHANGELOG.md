@@ -18,8 +18,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   leaves the old one behind broke the scrape that way. A missing HELP counts as its own value (the
   collector's default help then disagrees with the other file's). `check=False` still opts out.
 - Fails closed: a directory that cannot be listed, or a sibling `*.prom` that cannot be read, is an
-  `OSError` from `write` and `put`, never a silent pass. `put`'s family-clash scan used to skip an
-  unreadable neighbour; it raises now too (only a file removed mid-scan is skipped).
+  `OSError` from `write` and a new `put` rc 2 (could not look, nothing proven), never a silent pass.
+  `put`'s family-clash scan used to skip an unreadable neighbour (only a file removed mid-scan is
+  skipped now).
 
 ## [0.2.0]
 
