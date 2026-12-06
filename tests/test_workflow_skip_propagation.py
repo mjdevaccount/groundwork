@@ -21,7 +21,9 @@ WORKFLOWS = sorted((ROOT / ".github/workflows").glob("*.yml"))
 
 def _needs(job: dict[str, object]) -> list[str]:
     needs = job.get("needs", [])
-    return [needs] if isinstance(needs, str) else list(needs)  # type: ignore[arg-type]
+    if isinstance(needs, str):
+        return [needs]
+    return [str(n) for n in needs] if isinstance(needs, list) else []
 
 
 def stranded(jobs: dict[str, dict[str, object]]) -> list[str]:
@@ -48,7 +50,7 @@ def test_no_job_is_stranded_behind_a_skip(path: pathlib.Path) -> None:
 
 
 def test_the_check_fires_on_the_shape_that_published_nothing() -> None:
-    jobs = {
+    jobs: dict[str, dict[str, object]] = {
         "gate": {},
         "ci": {"needs": "gate", "if": "needs.gate.outputs.verdict == 'none'"},
         "build": {"needs": ["gate", "ci"], "if": "always() && needs.gate.result == 'success'"},
