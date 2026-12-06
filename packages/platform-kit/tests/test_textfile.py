@@ -67,10 +67,16 @@ def test_malformed_names_each_bad_line() -> None:
         ("not a float", "app_a 1_000\n"),
         ("duplicate series", 'app_a{k="v"} 1\napp_a{k="v"} 2\n'),
         ("second HELP", "# HELP app_a x\n# HELP app_a y\napp_a 1\n"),
+        ("invalid escape", "# HELP app_a a\\tb\napp_a 1\n"),
+        ("invalid escape", "# HELP app_a ends in \\\napp_a 1\n"),
     ],
 )
 def test_malformed_fires_on_every_shape_the_collector_drops(why: str, body: str) -> None:
     assert any(why in g for g in tf.malformed(body)), tf.malformed(body)
+
+
+def test_malformed_passes_the_escapes_help_may_carry() -> None:
+    assert tf.malformed('# HELP app_a a \\\\ b \\n c \\" d\napp_a 1\n') == []
 
 
 def test_families_and_escape() -> None:
