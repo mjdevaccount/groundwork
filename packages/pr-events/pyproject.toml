@@ -1,6 +1,6 @@
 [project]
 name = "pr-events"
-version = "0.2.0"
+version = "0.3.0"
 description = "The events a GitHub pull request shows at its head -- RED (its own checks failed), CONFLICT, BEHIND where nothing updates its branch, STALE when a ready PR has sat still (with why), GONE, and BLIND when a read failed -- each said once per (PR, head SHA). A check-run classifier that tells a merge queue's own checks (Mergify, an auto-update workflow) from the PR's, a lean GraphQL query per repository or one search across them all, a watch engine with its reader injected, and a CLI over `gh`."
 readme = "README.md"
 license = "MIT"

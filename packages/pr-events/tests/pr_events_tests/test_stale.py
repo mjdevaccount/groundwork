@@ -330,7 +330,88 @@ def test_an_undated_pr_starts_its_clock_when_first_seen() -> None:
     ]
 
 
+def guard_urgent(clock: Clock) -> bool:
+    """A held PR pushed one minute ago is said at once; a non-urgent verdict on a young PR is not."""
+
+    def why(label: str, p: Mapping[str, Any]) -> tuple[str, str]:
+        return ("HELD", "bot update") if p["number"] == 1 else ("GREEN", "")
+
+    young = ago(0.02)
+    hits = search(
+        parked(created=young, committed=young, checks=[]),
+        parked(2, "bbbbbbbb", created=young, committed=young, checks=[]),
+    )
+    w, _ = watch([hits] * 2, clock, rules=Stale(verdict=why, urgent=frozenset({"HELD"})))
+    first, second = lines(w), lines(w)
+    return first == ["STALE a#1 @aaaaaaaa BLOCKED HELD still 1m: bot update"] and second == []
+
+
+def test_an_urgent_verdict_is_said_at_first_sight_once() -> None:
+    assert guard_urgent(Clock())
+
+
+def test_an_urgent_pr_that_turns_ordinary_is_dropped_until_it_sits() -> None:
+    clock = Clock()
+    verdicts = iter(["HELD", "GREEN", "HELD"])
+
+    def why(label: str, p: Mapping[str, Any]) -> tuple[str, str]:
+        return next(verdicts), ""
+
+    young = parked(created=ago(0.02), committed=ago(0.02), checks=[])
+    w, _ = watch([search(young)] * 3, clock, rules=Stale(verdict=why, urgent=frozenset({"HELD"})))
+    assert lines(w) == ["STALE a#1 @aaaaaaaa BLOCKED HELD still 1m"]
+    assert lines(w) == []
+    assert w.stale_said == {}
+    assert lines(w) == ["STALE a#1 @aaaaaaaa BLOCKED HELD still 1m"]
+
+
+def test_the_board_is_every_open_pr_from_the_last_read() -> None:
+    clock = Clock()
+    bare = pr(5, "cccccccc", slug="o/b")
+    bare.pop("createdAt", None)
+    bare["commits"]["nodes"][0]["commit"]["statusCheckRollup"] = None
+    hits = search(
+        parked(),
+        pr(2, "bbbbbbbb", fails=["unit"], created=ago(26), slug="o/b"),
+        parked(3, draft=True),
+        parked(4, ref="mergify/merge-queue/x", title="merge queue: #1"),
+        bare,
+    )
+    w, _ = watch([hits, search(parked())], clock)
+    assert w.board() == []
+    w.tick()
+    clock.advance(30)
+    assert [str(r) for r in w.board()] == [
+        "a#1 GREEN age 3.5h moved 2.5h ago ci SUCCESS: every check passed and nothing has landed it",
+        "a#3 DRAFT age 3.5h moved 2.5h ago ci SUCCESS",
+        "a#4 BATCH age 3.5h moved 2.5h ago ci SUCCESS: merge queue: #1",
+        "b#2 RED age 26.5h moved 26.5h ago ci FAILURE: fail=unit",
+        "b#5 UNREADABLE age ? moved 30m ago ci NONE: check list unreadable, rollup ?",
+    ]
+    w.tick()
+    assert [r.number for r in w.board()] == [1]
+
+
+def test_the_board_without_a_clock_says_unknown() -> None:
+    w = Watch([], Script({"search": [search(parked())]}), lambda s: False, search=Q, stale=None, clock=Clock())
+    w.tick()
+    assert [str(r) for r in w.board()] == [
+        "o/a#1 GREEN age 3.0h moved ? ago ci SUCCESS: every check passed and nothing has landed it"
+    ]
+
+
 # -- each guard fails under the mutant that removes it --------------------------------------------------
+
+
+def test_mutant_urgent_waits_like_the_rest(monkeypatch: pytest.MonkeyPatch) -> None:
+    real = Stale.__post_init__
+
+    def deaf(self: Stale) -> None:
+        real(self)
+        object.__setattr__(self, "urgent", frozenset())
+
+    monkeypatch.setattr(Stale, "__post_init__", deaf)
+    assert not guard_urgent(Clock())
 
 
 def test_mutant_stale_disabled(monkeypatch: pytest.MonkeyPatch) -> None:

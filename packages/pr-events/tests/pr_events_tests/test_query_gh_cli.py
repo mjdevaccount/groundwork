@@ -290,3 +290,16 @@ def test_a_stdout_with_no_reconfigure_still_prints(monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(sys, "stdout", out)
     assert cli.main(["--repos", "o/a", "--once"], read=Script({"o/a": [repo()]})) == 0
     assert out.getvalue() == ""
+
+
+def test_board_prints_every_open_pr_once(capsys: pytest.CaptureFixture[str]) -> None:
+    hits = search(pr(1, "11111111", fails=["unit"], slug="o/a"), pr(2, "22222222", slug="o/b"))
+    assert cli.main(["--search", "q", "--board", "--urgent", "RED"], read=Script({"search": [hits]})) == 0
+    got = capsys.readouterr()
+    assert [line.split(" age ")[0] for line in got.out.splitlines()] == ["o/a#1 RED", "o/b#2 NO_CHECKS"]
+    assert got.err.startswith("pr-events usage: reads=1")
+
+
+def test_board_on_a_failed_read_is_blind(capsys: pytest.CaptureFixture[str]) -> None:
+    assert cli.main(["--search", "q", "--board"], read=Script({"search": ["HTTP 502"]})) == 2
+    assert capsys.readouterr().out == "BLIND search: HTTP 502\n"
