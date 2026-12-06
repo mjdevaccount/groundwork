@@ -136,8 +136,22 @@
               "const": "csharp"
             },
             "path": {
-              "type": "string",
-              "minLength": 1
+              "description": "the C# source root, relative to the repository, or several roots when the server is composed from more than one tree (a kit consumed by source); `{placeholders}` expand from the layout's vars",
+              "oneOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              ]
             }
           }
         },

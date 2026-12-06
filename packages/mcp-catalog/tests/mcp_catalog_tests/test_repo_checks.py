@@ -15,6 +15,8 @@ from mcp_catalog_tests._fixture import NOTES_REF, Repo, base_catalog
 if TYPE_CHECKING:
     import pathlib
 
+    from mcp_catalog.catalog import Json
+
 
 @pytest.fixture
 def repo(tmp_path: pathlib.Path) -> Repo:
@@ -219,6 +221,63 @@ class TestSources:
         (repo.root / "Nowhere").mkdir()
         with pytest.raises(Blind, match=r"no \[McpServerTool\] methods"):
             repo.keys()
+
+
+class TestComposedSources:
+    """A server built from its own tree AND a kit consumed by source: `path` lists both roots."""
+
+    KIT_CS = 'public class K {\n  [McpServerTool, Description("k")]\n  public string KitDoThing() => "";\n}\n'
+
+    def _kit(self, repo: Repo, cs: str = KIT_CS) -> Json:
+        kit = repo.repos / "kit" / "Servers" / "Servers.Kit"
+        kit.mkdir(parents=True, exist_ok=True)
+        (kit / "K.cs").write_text(cs, encoding="utf-8")
+        cat = base_catalog()
+        cat["servers"]["ops"]["source"]["path"] = ["Servers", "{repos_root}/kit/Servers"]
+        cat["servers"]["ops"]["tools"]["kit_do_thing"] = {"tier": "core", "toolset": "kit", "read_only": True}
+        return cat
+
+    def test_both_roots_serve_and_the_kit_project_names_the_toolset(self, repo: Repo) -> None:
+        cat = self._kit(repo)
+        repo.write(cat=cat)
+        assert schema_findings(cat) == []
+        assert repo.keys() == []
+        cat["servers"]["ops"]["tools"]["kit_do_thing"]["toolset"] = "ops"
+        repo.write(cat=cat)
+        assert repo.keys() == ["source-toolset ops/kit_do_thing"]
+
+    def test_with_only_the_own_root_the_kit_tool_is_missing(self, repo: Repo) -> None:
+        cat = self._kit(repo)
+        cat["servers"]["ops"]["source"]["path"] = "Servers"
+        repo.write(cat=cat)
+        assert repo.keys() == ["source-missing ops/kit_do_thing"]
+
+    def test_a_kit_root_that_is_not_there_is_blind_never_empty(self, repo: Repo) -> None:
+        cat = self._kit(repo)
+        cat["servers"]["ops"]["source"]["path"] = ["Servers", "{repos_root}/no-kit/Servers"]
+        repo.write(cat=cat)
+        with pytest.raises(Blind, match="is not a directory"):
+            repo.keys()
+
+    def test_a_tool_both_roots_serve_is_a_finding(self, repo: Repo) -> None:
+        dup = 'public class K {\n  [McpServerTool, Description("k")]\n  public string KitDoThing() => "";\n'
+        dup += '  [McpServerTool]\n  public string OpsGetHealth() => "";\n}\n'
+        repo.write(cat=self._kit(repo, dup))
+        found = {f.key: f.message for f in repo.found()}
+        assert list(found) == ["source-duplicate ops/ops_get_health"]
+        assert "Servers and {repos_root}/kit/Servers both serve" in found["source-duplicate ops/ops_get_health"]
+
+    def test_a_placeholder_with_no_values_is_blind(self, repo: Repo) -> None:
+        cat = self._kit(repo)
+        repo.write(cat=cat)
+        with pytest.raises(Blind, match="has placeholders and no values"):
+            rules.source_findings(Index(cat), repo.root)
+
+    @pytest.mark.parametrize("path", [[], [""], ["Servers", "Servers"]])
+    def test_an_empty_or_repeated_root_list_fails_the_schema(self, path: list[str]) -> None:
+        cat = base_catalog()
+        cat["servers"]["ops"]["source"]["path"] = path
+        assert schema_findings(cat) != []
 
 
 class TestConventions:
