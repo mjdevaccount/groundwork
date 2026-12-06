@@ -9,7 +9,7 @@ import pytest
 from mcp_catalog import rules
 from mcp_catalog.catalog import MCP_REF, Index, schema_findings
 from mcp_catalog.errors import Blind
-from mcp_catalog.layout import Layout
+from mcp_catalog.layout import Layout, Vars
 from mcp_catalog_tests._fixture import NOTES_REF, Repo, base_catalog
 
 if TYPE_CHECKING:
@@ -272,6 +272,20 @@ class TestComposedSources:
         repo.write(cat=cat)
         with pytest.raises(Blind, match="has placeholders and no values"):
             rules.source_findings(Index(cat), repo.root)
+
+    def test_a_placeholder_that_expands_to_nothing_is_blind_never_the_repo_root(self, repo: Repo) -> None:
+        cat = self._kit(repo)
+        cat["servers"]["ops"]["source"]["path"] = ["Servers", "{kit}"]
+        repo.write(cat=cat)
+        with pytest.raises(Blind, match="expands to nothing"):
+            rules.source_findings(Index(cat), repo.root, Vars({"kit": ""}))
+
+    def test_a_self_referencing_placeholder_is_blind(self, repo: Repo) -> None:
+        cat = self._kit(repo)
+        cat["servers"]["ops"]["source"]["path"] = ["Servers", "{kit}/Servers"]
+        repo.write(cat=cat)
+        with pytest.raises(Blind, match="does not expand"):
+            rules.source_findings(Index(cat), repo.root, Vars({}, {"kit": "{kit}/x"}))
 
     @pytest.mark.parametrize("path", [[], [""], ["Servers", "Servers"]])
     def test_an_empty_or_repeated_root_list_fails_the_schema(self, path: list[str]) -> None:

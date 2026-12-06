@@ -182,7 +182,12 @@ def source_tools(
     for raw in paths:
         if "{" in raw and vars_ is None:
             raise Blind(f"source path {raw} for server {server} has placeholders and no values were given")
-        rel = expand(raw, vars_) if vars_ is not None and "{" in raw else raw
+        try:
+            rel = expand(raw, vars_) if vars_ is not None and "{" in raw else raw
+        except (RecursionError, UnicodeDecodeError) as exc:  # a self-referencing or undecodable var
+            raise Blind(f"source path {raw} for server {server} does not expand: {type(exc).__name__}") from exc
+        if not rel.strip():  # an empty value would make the repository root itself a "source root"
+            raise Blind(f"source path {raw} for server {server} expands to nothing")
         found = csharp_tools(root / rel)
         if not found:
             raise Blind(f"no [McpServerTool] methods under {raw} for server {server}")

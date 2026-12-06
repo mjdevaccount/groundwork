@@ -16,7 +16,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   checkout, from any worktree). The served set is the union; a tool two roots both serve is a
   `source-duplicate` finding (the first root listed keeps it). A root that is missing or holds no
   `[McpServerTool]` is `Blind`, never an empty tree, and a placeholder with no values given is
-  `Blind`. The schema takes a string as before, or a non-empty list of unique strings.
+  `Blind`. A placeholder that expands to nothing, refers to itself or does not decode is `Blind`
+  too (an empty one would otherwise make the repository root a source root). The schema takes a
+  string as before, or a non-empty list of unique strings.
 - `rules.source_tools` (the composed served set) and `rules.source_findings(..., vars_)`; `run`
   passes its vars.
 
