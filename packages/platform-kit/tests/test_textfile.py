@@ -242,3 +242,94 @@ def test_default_fetch_reads_the_exporter_over_http(monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr("urllib.request.urlopen", urlopen)
     assert tf._fetch("http://exporter.invalid/metrics") == "app_a 1\n\ufffd"
     assert seen == [("http://exporter.invalid/metrics", 5)]
+
+
+def test_a_sibling_removed_mid_scan_is_skipped_not_raised(tmp_path: Path) -> None:
+    (tmp_path / "a.prom").write_text(OLD_RUN)
+    (tmp_path / "b.prom").write_text(OLD_RUN)
+    scan = tf._others(tmp_path, "x.prom")
+    assert next(scan)[0] == "a.prom"  # the listing is taken; b.prom goes before its read
+    (tmp_path / "b.prom").unlink()
+    assert list(scan) == []
+
+
+def test_put_refuses_a_sibling_that_appears_after_its_clash_scan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "push_old.prom").write_text(GOOD.replace("# HELP push_x x", "# HELP push_x other"))
+    monkeypatch.setattr(tf, "_clash", lambda *_a: None)  # the sibling lands between scan and write
+    got = _put(tmp_path, "push_a.prom", GOOD, _judge(tmp_path))
+    assert got.rc == 1 and "HELP for push_x differs" in got.message, got.message
+    assert not (tmp_path / "push_a.prom").exists()
+
+
+def test_a_split_family_changes_its_help_with_peers_and_deadlocks_without(tmp_path: Path) -> None:
+    v1 = '# HELP job_up up v1\n# TYPE job_up gauge\njob_up{i="%s"} 1\n'
+    tf.write(tmp_path, "job_a.prom", v1 % "a")
+    tf.write(tmp_path, "job_b.prom", v1 % "b")
+    v2 = v1.replace("up v1", "up v2")
+    with pytest.raises(ValueError, match=r"HELP for job_up differs from job_b\.prom"):
+        tf.write(tmp_path, "job_a.prom", v2 % "a")  # undeclared: each writer refused against the other
+    tf.write(tmp_path, "job_a.prom", v2 % "a", peers=["job_*.prom"])  # declared: a peer may lag
+    tf.write(tmp_path, "job_b.prom", v2 % "b", peers=["job_*.prom"])
+    tf.write(tmp_path, "job_b.prom", v2 % "b")  # converged: strict passes again
+    with pytest.raises(ValueError, match=r"1 series also in job_a\.prom"):  # peers never excuse a series
+        tf.write(tmp_path, "job_b.prom", v1 % "a", peers=["job_*.prom"])
+
+
+@pytest.mark.parametrize(
+    ("why", "mine", "theirs"),
+    [
+        ("an empty HELP is no HELP", '# HELP m \nm{s="a"} 1\n', 'm{s="b"} 1\n'),
+        ("HELP is unescaped", '# HELP m say \\"hi\\"\nm{s="a"} 1\n', '# HELP m say "hi"\nm{s="b"} 1\n'),
+        ("a declared family with no samples is dropped", "# HELP m one\n# TYPE m gauge\nn 1\n", "# HELP m two\nm 1\n"),
+        (
+            "_total does not fold",
+            '# HELP req a\n# TYPE req counter\nreq_total{s="a"} 1\n',
+            '# HELP req b\n# TYPE req counter\nreq_total{s="b"} 1\n',
+        ),
+        ("a malformed sibling is dropped whole", "m 1\n", "# HELP m other\nm 1 17\n"),
+    ],
+)
+def test_write_passes_what_the_collector_merges_cleanly(tmp_path: Path, why: str, mine: str, theirs: str) -> None:
+    (tmp_path / "theirs.prom").write_text(theirs)
+    tf.write(tmp_path, "mine.prom", mine)
+
+
+@pytest.mark.parametrize(
+    ("why", "mine", "theirs", "match"),
+    [
+        ("trailing blanks are HELP text", '# HELP m desc \nm{s="a"} 1\n', '# HELP m desc\nm{s="b"} 1\n', "HELP for m"),
+        (
+            "a counter named like an untyped _total",
+            '# TYPE req counter\nreq_total{a="1"} 1\n',
+            '# TYPE req_total counter\nreq_total{a="2"} 1\n',
+            "TYPE for req_total is untyped here, counter",
+        ),
+        (
+            "a gauge on a summary's suffix",
+            "# TYPE foo summary\nfoo_count 1\nfoo_sum 2\n",
+            'foo_count{x="1"} 3\n',
+            "foo_count is a summary/histogram suffix",
+        ),
+        (
+            "a summary over a gauge's name",
+            'foo_count{x="1"} 3\n',
+            "# TYPE foo summary\nfoo_count 1\nfoo_sum 2\n",
+            "foo_count is a summary/histogram suffix",
+        ),
+    ],
+)
+def test_write_refuses_what_the_collector_drops(tmp_path: Path, why: str, mine: str, theirs: str, match: str) -> None:
+    (tmp_path / "theirs.prom").write_text(theirs)
+    with pytest.raises(ValueError, match=match):
+        tf.write(tmp_path, "mine.prom", mine)
+
+
+def test_a_dangling_symlink_sibling_fails_closed(tmp_path: Path) -> None:
+    try:
+        (tmp_path / "gone.prom").symlink_to(tmp_path / "nowhere.prom")
+    except OSError:
+        pytest.skip("symlinks need privilege here")
+    with pytest.raises(FileNotFoundError):
+        tf.write(tmp_path, "job.prom", NEW_RUN)
