@@ -1,6 +1,6 @@
 [project]
 name = "host-kit"
-version = "0.2.0"
+version = "0.3.0"
 description = "The mechanisms a host runs with nothing but bash, POSIX awk and a stdlib python3 -- shipped as files a consumer vendors, rendered with its own values and held byte-equal by a check its CI runs at the pinned version. First file pair: a .env reader (bash and Python twins) that answers exactly what docker compose resolves, or refuses."
 readme = "README.md"
 license = "MIT"

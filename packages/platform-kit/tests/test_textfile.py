@@ -172,11 +172,52 @@ def test_put_with_a_silent_exporter_is_written_but_unproven(tmp_path: Path) -> N
     assert (tmp_path / "push_h.prom").exists()
 
 
-def test_put_skips_unreadable_and_unrelated_neighbours(tmp_path: Path) -> None:
-    (tmp_path / "dir.prom").mkdir()  # globbed but unreadable: skipped, never a refusal
+def test_put_passes_unrelated_neighbours_and_fails_closed_on_an_unreadable_one(tmp_path: Path) -> None:
     (tmp_path / "other.prom").write_text("# TYPE app_other gauge\napp_other 1\n")  # no shared family
     got = _put(tmp_path, "push_a.prom", GOOD, _judge(tmp_path))
     assert got.rc == 0, got.message
+    (tmp_path / "dir.prom").mkdir()  # listed but unreadable: the check could not look, so no pass
+    with pytest.raises(OSError):
+        _put(tmp_path, "push_a.prom", GOOD, _judge(tmp_path))
+
+
+# A writer's new version renamed its file but left the old one behind: the same family, a different
+# HELP, the same series. The collector reports "inconsistent metric help text" and sets
+# node_textfile_scrape_error for EVERY file in the directory until someone removes one of them.
+OLD_RUN = '# HELP job_rc rc of the last copy phase (0 ok)\n# TYPE job_rc gauge\njob_rc{phase="seed"} 0\n'
+NEW_RUN = '# HELP job_rc copy phase: rc of the last run\n# TYPE job_rc gauge\njob_rc{phase="seed"} 0\n'
+
+
+def test_write_refuses_a_family_another_file_declares_differently(tmp_path: Path) -> None:
+    (tmp_path / "job_seed.prom").write_text(OLD_RUN)
+    with pytest.raises(ValueError, match=r"HELP for job_rc differs from job_seed\.prom") as e:
+        tf.write(tmp_path, "job.prom", NEW_RUN)
+    assert "1 series also in job_seed.prom" in str(e.value)
+    assert not (tmp_path / "job.prom").exists()  # refused: nothing written
+    retyped = NEW_RUN.replace("copy phase: rc of the last run", "rc of the last copy phase (0 ok)")
+    with pytest.raises(ValueError, match="TYPE for job_rc is counter here, gauge in job_seed.prom"):
+        tf.write(tmp_path, "job.prom", retyped.replace("gauge", "counter").replace('"seed"', '"top"'))
+    with pytest.raises(ValueError, match="HELP for job_rc differs"):  # a missing HELP is its own value
+        tf.write(tmp_path, "job.prom", 'job_rc{phase="top"} 0\n')
+    tf.write(tmp_path, "job.prom", NEW_RUN, check=False)  # the caller may still opt out
+
+
+def test_write_passes_a_rewrite_and_a_consistent_family_split(tmp_path: Path) -> None:
+    tf.write(tmp_path, "job.prom", NEW_RUN)
+    tf.write(tmp_path, "job.prom", NEW_RUN.replace("} 0", "} 2"))  # the same file, rewritten
+    split = NEW_RUN.replace('"seed"', '"top"')  # same HELP and TYPE, its own series
+    tf.write(tmp_path, "job_top.prom", split)
+    tf.write(tmp_path, "unrelated.prom", "app_other 1\n")
+    assert sorted(q.name for q in tmp_path.iterdir()) == ["job.prom", "job_top.prom", "unrelated.prom"]
+
+
+def test_write_fails_closed_when_the_directory_cannot_be_listed(tmp_path: Path) -> None:
+    with pytest.raises(OSError):
+        tf.write(tmp_path / "missing", "job.prom", NEW_RUN)
+    (tmp_path / "dir.prom").mkdir()
+    with pytest.raises(OSError):
+        tf.write(tmp_path, "job.prom", NEW_RUN)
+    assert not (tmp_path / "job.prom").exists()
 
 
 def test_default_fetch_reads_the_exporter_over_http(monkeypatch: pytest.MonkeyPatch) -> None:

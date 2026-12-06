@@ -9,6 +9,10 @@ collector reads. Every hand-rolled writer has to learn the same rules, each from
   LF ONLY  a CR anywhere makes the type `gauge\\r`, and the collector drops the WHOLE file.
   STRICT   one bad line drops the whole file too, reported only in `node_textfile_scrape_error`.
            `malformed` names each shape the collector was seen rejecting, so a writer refuses first.
+  MERGED   the collector merges a family across every `*.prom` in the directory: a HELP that
+           differs between two files ("inconsistent metric help text"), a TYPE that differs, or a
+           series both files carry breaks the scrape for ALL of them. `write` reads its siblings
+           first and refuses; a directory it cannot read is an OSError, never a silent pass.
   SERVED   reading a file is not exposing it: a family the exporter serves itself (`go_*`,
            `process_*`) is read and dropped. `put` asks the exporter after the write and rolls back
            a file that does not come out.
@@ -17,7 +21,8 @@ collector reads. Every hand-rolled writer has to learn the same rules, each from
     malformed(text)                 ["line N: why"] for every line the collector drops the file for
     families(text)                  the metric family names a file declares or samples
     escape_label(value)             a value safe inside `label="..."` (backslash, quote, newline)
-    write(directory, name, text)    atomic, 0644, LF; refuses a bad name or malformed text (ValueError)
+    write(directory, name, text)    atomic, 0644, LF; refuses a bad name, malformed text or a family
+                                    another file in the directory declares differently (ValueError)
     put(directory, name, text, exporter_url=, prefix=)   write, then prove it served -> Put(rc, message)
 
 `put` exit codes, for a CLI that wraps it: 0 written and served, 1 refused (nothing changed), 3 written
@@ -37,7 +42,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable
+    from collections.abc import Callable, Iterable, Iterator
 
 __all__ = ["Put", "escape_label", "families", "malformed", "parse", "put", "write"]
 
@@ -194,6 +199,63 @@ def families(text: str) -> set[str]:
     return out
 
 
+@dataclass(frozen=True)
+class _Shape:
+    """What the collector merges one file's families by: HELP, TYPE and series."""
+
+    helps: dict[str, str]
+    types: dict[str, str]
+    series: frozenset[tuple[str, tuple[tuple[str, str], ...]]]
+    names: frozenset[str]
+
+
+def _shape(text: str) -> _Shape:
+    helps: dict[str, str] = {}
+    types: dict[str, str] = {}
+    for raw in text.splitlines():
+        if (m := _META.match(raw.strip())) is not None:
+            (helps if m.group(1) == "HELP" else types).setdefault(m.group(2), (m.group(3) or "").strip())
+    samples = parse(text)
+    return _Shape(
+        helps,
+        types,
+        frozenset((n, tuple(sorted(lab.items()))) for n, lab, _v in samples),
+        frozenset({*helps, *types, *(_family(n, types) for n, _lab, _v in samples)}),
+    )
+
+
+def _others(directory: Path, name: str) -> Iterator[tuple[str, str]]:
+    """(name, text) of every OTHER `*.prom` in `directory`, as the collector lists them. Fails CLOSED:
+    a directory or file that cannot be read raises OSError, because a check that could not look must
+    not pass. Only a file removed between the listing and the read is skipped."""
+    with os.scandir(directory) as it:
+        names = sorted(e.name for e in it if e.name.endswith(".prom") and e.name != name)
+    for other in names:
+        try:
+            yield other, (directory / other).read_text(encoding="utf-8", errors="replace")
+        except FileNotFoundError:
+            continue
+
+
+def _conflicts(directory: Path, name: str, text: str) -> list[str]:
+    """Every way `text` as `name` breaks the collector's merge with the other files in `directory`.
+
+    A missing HELP counts as its own value: the collector gives that file the default "Metric read
+    from ..." text, which then disagrees with the other file's explicit one."""
+    mine = _shape(text)
+    out: list[str] = []
+    for other, body in _others(directory, name):
+        theirs = _shape(body)
+        for fam in sorted(mine.names & theirs.names):
+            if mine.helps.get(fam) != theirs.helps.get(fam):
+                out.append(f"HELP for {fam} differs from {other}")
+            if (t := mine.types.get(fam, "untyped")) != (o := theirs.types.get(fam, "untyped")):
+                out.append(f"TYPE for {fam} is {t} here, {o} in {other}")
+        if dup := sorted(mine.series & theirs.series):
+            out.append(f"{len(dup)} series also in {other}, e.g. {dup[0][0]}")
+    return out
+
+
 def _check_name(name: str) -> None:
     if "/" in name or "\\" in name or not name.endswith(".prom") or name.startswith("."):
         raise ValueError(f"a textfile is a bare *.prom file name, got {name!r}")
@@ -203,13 +265,17 @@ def write(directory: str | os.PathLike[str], name: str, text: str, *, check: boo
     """Write `text` as `<directory>/<name>`: atomic, world-readable, LF only. Returns the path.
 
     ValueError (nothing written) for a name that is not a bare `*.prom`, or, with `check`, for text
-    `malformed` rejects: the collector would drop the whole file, so the previous one stays in place
-    and its age shows the writer is stuck."""
+    `malformed` rejects or that disagrees with another `*.prom` in `directory` on a family's HELP or
+    TYPE or repeats one of its series: the collector would drop the file (or break the scrape for
+    every file), so the previous one stays in place and its age shows the writer is stuck. With
+    `check`, a directory or sibling file that cannot be read is an OSError (fail closed)."""
     _check_name(name)
     body = text if text.endswith("\n") else text + "\n"
     if check and (bad := malformed(body)):
         raise ValueError(f"{name} is not valid exposition text: {'; '.join(bad[:3])}")
     path = Path(directory) / name
+    if check and (clash := _conflicts(path.parent, name, body)):
+        raise ValueError(f"{name} would break the collector's merge: {'; '.join(clash[:3])}")
     tmp = path.with_name(f".{name}.{os.getpid()}.tmp")
     try:
         with open(tmp, "w", encoding="utf-8", newline="\n") as fh:  # never newline-translated
@@ -238,16 +304,10 @@ def _fetch(url: str) -> str:
 
 
 def _clash(directory: Path, name: str, mine: set[str]) -> str | None:
-    """A family of `mine` that another file in the directory already declares."""
-    for other in sorted(directory.glob("*.prom")):
-        if other.name == name:
-            continue
-        try:
-            clash = mine & families(other.read_text(encoding="utf-8", errors="replace"))
-        except OSError:
-            continue
-        if clash:
-            return f"{name} re-declares {sorted(clash)[:3]} from {other.name}"
+    """A family of `mine` that another file in the directory already declares (OSError if unreadable)."""
+    for other, body in _others(directory, name):
+        if clash := mine & families(body):
+            return f"{name} re-declares {sorted(clash)[:3]} from {other}"
     return None
 
 
@@ -284,8 +344,9 @@ def put(
     exporter-owned family, or it re-declares a family another file in the directory declares. After
     the write the exporter must expose this file's `node_textfile_mtime_seconds` AND every pushed
     series; if not, the previous file is restored (or the new one removed) and the put is refused.
-    An exporter that does not answer is rc 3: written, unproven. A served put's message carries the
-    sha256 of the text, the receipt a remote pusher checks."""
+    An exporter that does not answer is rc 3: written, unproven. A directory or sibling file that
+    cannot be read raises OSError (never a pass). A served put's message carries the sha256 of the
+    text, the receipt a remote pusher checks."""
     d = Path(directory)
     if why := _refusal(d, name, text, prefix):
         return Put(1, f"refused: {why}")

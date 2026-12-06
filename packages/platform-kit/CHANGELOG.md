@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.42.0]
+
+### Changed
+
+- `textfile`: `textfile.write` reads the other `*.prom` files in its directory before it writes, and refuses
+  (ValueError, nothing written) a family whose HELP or TYPE disagrees with another file's, or a
+  series another file already carries. node_exporter merges a family across every file in the
+  directory, and one such disagreement ("inconsistent metric help text") sets
+  `node_textfile_scrape_error` for ALL of them: a writer whose new version renames its file and
+  leaves the old one behind broke the scrape that way. A missing HELP counts as its own value (the
+  collector's default help then disagrees with the other file's). `check=False` still opts out.
+- Fails closed: a directory that cannot be listed, or a sibling `*.prom` that cannot be read, is an
+  `OSError` from `write` and `put`, never a silent pass. `put`'s family-clash scan used to skip an
+  unreadable neighbour; it raises now too (only a file removed mid-scan is skipped).
+
 ## [0.41.0]
 
 ### Fixed
