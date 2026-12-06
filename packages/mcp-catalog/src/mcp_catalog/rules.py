@@ -11,12 +11,13 @@ from typing import TYPE_CHECKING, Any
 
 from mcp_catalog.catalog import AGENT, MCP_REF, Index, Json, clients_of, ref_findings, ref_problem, tools_of
 from mcp_catalog.errors import Blind, Finding
+from mcp_catalog.layout import expand
 
 if TYPE_CHECKING:
     import pathlib
 
     from mcp_catalog.agents import Charters
-    from mcp_catalog.layout import Layout
+    from mcp_catalog.layout import Layout, Vars
 
 #: An owned tool's name: `<domain>_<verb>_<noun>`, lower snake case, three segments or more.
 NEW_NAME = re.compile(r"^[a-z][a-z0-9]*(?:_[a-z0-9]+){2,}$")
@@ -165,27 +166,61 @@ def csharp_tools(src_root: pathlib.Path) -> dict[str, str]:
     return out
 
 
-def source_findings(idx: Index, root: pathlib.Path) -> list[Finding]:
+def source_tools(
+    server: str, src: Json, root: pathlib.Path, vars_: Vars | None
+) -> tuple[dict[str, str], list[Finding]]:
+    """({tool: toolset} over every source root of `server`, a finding per tool two roots both serve).
+
+    `path` is one root or a list (a server composed from its own tree and a kit consumed by source).
+    Each root expands its `{placeholders}` and must hold at least one tool: a root that is missing or
+    empty is `Blind` -- the check cannot see that tree, which is never the same as it serving nothing.
+    """
+    paths = src["path"] if isinstance(src["path"], list) else [src["path"]]
+    code: dict[str, str] = {}
+    where: dict[str, str] = {}
+    dupes: list[Finding] = []
+    for raw in paths:
+        if "{" in raw and vars_ is None:
+            raise Blind(f"source path {raw} for server {server} has placeholders and no values were given")
+        try:
+            rel = expand(raw, vars_) if vars_ is not None and "{" in raw else raw
+        except (RecursionError, UnicodeDecodeError) as exc:  # a self-referencing or undecodable var
+            raise Blind(f"source path {raw} for server {server} does not expand: {type(exc).__name__}") from exc
+        if not rel.strip():  # an empty value would make the repository root itself a "source root"
+            raise Blind(f"source path {raw} for server {server} expands to nothing")
+        found = csharp_tools(root / rel)
+        if not found:
+            raise Blind(f"no [McpServerTool] methods under {raw} for server {server}")
+        for tool, toolset in found.items():
+            if tool in code:
+                msg = f"SOURCE {where[tool]} and {raw} both serve '{tool}' for server {server}: the gateway gets two"
+                dupes.append(Finding(f"source-duplicate {server}/{tool}", msg))
+                continue  # the first root listed keeps it: one finding, not a toolset echo of it
+            code[tool], where[tool] = toolset, raw
+    return code, dupes
+
+
+def source_findings(idx: Index, root: pathlib.Path, vars_: Vars | None = None) -> list[Finding]:
     """A server with a `source:` serves exactly its catalog tools, each in its declared toolset."""
     out: list[Finding] = []
     for server, srv in idx.servers.items():
         src = srv.get("source")
         if not src:
             continue
-        code = csharp_tools(root / src["path"])
-        if not code:
-            raise Blind(f"no [McpServerTool] methods under {src['path']} for server {server}")
+        code, dupes = source_tools(server, src, root, vars_)
+        out += dupes
+        label = " + ".join(src["path"]) if isinstance(src["path"], list) else src["path"]
         cat = tools_of(srv)
         for tool in sorted(set(code) - set(cat)):
-            msg = f"SOURCE {src['path']} serves '{tool}' (toolset {code[tool]}) but catalog server {server} lacks it"
+            msg = f"SOURCE {label} serves '{tool}' (toolset {code[tool]}) but catalog server {server} lacks it"
             out.append(Finding(f"source-uncatalogued {server}/{tool}", msg))
         for tool, td in sorted(cat.items()):
             retired = td.get("tier") == "retired"
             if tool not in code and not retired:
-                msg = f"CATALOG {server}/{tool} is not served by {src['path']} (mark it retired)"
+                msg = f"CATALOG {server}/{tool} is not served by {label} (mark it retired)"
                 out.append(Finding(f"source-missing {server}/{tool}", msg))
             elif tool in code and retired:
-                msg = f"CATALOG {server}/{tool} is retired but {src['path']} still serves it"
+                msg = f"CATALOG {server}/{tool} is retired but {label} still serves it"
                 out.append(Finding(f"source-retired {server}/{tool}", msg))
             elif tool in code and td.get("toolset") != code[tool]:
                 msg = f"CATALOG {server}/{tool} toolset {td.get('toolset')!r} != source project {code[tool]!r}"

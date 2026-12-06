@@ -71,7 +71,7 @@ def run(
     charters = agents.read_charters(layout)
     found += rules.charter_findings(idx, charters, layout.rel(layout.charters) if layout.charters else None)
     found += rules.hook_findings(idx, layout)
-    found += rules.source_findings(idx, layout.root)
+    found += rules.source_findings(idx, layout.root, vars_)
     found += rules.convention_findings(idx)
     found += agents.agent_findings(idx, charters, vars_, layout.agent_mark)
     for check in extra:
