@@ -108,3 +108,10 @@ def test_a_custom_spec() -> None:
 def test_the_spec_is_frozen() -> None:
     with pytest.raises(TypeError):
         checks.DEFAULT.apps["other"] = "x"  # type: ignore[index]
+
+
+def test_machinery_is_hashable_and_equal_by_value() -> None:
+    assert hash(checks.Machinery()) == hash(checks.DEFAULT)
+    assert {checks.DEFAULT: 1}[checks.Machinery()] == 1
+    assert checks.Machinery(apps={"Other": "o"}) == checks.Machinery(apps={"other": "o"})
+    assert hash(checks.Machinery(apps={"x": "y"})) != hash(checks.DEFAULT)

@@ -1,7 +1,8 @@
 """The one thin reader: a GraphQL query through the `gh` CLI (`gh api graphql`), never retried here.
 
-It answers `query.Reader`'s contract: `(data, "")` when the response names a repository, else
-`(None, why)` with gh's own words (auth, rate limit, not found, a timeout, gh missing). A caller that
+It answers `query.Reader`'s contract: `(data, "")` when the response names a repository and carries
+no error, else `(None, why)` with gh's or GraphQL's own words: a partial answer (`data` beside
+`errors`) is a failed read (auth, rate limit, not found, a timeout, gh missing). A caller that
 wants retries or a budget injects its own reader instead; this one is the floor.
 """
 
@@ -72,10 +73,16 @@ def _run(gh: str, timeout: float, query: str, variables: Mapping[str, str]) -> t
         body = json.loads(done.stdout)
     except ValueError:
         body = None
-    data = body.get("data") if isinstance(body, Mapping) else None
+    body = body if isinstance(body, Mapping) else {}
+    # A PARTIAL answer is a failed read: GraphQL returns `data` beside `errors` (gh exits 1), and the
+    # field an error nulled -- a PR's statusCheckRollup -- would read as "no checks", never red.
+    errors = body.get("errors")
+    if isinstance(errors, list) and errors:
+        first = errors[0]
+        return None, _why(str(first.get("message") or first) if isinstance(first, Mapping) else str(first))
+    if done.returncode != 0:
+        return None, _why(done.stderr or done.stdout or f"gh exited {done.returncode}")
+    data = body.get("data")
     if isinstance(data, Mapping) and isinstance(data.get("repository"), Mapping):
         return data, ""
-    errors = body.get("errors") if isinstance(body, Mapping) else None
-    if isinstance(errors, list) and errors and isinstance(errors[0], Mapping):
-        return None, _why(str(errors[0].get("message") or errors[0]))
-    return None, _why(done.stderr or done.stdout or f"gh exited {done.returncode}")
+    return None, "no repository in the response"

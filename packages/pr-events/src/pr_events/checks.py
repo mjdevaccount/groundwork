@@ -69,6 +69,9 @@ class Machinery:
         object.__setattr__(self, "workflows", _frozen(self.workflows))
         object.__setattr__(self, "names", tuple(self.names))
 
+    def __hash__(self) -> int:
+        return hash((tuple(sorted(self.apps.items())), tuple(sorted(self.workflows.items())), self.names))
+
 
 #: Mergify (by app) and an auto-update workflow named `pr-autoupdate.yml` / `pr-autoupdate-self.yml`.
 DEFAULT = Machinery()

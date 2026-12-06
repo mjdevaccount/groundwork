@@ -9,11 +9,13 @@ Events (`Event.kind`):
 - `BEHIND`: only where nothing updates the repository's branches (no queue, no updater workflow):
   there BEHIND is stuck. Where something does, BEHIND is the queue's normal state, and silent.
 - `GONE`: the PR left the open list (merged or closed).
-- `BLIND`: a repository's read failed, or its open list was truncated -- once per streak, with the
-  reader's own words. A blind repository carries its PRs from the last full read, so it never reads
-  as every PR GONE.
+- `BLIND`: a repository's read failed (any page of it), or its open list was still truncated after
+  `max_pages` pages -- once per streak, with the reader's own words. A blind repository carries its
+  PRs from the last full read, so it never reads as every PR GONE.
 
 A push is a new head and may say an event again; the same head never does. A draft is not watched.
+The memory is one entry per open PR (its head and the kinds said there): a new head replaces it, GONE
+drops it.
 `Watch` takes the reader and the "does something update this repository's branches" predicate as
 arguments, so it runs against a fake as easily as against `gh`.
 """
@@ -27,7 +29,7 @@ from typing import Any, Literal
 from pr_events import checks, query
 from pr_events.query import Reader
 
-__all__ = ["Event", "Kind", "Reader", "Watch", "events"]
+__all__ = ["MAX_PAGES", "Event", "Kind", "Reader", "Watch", "events"]
 
 Kind = Literal["RED", "CONFLICT", "BEHIND", "GONE", "BLIND"]
 
@@ -109,6 +111,10 @@ def events(
     return out
 
 
+#: Pages one repository's read follows before it is truncated (BLIND): `page` x this many open PRs.
+MAX_PAGES = 10
+
+
 class Watch:
     """The watch over a list of repositories: `tick()` reads each once and returns what is new.
 
@@ -122,6 +128,8 @@ class Watch:
         spec: which check runs are queue machinery.
         flag_labels: labels named in an event's detail when the PR carries them.
         label: slug -> the name an event shows (default: the slug).
+        page: open PRs per read (`query.PR_PAGE`).
+        max_pages: pages followed per repository per tick before the read is truncated.
     """
 
     def __init__(
@@ -134,6 +142,8 @@ class Watch:
         spec: checks.Machinery = checks.DEFAULT,
         flag_labels: Sequence[str] = (),
         label: Callable[[str], str] = str,
+        page: int = query.PR_PAGE,
+        max_pages: int = MAX_PAGES,
     ) -> None:
         if not repos:
             raise ValueError("no repositories to watch")
@@ -141,15 +151,19 @@ class Watch:
             owner, _, name = slug.partition("/")
             if not owner or not name or "/" in name:
                 raise ValueError(f"not an owner/name slug: {slug!r}")
+        if max_pages < 1:
+            raise ValueError(f"max_pages must be at least 1: {max_pages}")
         self.repos: list[str] = list(repos)
         self.read: Reader = read
         self.spec: checks.Machinery = spec
         self.flag_labels: tuple[str, ...] = tuple(flag_labels)
         self.label: Callable[[str], str] = label
-        self.query: str = query.pr_query(updaters)
+        self.query: str = query.pr_query(updaters, page=page)
         self.n_updaters: int = len(updaters)
+        self.max_pages: int = max_pages
         self.queue: dict[str, bool] = {slug: bool(self_updating(slug)) for slug in self.repos}
-        self.seen: set[tuple[str, int, str, str]] = set()
+        #: (slug, PR number) -> (the head said at, the kinds said there)
+        self.said: dict[tuple[str, int], tuple[str, set[str]]] = {}
         self.open: dict[str, set[int]] = {}
         self.blind: set[str] = set()
 
@@ -158,16 +172,46 @@ class Watch:
         self.blind.add(slug)
         return [Event("BLIND", self.label(slug), detail=why or "no data")] if first else []
 
-    def _repo(self, slug: str) -> list[Event]:
+    def _fetch(self, slug: str) -> tuple[Mapping[str, Any], list[Mapping[str, Any]], int, bool] | str:
+        """(the first page's repository node, every PR node, totalCount, more pages left), or why not."""
         owner, _, name = slug.partition("/")
-        data, why = self.read(self.query, o=owner, n=name)
-        repo = _dict(_dict(data).get("repository"))
-        if not repo:
-            return self._blind(slug, why)
-        prs = _dict(repo.get("pullRequests"))
-        nodes = _nodes(prs)
-        total = int(prs.get("totalCount") or 0)
-        truncated = total > len(nodes)
+        first: Mapping[str, Any] = {}
+        nodes: list[Mapping[str, Any]] = []
+        total, more, cursor = 0, False, ""
+        for _ in range(self.max_pages):
+            data, why = self.read(self.query, o=owner, n=name, **({"after": cursor} if cursor else {}))
+            repo = _dict(_dict(data).get("repository"))
+            if not repo:
+                return why or "no data"  # one failed page fails the read: never half a list
+            first = first or repo
+            prs = _dict(repo.get("pullRequests"))
+            nodes += _nodes(prs)
+            total = int(prs.get("totalCount") or 0)
+            info = _dict(prs.get("pageInfo"))
+            cursor = str(info.get("endCursor") or "")
+            more = bool(info.get("hasNextPage")) and bool(cursor)
+            if not more:
+                break
+        return first, nodes, total, more
+
+    def _say(self, slug: str, ev: Event) -> bool:
+        assert ev.number is not None  # events() always numbers a PR's event
+        sha = ev.sha or ""
+        head, kinds = self.said.get((slug, ev.number), ("", set()))
+        if head != sha:
+            head, kinds = sha, set()
+            self.said[slug, ev.number] = (head, kinds)
+        if ev.kind in kinds:
+            return False
+        kinds.add(ev.kind)
+        return True
+
+    def _repo(self, slug: str) -> list[Event]:
+        got = self._fetch(slug)
+        if isinstance(got, str):
+            return self._blind(slug, got)
+        repo, nodes, total, more = got
+        truncated = more or total > len(nodes)
         label = self.label(slug)
         updating = self.queue[slug] or any(repo.get(f"{query.UPDATER_ALIAS}{i}") for i in range(self.n_updaters))
         out: list[Event] = []
@@ -177,11 +221,8 @@ class Watch:
             now.add(num)  # a draft is still open: turning one into a draft is not GONE
             if pr.get("isDraft"):
                 continue
-            for ev in events(label, pr, self_updating=updating, spec=self.spec, flag_labels=self.flag_labels):
-                key = (slug, num, ev.sha or "", ev.kind)
-                if key not in self.seen:
-                    self.seen.add(key)
-                    out.append(ev)
+            evs = events(label, pr, self_updating=updating, spec=self.spec, flag_labels=self.flag_labels)
+            out += [ev for ev in evs if self._say(slug, ev)]
         if truncated:
             # a partial list must not claim GONE: carry the last full read, plus what this one saw
             out += self._blind(slug, f"open PR list truncated: {len(nodes)} of {total} read")
@@ -191,7 +232,7 @@ class Watch:
         if slug in self.open:
             for gone in sorted(self.open[slug] - now):
                 out.append(Event("GONE", label, gone))
-                self.seen = {k for k in self.seen if k[:2] != (slug, gone)}
+                self.said.pop((slug, gone), None)
         self.open[slug] = now
         return out
 
@@ -199,7 +240,8 @@ class Watch:
         """Read every repository once.
 
         Returns:
-            The events not said before, in repository order.
+            The events not said before, in repository order. `blind` names the repositories this
+            tick (or an earlier one in the same streak) could not read in full.
         """
         out: list[Event] = []
         for slug in self.repos:

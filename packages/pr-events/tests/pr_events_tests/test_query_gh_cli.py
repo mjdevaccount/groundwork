@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import runpy
 import subprocess
@@ -30,7 +31,8 @@ def test_the_query_is_balanced_and_probes_each_updater() -> None:
     assert _balanced(q)
     assert 'updater0:object(expression:"HEAD:.github/workflows/a.yml")' in q
     assert 'updater1:object(expression:"HEAD:.github/workflows/b.yaml")' in q
-    assert f"first:{query.PR_PAGE}){{totalCount" in q
+    assert f"first:{query.PR_PAGE},after:$after){{totalCount pageInfo{{hasNextPage endCursor}}" in q
+    assert q.startswith("query($o:String!,$n:String!,$after:String){")
     assert query.CHECK_FRAGMENT in q
     assert _balanced(query.pr_query())
     assert "updater" not in query.pr_query()
@@ -69,6 +71,32 @@ def test_gh_names_a_graphql_error(monkeypatch: pytest.MonkeyPatch) -> None:
     body = {"data": {"repository": None}, "errors": [{"message": "Could not resolve to a Repository"}]}
     _fake_run(monkeypatch, stdout=json.dumps(body), rc=1)
     assert gh.graphql("Q") == (None, "Could not resolve to a Repository")
+
+
+def test_a_partial_answer_is_a_failed_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    # data beside errors: the field an error nulled would otherwise read as "no checks", never red
+    body = {"data": {"repository": {"pullRequests": {}}}, "errors": [{"message": "timeout on statusCheckRollup"}]}
+    for rc in (0, 1):
+        _fake_run(monkeypatch, stdout=json.dumps(body), rc=rc)
+        assert gh.graphql("Q") == (None, "timeout on statusCheckRollup")
+
+
+def test_a_nonzero_exit_is_a_failed_read_whatever_stdout_says(monkeypatch: pytest.MonkeyPatch) -> None:
+    _fake_run(monkeypatch, stdout=json.dumps({"data": {"repository": {"x": 1}}}), stderr="HTTP 502", rc=1)
+    assert gh.graphql("Q") == (None, "HTTP 502")
+
+
+@pytest.mark.parametrize(
+    "stdout", ["not json", "[]", json.dumps({"data": {"repository": None}}), json.dumps({"data": 3})]
+)
+def test_an_answer_with_no_repository_is_a_failed_read(stdout: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    _fake_run(monkeypatch, stdout=stdout)
+    assert gh.graphql("Q") == (None, "no repository in the response")
+
+
+def test_an_error_that_is_not_an_object_is_named(monkeypatch: pytest.MonkeyPatch) -> None:
+    _fake_run(monkeypatch, stdout=json.dumps({"errors": ["plain words"]}), rc=1)
+    assert gh.graphql("Q") == (None, "plain words")
 
 
 def test_gh_names_an_error_with_no_message(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -143,7 +171,17 @@ def test_a_crash_is_said_and_exits_2(capsys: pytest.CaptureFixture[str]) -> None
     assert capsys.readouterr().out == "BLIND pr-events crashed: RuntimeError: reader broke\n"
 
 
-@pytest.mark.parametrize("argv", [[], ["--repos", ","], ["--repos", "nope"], ["--repos", "o/a", "--updater", "x"]])
+@pytest.mark.parametrize(
+    "argv",
+    [
+        [],
+        ["--repos", ","],
+        ["--repos", "nope"],
+        ["--repos", "o/a", "--updater", "x"],
+        ["--repos", "o/a", "--page", "0"],
+        ["--repos", "o/a", "--queue-repos", "o/typo"],
+    ],
+)
 def test_usage_errors_exit_2(argv: list[str], capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main(argv, read=Script({})) == 2
     assert capsys.readouterr().out == ""
@@ -168,3 +206,37 @@ def test_importing_the_module_entry_runs_nothing(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr(sys, "argv", ["pytest"])
     monkeypatch.delitem(sys.modules, "pr_events.__main__", raising=False)
     __import__("pr_events.__main__")
+
+
+def test_a_queue_slug_the_watch_does_not_read_is_named(capsys: pytest.CaptureFixture[str]) -> None:
+    assert cli.main(["--repos", "o/a", "--queue-repos", "o/a,o/typo,x/y"], read=Script({})) == 2
+    assert capsys.readouterr().err == "pr-events: --queue-repos names a repository --repos does not: o/typo, x/y\n"
+
+
+def test_queue_slugs_match_without_case(capsys: pytest.CaptureFixture[str]) -> None:
+    script = Script({"Own/A": [repo(pr(1, "11111111", mss="BEHIND"))]})
+    assert cli.main(["--repos", "Own/A", "--once", "--queue-repos", "own/a"], read=script) == 0
+    assert capsys.readouterr().out == ""
+
+
+def test_a_once_pass_that_stayed_blind_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
+    script = Script({"o/a": [repo(pr(1, "11111111", fails=["unit"]))], "o/b": ["HTTP 502"]})
+    assert cli.main(["--repos", "o/a,o/b", "--once"], read=script) == 2
+    assert capsys.readouterr().out.splitlines() == ["RED o/a#1 @11111111 BLOCKED fail=unit", "BLIND o/b: HTTP 502"]
+
+
+def test_a_check_name_the_console_cannot_encode_is_escaped(monkeypatch: pytest.MonkeyPatch) -> None:
+    raw = io.BytesIO()
+    out = io.TextIOWrapper(raw, encoding="cp1252", errors="strict", newline="\n")
+    monkeypatch.setattr(sys, "stdout", out)
+    script = Script({"o/a": [repo(pr(1, "11111111", fails=["unit \N{ROCKET}"]))]})
+    assert cli.main(["--repos", "o/a", "--once"], read=script) == 0
+    out.flush()
+    assert raw.getvalue() == b"RED o/a#1 @11111111 BLOCKED fail=unit \\U0001f680\n"
+
+
+def test_a_stdout_with_no_reconfigure_still_prints(monkeypatch: pytest.MonkeyPatch) -> None:
+    out = io.StringIO()
+    monkeypatch.setattr(sys, "stdout", out)
+    assert cli.main(["--repos", "o/a", "--once"], read=Script({"o/a": [repo()]})) == 0
+    assert out.getvalue() == ""
