@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.3.1]
+
+### Fixed
+
+- `textfile.py` (platform-kit 0.42.1's `textfile`, byte for byte): `malformed` refuses a HELP line whose backslash is not `\\`, `\n` or `\"` (a trailing one
+  included). expfmt reads any other escape as "invalid escape sequence" and the collector drops
+  the whole file, so `write` wrote text node_exporter never served.
+
 ## [0.3.0]
 
 ### Changed

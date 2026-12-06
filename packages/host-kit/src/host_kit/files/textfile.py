@@ -137,7 +137,11 @@ def _meta_error(kind: str, name: str, rest: str, seen: _Seen) -> str | None:
     if kind == "HELP":
         dup = name in seen.helped
         seen.helped.add(name)
-        return f"second HELP line for {name}" if dup else None
+        if dup:
+            return f"second HELP line for {name}"
+        # expfmt reads a HELP backslash as `\\`, `\n` or `\"` only; anything else (a trailing one
+        # included) is "invalid escape sequence" and the collector drops the whole file
+        return f"invalid escape in the HELP for {name}" if "\\" in re.sub(r'\\[\\n"]', "", rest) else None
     err = None
     if name in seen.typed:
         err = f"second TYPE line for {name}"
