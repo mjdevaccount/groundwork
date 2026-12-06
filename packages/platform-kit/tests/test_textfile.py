@@ -172,11 +172,54 @@ def test_put_with_a_silent_exporter_is_written_but_unproven(tmp_path: Path) -> N
     assert (tmp_path / "push_h.prom").exists()
 
 
-def test_put_skips_unreadable_and_unrelated_neighbours(tmp_path: Path) -> None:
-    (tmp_path / "dir.prom").mkdir()  # globbed but unreadable: skipped, never a refusal
+def test_put_passes_unrelated_neighbours_and_fails_closed_on_an_unreadable_one(tmp_path: Path) -> None:
     (tmp_path / "other.prom").write_text("# TYPE app_other gauge\napp_other 1\n")  # no shared family
     got = _put(tmp_path, "push_a.prom", GOOD, _judge(tmp_path))
     assert got.rc == 0, got.message
+    (tmp_path / "dir.prom").mkdir()  # listed but unreadable: the check could not look, so no pass
+    got = _put(tmp_path, "push_b.prom", GOOD.replace("push_x", "push_y"), _judge(tmp_path))
+    assert got.rc == 2 and "could not check" in got.message, got.message
+    assert not (tmp_path / "push_b.prom").exists()
+    assert _put(tmp_path / "missing", "push_a.prom", GOOD, _judge(tmp_path)).rc == 2
+
+
+# A writer's new version renamed its file but left the old one behind: the same family, a different
+# HELP, the same series. The collector reports "inconsistent metric help text" and sets
+# node_textfile_scrape_error for EVERY file in the directory until someone removes one of them.
+OLD_RUN = '# HELP job_rc rc of the last copy phase (0 ok)\n# TYPE job_rc gauge\njob_rc{phase="seed"} 0\n'
+NEW_RUN = '# HELP job_rc copy phase: rc of the last run\n# TYPE job_rc gauge\njob_rc{phase="seed"} 0\n'
+
+
+def test_write_refuses_a_family_another_file_declares_differently(tmp_path: Path) -> None:
+    (tmp_path / "job_seed.prom").write_text(OLD_RUN)
+    with pytest.raises(ValueError, match=r"HELP for job_rc differs from job_seed\.prom") as e:
+        tf.write(tmp_path, "job.prom", NEW_RUN)
+    assert "1 series also in job_seed.prom" in str(e.value)
+    assert not (tmp_path / "job.prom").exists()  # refused: nothing written
+    retyped = NEW_RUN.replace("copy phase: rc of the last run", "rc of the last copy phase (0 ok)")
+    with pytest.raises(ValueError, match=r"TYPE for job_rc is counter here, gauge in job_seed\.prom"):
+        tf.write(tmp_path, "job.prom", retyped.replace("gauge", "counter").replace('"seed"', '"top"'))
+    with pytest.raises(ValueError, match="HELP for job_rc differs"):  # a missing HELP is its own value
+        tf.write(tmp_path, "job.prom", 'job_rc{phase="top"} 0\n')
+    tf.write(tmp_path, "job.prom", NEW_RUN, check=False)  # the caller may still opt out
+
+
+def test_write_passes_a_rewrite_and_a_consistent_family_split(tmp_path: Path) -> None:
+    tf.write(tmp_path, "job.prom", NEW_RUN)
+    tf.write(tmp_path, "job.prom", NEW_RUN.replace("} 0", "} 2"))  # the same file, rewritten
+    split = NEW_RUN.replace('"seed"', '"top"')  # same HELP and TYPE, its own series
+    tf.write(tmp_path, "job_top.prom", split)
+    tf.write(tmp_path, "unrelated.prom", "app_other 1\n")
+    assert sorted(q.name for q in tmp_path.iterdir()) == ["job.prom", "job_top.prom", "unrelated.prom"]
+
+
+def test_write_fails_closed_when_the_directory_cannot_be_listed(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError):
+        tf.write(tmp_path / "missing", "job.prom", NEW_RUN)
+    (tmp_path / "dir.prom").mkdir()  # IsADirectoryError on POSIX, PermissionError on Windows
+    with pytest.raises((IsADirectoryError, PermissionError)):
+        tf.write(tmp_path, "job.prom", NEW_RUN)
+    assert not (tmp_path / "job.prom").exists()
 
 
 def test_default_fetch_reads_the_exporter_over_http(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -199,3 +242,94 @@ def test_default_fetch_reads_the_exporter_over_http(monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr("urllib.request.urlopen", urlopen)
     assert tf._fetch("http://exporter.invalid/metrics") == "app_a 1\n\ufffd"
     assert seen == [("http://exporter.invalid/metrics", 5)]
+
+
+def test_a_sibling_removed_mid_scan_is_skipped_not_raised(tmp_path: Path) -> None:
+    (tmp_path / "a.prom").write_text(OLD_RUN)
+    (tmp_path / "b.prom").write_text(OLD_RUN)
+    scan = tf._others(tmp_path, "x.prom")
+    assert next(scan)[0] == "a.prom"  # the listing is taken; b.prom goes before its read
+    (tmp_path / "b.prom").unlink()
+    assert list(scan) == []
+
+
+def test_put_refuses_a_sibling_that_appears_after_its_clash_scan(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "push_old.prom").write_text(GOOD.replace("# HELP push_x x", "# HELP push_x other"))
+    monkeypatch.setattr(tf, "_clash", lambda *_a: None)  # the sibling lands between scan and write
+    got = _put(tmp_path, "push_a.prom", GOOD, _judge(tmp_path))
+    assert got.rc == 1 and "HELP for push_x differs" in got.message, got.message
+    assert not (tmp_path / "push_a.prom").exists()
+
+
+def test_a_split_family_changes_its_help_with_peers_and_deadlocks_without(tmp_path: Path) -> None:
+    v1 = '# HELP job_up up v1\n# TYPE job_up gauge\njob_up{i="%s"} 1\n'
+    tf.write(tmp_path, "job_a.prom", v1 % "a")
+    tf.write(tmp_path, "job_b.prom", v1 % "b")
+    v2 = v1.replace("up v1", "up v2")
+    with pytest.raises(ValueError, match=r"HELP for job_up differs from job_b\.prom"):
+        tf.write(tmp_path, "job_a.prom", v2 % "a")  # undeclared: each writer refused against the other
+    tf.write(tmp_path, "job_a.prom", v2 % "a", peers=["job_*.prom"])  # declared: a peer may lag
+    tf.write(tmp_path, "job_b.prom", v2 % "b", peers=["job_*.prom"])
+    tf.write(tmp_path, "job_b.prom", v2 % "b")  # converged: strict passes again
+    with pytest.raises(ValueError, match=r"1 series also in job_a\.prom"):  # peers never excuse a series
+        tf.write(tmp_path, "job_b.prom", v1 % "a", peers=["job_*.prom"])
+
+
+@pytest.mark.parametrize(
+    ("why", "mine", "theirs"),
+    [
+        ("an empty HELP is no HELP", '# HELP m \nm{s="a"} 1\n', 'm{s="b"} 1\n'),
+        ("HELP is unescaped", '# HELP m say \\"hi\\"\nm{s="a"} 1\n', '# HELP m say "hi"\nm{s="b"} 1\n'),
+        ("a declared family with no samples is dropped", "# HELP m one\n# TYPE m gauge\nn 1\n", "# HELP m two\nm 1\n"),
+        (
+            "_total does not fold",
+            '# HELP req a\n# TYPE req counter\nreq_total{s="a"} 1\n',
+            '# HELP req b\n# TYPE req counter\nreq_total{s="b"} 1\n',
+        ),
+        ("a malformed sibling is dropped whole", "m 1\n", "# HELP m other\nm 1 17\n"),
+    ],
+)
+def test_write_passes_what_the_collector_merges_cleanly(tmp_path: Path, why: str, mine: str, theirs: str) -> None:
+    (tmp_path / "theirs.prom").write_text(theirs)
+    tf.write(tmp_path, "mine.prom", mine)
+
+
+@pytest.mark.parametrize(
+    ("why", "mine", "theirs", "match"),
+    [
+        ("trailing blanks are HELP text", '# HELP m desc \nm{s="a"} 1\n', '# HELP m desc\nm{s="b"} 1\n', "HELP for m"),
+        (
+            "a counter named like an untyped _total",
+            '# TYPE req counter\nreq_total{a="1"} 1\n',
+            '# TYPE req_total counter\nreq_total{a="2"} 1\n',
+            "TYPE for req_total is untyped here, counter",
+        ),
+        (
+            "a gauge on a summary's suffix",
+            "# TYPE foo summary\nfoo_count 1\nfoo_sum 2\n",
+            'foo_count{x="1"} 3\n',
+            "foo_count is a summary/histogram suffix",
+        ),
+        (
+            "a summary over a gauge's name",
+            'foo_count{x="1"} 3\n',
+            "# TYPE foo summary\nfoo_count 1\nfoo_sum 2\n",
+            "foo_count is a summary/histogram suffix",
+        ),
+    ],
+)
+def test_write_refuses_what_the_collector_drops(tmp_path: Path, why: str, mine: str, theirs: str, match: str) -> None:
+    (tmp_path / "theirs.prom").write_text(theirs)
+    with pytest.raises(ValueError, match=match):
+        tf.write(tmp_path, "mine.prom", mine)
+
+
+def test_a_dangling_symlink_sibling_fails_closed(tmp_path: Path) -> None:
+    try:
+        (tmp_path / "gone.prom").symlink_to(tmp_path / "nowhere.prom")
+    except OSError:
+        pytest.skip("symlinks need privilege here")
+    with pytest.raises(FileNotFoundError):
+        tf.write(tmp_path, "job.prom", NEW_RUN)

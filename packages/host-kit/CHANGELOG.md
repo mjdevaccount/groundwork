@@ -6,6 +6,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.3.0]
+
+### Changed
+
+- `textfile.py` (platform-kit 0.42.0's `textfile`, byte for byte): `textfile.write` reads the other `*.prom` files in its directory before it writes, and refuses
+  (ValueError, nothing written) text the collector's merge would drop: a family whose HELP or TYPE
+  disagrees with another file's, a series another file already carries, or a name a
+  summary/histogram's `_sum`/`_count`/`_bucket` claims across files. Two explicit HELP texts that
+  differ set `node_textfile_scrape_error` ("inconsistent metric help text"); the rest are dropped at
+  gather with only a log line, so nothing else would say so. A writer whose new version renamed its
+  file and left the old one behind broke a scrape this way. The rules follow expfmt: a missing HELP
+  is its own value, an empty one is none, HELP keeps trailing blanks and is unescaped; only a
+  summary/histogram folds its suffixes (`_total` never folds); a family with no samples, and a
+  sibling the collector drops whole, merge nothing. `check=False` still opts out.
+- `write(..., peers=[globs])`: a family split across files (one per instance) whose HELP or TYPE
+  changes names its peer files, which may then lag the change. Without it every writer is refused
+  against the others' old text and none can move first. Series and suffix claims still count.
+- Fails closed: a directory that cannot be listed, or a sibling `*.prom` that cannot be read
+  (a dangling symlink included), is an `OSError` from `write` and a new `put` rc 2 (could not look,
+  nothing proven), never a silent pass. `put`'s family-clash scan used to skip an unreadable
+  neighbour. Only a file removed mid-scan is skipped.
+
 ## [0.2.0]
 
 ### Added
