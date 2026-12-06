@@ -70,9 +70,15 @@ def pr(
     }
 
 
-def repo(*prs: Mapping[str, Any], total: int | None = None, **extra: Any) -> dict[str, Any]:
-    """A `repository` node with these open PRs (`total` above their count = a truncated list)."""
-    return {"pullRequests": {"totalCount": len(prs) if total is None else total, "nodes": list(prs)}, **extra}
+def repo(*prs: Mapping[str, Any], total: int | None = None, after: str | None = None, **extra: Any) -> dict[str, Any]:
+    """A `repository` node with these open PRs (`total` above their count = a truncated list).
+
+    `after` is the page's end cursor: a page that names one has a next page.
+    """
+    prs_node: dict[str, Any] = {"totalCount": len(prs) if total is None else total, "nodes": list(prs)}
+    if after is not None:
+        prs_node["pageInfo"] = {"hasNextPage": True, "endCursor": after}
+    return {"pullRequests": prs_node, **extra}
 
 
 class Script:

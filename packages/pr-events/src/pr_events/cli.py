@@ -1,11 +1,15 @@
 """`pr-events`: watch repositories' open pull requests, one stdout line per event, each said once.
 
     pr-events --repos owner/a,owner/b [--interval 90] [--once] [--queue-repos owner/a]
-              [--updater pr-autoupdate.yml ...] [--flag-label queued ...]
+              [--updater pr-autoupdate.yml ...] [--flag-label queued ...] [--page 50]
 
-Lines are `engine.Event`s (`RED owner/a#12 @1a2b3c4d BLOCKED fail=unit`). Exit 0 after `--once` or
-an interrupt; exit 2 on a usage error or a crash, and a crash first prints `BLIND pr-events crashed:
-<type>: <words>` on stdout, where the watch's reader is looking: a crashed watcher never goes quiet.
+Lines are `engine.Event`s (`RED owner/a#12 @1a2b3c4d BLOCKED fail=unit`), written so that no check
+name can stop the watch (a character the console cannot encode is escaped, never an error).
+
+Exit codes: 0 after an interrupt, or after a `--once` pass that read every repository in full; 2 on
+a usage error, a crash, or a `--once` pass that left a repository BLIND (it did not finish looking).
+A crash first prints `BLIND pr-events crashed: <type>: <words>` on stdout, where the watch's reader is
+looking: a crashed watcher never goes quiet.
 """
 
 from __future__ import annotations
@@ -15,7 +19,7 @@ import sys
 import time
 from typing import TYPE_CHECKING
 
-from pr_events import engine, gh
+from pr_events import engine, gh, query
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -46,7 +50,15 @@ def _parser() -> argparse.ArgumentParser:
         help="a workflow file that updates PR branches when on the default branch (default pr-autoupdate.yml)",
     )
     ap.add_argument("--flag-label", action="append", default=[], help="a label named in an event's detail")
+    ap.add_argument("--page", type=int, default=query.PR_PAGE, help=f"open PRs per read (default {query.PR_PAGE})")
     return ap
+
+
+def _escaping_stdout() -> None:
+    """A check name the console's encoding cannot spell (cp1252 and an emoji) is escaped, not fatal."""
+    reconfigure = getattr(sys.stdout, "reconfigure", None)
+    if callable(reconfigure):
+        reconfigure(errors="backslashreplace")
 
 
 def main(
@@ -69,24 +81,31 @@ def main(
         a = _parser().parse_args(argv)
     except SystemExit as e:
         return EXIT_OK if e.code == 0 else EXIT_BLIND
-    queue = set(_slugs(a.queue_repos))
+    repos = _slugs(a.repos)
+    # GitHub slugs are case-insensitive; a queue slug the watch does not read is a typo, refused
+    queue = {s.lower() for s in _slugs(a.queue_repos)}
+    unknown = sorted(queue - {r.lower() for r in repos})
     try:
+        if unknown:
+            raise ValueError(f"--queue-repos names a repository --repos does not: {', '.join(unknown)}")
         watch = engine.Watch(
-            _slugs(a.repos),
+            repos,
             read,
-            lambda slug: slug in queue,
+            lambda slug: slug.lower() in queue,
             updaters=a.updater if a.updater is not None else ("pr-autoupdate.yml",),
             flag_labels=a.flag_label,
+            page=a.page,
         )
     except ValueError as e:
         print(f"pr-events: {e}", file=sys.stderr)
         return EXIT_BLIND
+    _escaping_stdout()
     try:
         while True:
             for event in watch.tick():
                 print(event, flush=True)
             if a.once:
-                return EXIT_OK
+                return EXIT_BLIND if watch.blind else EXIT_OK
             sleep(a.interval)
     except KeyboardInterrupt:
         return EXIT_OK

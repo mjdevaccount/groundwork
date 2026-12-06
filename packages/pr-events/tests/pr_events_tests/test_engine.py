@@ -131,15 +131,15 @@ def test_mutant_machinery_as_red(monkeypatch: pytest.MonkeyPatch) -> None:
     assert not guard_machinery(ticks())
 
 
-class _Forgetful(set[tuple[str, int, str, str]]):
-    def __contains__(self, key: object) -> bool:
-        return False
+class _Forgetful(dict[tuple[str, int], tuple[str, set[str]]]):
+    def get(self, key: object, default: Any = None) -> Any:
+        return default
 
 
 def test_mutant_no_dedup() -> None:
     def watch(script: Script) -> Watch:
         w = _watch(script)
-        w.seen = _Forgetful()
+        w.said = _Forgetful()
         return w
 
     assert not guard_dedup(ticks(watch))
@@ -232,7 +232,7 @@ def test_gone_forgets_the_pr_so_a_reopen_is_said_again() -> None:
     assert [e.kind for e in w.tick()] == ["RED"]
     assert [e.kind for e in w.tick()] == ["GONE"]
     assert [e.kind for e in w.tick()] == ["RED"]
-    assert len(w.seen) == 1
+    assert list(w.said) == [("o/p", 1)]
 
 
 def test_a_reader_answering_no_repository_is_blind() -> None:
@@ -261,4 +261,76 @@ def test_event_strings() -> None:
     assert str(Event("BLIND", "r", detail="why")) == "BLIND r: why"
     assert str(Event("GONE", "r", 3)) == "GONE r#3"
     assert str(Event("CONFLICT", "r", 3, "abc", "")) == "CONFLICT r#3 @abc"
-    assert engine.__all__ == ["Event", "Kind", "Reader", "Watch", "events"]
+    assert engine.__all__ == ["MAX_PAGES", "Event", "Kind", "Reader", "Watch", "events"]
+
+
+# -- paging and memory --------------------------------------------------------------------------------
+
+
+def test_the_read_follows_the_cursor_and_gone_compares_every_page() -> None:
+    script = Script(
+        {
+            "o/p": [
+                repo(pr(1, "11111111"), total=3, after="c1"),
+                repo(pr(2, "22222222"), total=3, after="c2"),
+                repo(pr(3, "33333333", fails=["u"]), total=3),
+                repo(pr(1, "11111111"), total=2, after="c1"),
+                repo(pr(3, "33333333", fails=["u"]), total=2),
+            ]
+        }
+    )
+    w = Watch(["o/p"], script, lambda s: False, page=1)
+    assert [str(e) for e in w.tick()] == ["RED o/p#3 @33333333 BLOCKED fail=u"]
+    assert [c.get("after") for c in script.calls] == [None, "c1", "c2"]
+    assert [str(e) for e in w.tick()] == ["GONE o/p#2"]
+    assert "first:1," in w.query
+
+
+def test_one_failed_page_fails_the_read_and_carries_the_prs() -> None:
+    script = Script(
+        {
+            "o/p": [
+                repo(pr(1, "11111111"), pr(2, "22222222")),
+                repo(pr(1, "11111111"), total=2, after="c1"),
+                "HTTP 502",
+            ]
+        }
+    )
+    w = Watch(["o/p"], script, lambda s: False)
+    assert w.tick() == []
+    assert [str(e) for e in w.tick()] == ["BLIND o/p: HTTP 502"]  # never half a list, never GONE o/p#2
+    assert w.blind == {"o/p"}
+    assert w.open["o/p"] == {1, 2}
+
+
+def test_pages_past_max_pages_are_a_truncated_read() -> None:
+    script = Script(
+        {"o/p": [repo(pr(1, "11111111"), total=3, after="c1"), repo(pr(2, "22222222"), total=3, after="c2")]}
+    )
+    w = Watch(["o/p"], script, lambda s: False, max_pages=2)
+    assert [str(e) for e in w.tick()] == ["BLIND o/p: open PR list truncated: 2 of 3 read"]
+    assert len(script.calls) == 2
+
+
+def test_a_next_page_with_no_cursor_ends_the_read() -> None:
+    node = repo(pr(1, "11111111"))
+    node["pullRequests"]["pageInfo"] = {"hasNextPage": True, "endCursor": None}
+    script = Script({"o/p": [node]})
+    w = Watch(["o/p"], script, lambda s: False)
+    assert w.tick() == []
+    assert len(script.calls) == 1
+    assert w.blind == set()
+
+
+def test_the_memory_is_one_entry_per_open_pr() -> None:
+    heads = [repo(pr(1, sha * 8, fails=["u"])) for sha in "abcdef"]
+    w = Watch(["o/p"], Script({"o/p": heads}), lambda s: False)
+    for _ in heads:
+        assert [e.kind for e in w.tick()] == ["RED"]  # each push is a new head, said again
+    assert w.said == {("o/p", 1): ("f" * 8, {"RED"})}
+
+
+@pytest.mark.parametrize(("page", "max_pages", "match"), [(50, 0, "max_pages"), (0, 1, "page"), (101, 1, "page")])
+def test_bad_paging_is_refused(page: int, max_pages: int, match: str) -> None:
+    with pytest.raises(ValueError, match=match):
+        Watch(["o/p"], Script({}), lambda s: False, page=page, max_pages=max_pages)
