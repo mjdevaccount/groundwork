@@ -288,7 +288,12 @@ def test_a_split_family_changes_its_help_with_peers_and_deadlocks_without(tmp_pa
             '# HELP req a\n# TYPE req counter\nreq_total{s="a"} 1\n',
             '# HELP req b\n# TYPE req counter\nreq_total{s="b"} 1\n',
         ),
-        ("a malformed sibling is dropped whole", "m 1\n", "# HELP m other\nm 1 17\n"),
+        (
+            "an uppercase TYPE in a sibling is still gauge",
+            '# TYPE m gauge\nm{s="a"} 1\n',
+            '# TYPE m GAUGE\nm{s="b"} 1\n',
+        ),
+        ("a gauge does not fold its _count", "# TYPE foo gauge\nfoo 1\n", 'foo_count{x="1"} 3\n'),
     ],
 )
 def test_write_passes_what_the_collector_merges_cleanly(tmp_path: Path, why: str, mine: str, theirs: str) -> None:
@@ -305,6 +310,12 @@ def test_write_passes_what_the_collector_merges_cleanly(tmp_path: Path, why: str
             '# TYPE req counter\nreq_total{a="1"} 1\n',
             '# TYPE req_total counter\nreq_total{a="2"} 1\n',
             "TYPE for req_total is untyped here, counter",
+        ),
+        (
+            "a sibling malformed() rejects still merges",
+            '# TYPE x counter\nx{i="a"} 1\n',
+            '# HELP x h\n# TYPE x GAUGE\nx{i="a"} 1\n',
+            "TYPE for x is counter here, gauge",
         ),
         (
             "a gauge on a summary's suffix",
@@ -333,3 +344,11 @@ def test_a_dangling_symlink_sibling_fails_closed(tmp_path: Path) -> None:
         pytest.skip("symlinks need privilege here")
     with pytest.raises(FileNotFoundError):
         tf.write(tmp_path, "job.prom", NEW_RUN)
+
+
+def test_peers_never_excuse_a_suffix_claim_and_refuse_a_bare_string(tmp_path: Path) -> None:
+    (tmp_path / "job_b.prom").write_text("# TYPE foo summary\nfoo_count 1\nfoo_sum 2\n")
+    with pytest.raises(ValueError, match="foo_count is a summary/histogram suffix"):
+        tf.write(tmp_path, "job_a.prom", 'foo_count{x="1"} 3\n', peers=["job_*.prom"])
+    with pytest.raises(TypeError, match="not one string"):
+        tf.write(tmp_path, "job_a.prom", '# TYPE x gauge\nx{i="a"} 1\n', peers="job_*.prom")
