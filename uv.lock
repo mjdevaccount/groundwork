@@ -30,6 +30,7 @@ members = [
     "mcp-catalog",
     "pack-contracts",
     "platform-kit",
+    "pr-events",
     "primitives-kit",
     "serve-profiles",
 ]
@@ -51,6 +52,7 @@ dev = [
     { name = "packaging", specifier = ">=24" },
     { name = "pgmq", specifier = ">=1.1.5" },
     { name = "platform-kit", extras = ["alertmanager", "auth", "config", "daemon", "dlt", "http", "otel", "packs", "plugins", "service", "sql", "windmill"], editable = "packages/platform-kit" },
+    { name = "pr-events", editable = "packages/pr-events" },
     { name = "primitives-kit", editable = "packages/primitives-kit" },
     { name = "pytest", specifier = ">=9.2" },
     { name = "pytest-asyncio", specifier = ">=1.4" },
@@ -71,6 +73,7 @@ lint = [
     { name = "mcp-catalog", editable = "packages/mcp-catalog" },
     { name = "pack-contracts", editable = "packages/pack-contracts" },
     { name = "platform-kit", extras = ["alertmanager", "auth", "config", "daemon", "dlt", "http", "otel", "packs", "plugins", "service", "sql", "windmill"], editable = "packages/platform-kit" },
+    { name = "pr-events", editable = "packages/pr-events" },
     { name = "primitives-kit", editable = "packages/primitives-kit" },
     { name = "ruff", specifier = ">=0.14" },
     { name = "serve-profiles", editable = "packages/serve-profiles" },
@@ -97,6 +100,7 @@ types = [
     { name = "pack-contracts", editable = "packages/pack-contracts" },
     { name = "packaging", specifier = ">=24" },
     { name = "platform-kit", extras = ["alertmanager", "auth", "config", "daemon", "dlt", "http", "otel", "packs", "plugins", "service", "sql", "windmill"], editable = "packages/platform-kit" },
+    { name = "pr-events", editable = "packages/pr-events" },
     { name = "primitives-kit", editable = "packages/primitives-kit" },
     { name = "pyright", extras = ["nodejs"], specifier = ">=1.1.414" },
     { name = "pytest", specifier = ">=9.2" },
@@ -4480,6 +4484,11 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/98/b0/46ba9b0a91334c88d4e5d5108daccaeda1e77726ca11f31357191d7aae69/polars_runtime_32-2.2.0-cp311-abi3-win_amd64.whl", hash = "sha256:3f2d5e0a7d9e03aef11d382b36dc94246ab481b183ec3607a5d92c587f58dacf", size = 51306423, upload-time = "2026-11-24T18:16:18.099Z" },
     { url = "https://files.pythonhosted.org/packages/87/41/67a04da817ce2cfe3cda95c7c3b8b654f01e80bb345905238bff85a6bce9/polars_runtime_32-2.2.0-cp311-abi3-win_arm64.whl", hash = "sha256:4f8ec9b7d419ffbba06226aa127444a8a2e9c9c9aeb6a5fb6d1a00c4f19744fe", size = 45845426, upload-time = "2026-11-24T18:16:57.896Z" },
 ]
+
+[[package]]
+name = "pr-events"
+version = "0.1.0"
+source = { editable = "packages/pr-events" }
 
 [[package]]
 name = "prettytable"

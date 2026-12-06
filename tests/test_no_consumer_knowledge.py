@@ -120,6 +120,7 @@ def test_no_file_names_a_consumer() -> None:
         "mcp-catalog",
         "host-kit",
         "serve-profiles",
+        "pr-events",
     }
     assert expected <= set(packages), packages
     hits: set[str] = set()
