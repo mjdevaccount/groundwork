@@ -49,6 +49,7 @@ __all__ = [
     "queue_pending",
     "seed",
     "summary",
+    "ts",
 ]
 
 #: `(repository label, PR node) -> (verdict, detail)`: why a still PR sits. The verdict is the dedup key.
@@ -58,7 +59,8 @@ BATCH_HEADS = ("mergify/merge-queue/",)
 _NUM = re.compile(r"#(\d+)\b")
 
 
-def _ts(text: object) -> datetime | None:
+def ts(text: object) -> datetime | None:
+    """A GitHub timestamp (`2026-01-10T12:00:00Z`) as an aware datetime; `None` when absent or zoneless."""
     try:
         t = datetime.fromisoformat(str(text or "").replace("Z", "+00:00"))
     except ValueError:
@@ -106,12 +108,12 @@ def seed(pr: Mapping[str, Any], *, bot: bool) -> datetime | None:
         The newest of its creation, and for a person's PR its head commit's date and every check's
         completion (a check run's `completedAt`, a status's `createdAt`).
     """
-    times = [_ts(pr.get("createdAt"))]
+    times = [ts(pr.get("createdAt"))]
     if not bot:
         commit = head(pr)
-        times.append(_ts(commit.get("committedDate")))
+        times.append(ts(commit.get("committedDate")))
         ctx = dict_(dict_(commit.get("statusCheckRollup")).get("contexts"))
-        times += [_ts(n.get("completedAt") or n.get("createdAt")) for n in nodes(ctx)]
+        times += [ts(n.get("completedAt") or n.get("createdAt")) for n in nodes(ctx)]
     dated = [t for t in times if t is not None]
     return max(dated) if dated else None
 
@@ -182,6 +184,9 @@ class Stale:
         bots: author logins whose own pushes are not progress (`renovate`, `dependabot`).
         batch_heads: head-branch prefixes of a merge queue's batch PRs.
         verdict: why it sits (`summary` when `None`).
+        urgent: verdicts said at FIRST sight, not after `after`: the ones that only a person clears
+            (a held bot update, a green PR nothing will land). Said once per (PR, verdict), again
+            after `restate`.
     """
 
     after: timedelta = timedelta(minutes=60)
@@ -189,12 +194,14 @@ class Stale:
     bots: frozenset[str] = field(default_factory=frozenset)
     batch_heads: tuple[str, ...] = BATCH_HEADS
     verdict: Verdict | None = None
+    urgent: frozenset[str] = field(default_factory=frozenset)
 
     def __post_init__(self) -> None:
         if self.after <= timedelta(0) or self.restate <= timedelta(0):
             raise ValueError(f"after and restate must be positive: {self.after}, {self.restate}")
         object.__setattr__(self, "bots", _bots(self.bots))
         object.__setattr__(self, "batch_heads", tuple(self.batch_heads))
+        object.__setattr__(self, "urgent", frozenset(self.urgent))
 
     def is_bot(self, pr: Mapping[str, Any]) -> bool:
         """The PR's author is one of `bots`."""

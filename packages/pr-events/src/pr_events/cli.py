@@ -1,16 +1,18 @@
 """`pr-events`: watch repositories' open pull requests, one stdout line per event, each said once.
 
-    pr-events (--repos owner/a,owner/b | --search "is:open is:pr user:owner") [--interval 90] [--once]
+    pr-events (--repos owner/a,owner/b | --search "is:open is:pr user:owner") [--interval 90] [--once | --board]
               [--queue-repos owner/a ...] [--updater pr-autoupdate.yml ...] [--flag-label queued ...]
-              [--page 50] [--stale-after 60] [--restate 4] [--bot renovate ...] [--no-stale]
+              [--page 50] [--stale-after 60] [--restate 4] [--bot renovate ...] [--urgent VERDICT ...]
+              [--no-stale]
 
 `--search` is ONE read per tick for every repository the search matches; `--repos` reads each
 repository on its own. Lines are `engine.Event`s (`RED owner/a#12 @1a2b3c4d BLOCKED fail=unit`),
 written so that no check name can stop the watch (a character the console cannot encode is escaped,
 never an error). What the reads cost (`engine.Watch.usage`) goes to stderr after the first pass and
-then once an hour.
+then once an hour. `--board` reads once and prints every open PR, one `engine.Row` each
+(`owner/a#12 GREEN age 2.0h moved 45m ago ci SUCCESS: ...`), instead of the events.
 
-Exit codes: 0 after an interrupt, or after a `--once` pass that read every repository in full; 2 on
+Exit codes: 0 after an interrupt, or after a `--once` or `--board` pass that read every repository in full; 2 on
 a usage error, a crash, or a `--once` pass that left a repository BLIND (it did not finish looking).
 A crash first prints `BLIND pr-events crashed: <type>: <words>` on stdout, where the watch's reader is
 looking: a crashed watcher never goes quiet.
@@ -62,6 +64,8 @@ def _parser() -> argparse.ArgumentParser:
     ap.add_argument("--stale-after", type=float, default=60.0, help="minutes still before STALE (default 60)")
     ap.add_argument("--restate", type=float, default=4.0, help="hours before a STALE PR is said again (default 4)")
     ap.add_argument("--bot", action="append", default=[], help="an author whose own pushes are not progress")
+    ap.add_argument("--urgent", action="append", default=[], help="a verdict STALE says at first sight")
+    ap.add_argument("--board", action="store_true", help="one read: every open PR, one line each, then exit")
     ap.add_argument("--no-stale", action="store_true", help="never say STALE")
     return ap
 
@@ -71,6 +75,17 @@ def _escaping_stdout() -> None:
     reconfigure = getattr(sys.stdout, "reconfigure", None)
     if callable(reconfigure):
         reconfigure(errors="backslashreplace")
+
+
+def _board(watch: engine.Watch) -> int:
+    """One read, then every open PR (and any BLIND) on stdout."""
+    for event in watch.tick():
+        if event.kind == "BLIND":
+            print(event, flush=True)
+    for row in watch.board():
+        print(row, flush=True)
+    print(f"pr-events usage: {watch.usage()}", file=sys.stderr, flush=True)
+    return EXIT_BLIND if watch.blind else EXIT_OK
 
 
 def main(
@@ -105,7 +120,7 @@ def main(
         rules = None
         if not a.no_stale:
             after, again = timedelta(minutes=a.stale_after), timedelta(hours=a.restate)
-            rules = stale.Stale(after=after, restate=again, bots=frozenset(a.bot))
+            rules = stale.Stale(after=after, restate=again, bots=frozenset(a.bot), urgent=frozenset(a.urgent))
         watch = engine.Watch(
             repos,
             read,
@@ -122,6 +137,8 @@ def main(
     _escaping_stdout()
     said_usage = -USAGE_EVERY
     try:
+        if a.board:
+            return _board(watch)
         while True:
             for event in watch.tick():
                 print(event, flush=True)

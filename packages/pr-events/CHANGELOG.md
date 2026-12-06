@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.3.0]
+
+### Added
+
+- `Stale.urgent`: verdicts STALE says at FIRST sight instead of after `Stale.after` -- the ones only
+  a person clears (a held bot update, a green PR nothing will land). Once per (PR, verdict), again
+  after `restate`; a PR whose verdict turns ordinary is dropped until it sits. `--urgent VERDICT`.
+- `Watch.board()` and `engine.Row`: every open PR the last read saw, one row each -- verdict, age,
+  time since it last moved (the STALE clock, seeded from the answer's own dates: no stored state)
+  and the head's check rollup. Drafts are DRAFT, a merge queue's batch PRs BATCH. `--board` reads
+  once, prints the board (and any BLIND), and exits.
+- `stale.ts`: the timestamp parser, public for callers dating a node the same way.
+
 ## [0.2.0]
 
 ### Added
