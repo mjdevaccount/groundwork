@@ -95,7 +95,7 @@ jobs:
         with:
           download-from-astral-mirror: false
           # renovate: datasource=github-releases depName=astral-sh/uv
-          version: "0.13.13"   # exact = no manifest fetch; a tool-cache hit = no network
+          version: "0.13.14"   # exact = no manifest fetch; a tool-cache hit = no network
           enable-cache: false # the selector is the standard library: nothing to cache
       - name: select
         id: select
@@ -134,7 +134,7 @@ jobs:
         with:
           download-from-astral-mirror: false
           # renovate: datasource=github-releases depName=astral-sh/uv
-          version: "0.13.13"   # exact = no manifest fetch; a tool-cache hit = no network
+          version: "0.13.14"   # exact = no manifest fetch; a tool-cache hit = no network
       - run: uv sync --frozen --group lint
       - name: ruff check
         run: uv run --no-sync ruff check --output-format=github .
@@ -165,7 +165,7 @@ jobs:
         with:
           download-from-astral-mirror: false
           # renovate: datasource=github-releases depName=astral-sh/uv
-          version: "0.13.13"   # exact = no manifest fetch; a tool-cache hit = no network
+          version: "0.13.14"   # exact = no manifest fetch; a tool-cache hit = no network
       - run: uv sync --frozen --group types
       - name: mypy --strict
         # the root conftest.py alone: its module name is also a package's tests/conftest.py
@@ -234,7 +234,7 @@ jobs:
         with:
           download-from-astral-mirror: false
           # renovate: datasource=github-releases depName=astral-sh/uv
-          version: "0.13.13"   # exact = no manifest fetch; a tool-cache hit = no network
+          version: "0.13.14"   # exact = no manifest fetch; a tool-cache hit = no network
           python-version: ${{ matrix.python }}
       - run: uv sync --frozen
       - name: pytest
@@ -310,7 +310,7 @@ jobs:
         with:
           download-from-astral-mirror: false
           # renovate: datasource=github-releases depName=astral-sh/uv
-          version: "0.13.13"   # exact = no manifest fetch; a tool-cache hit = no network
+          version: "0.13.14"   # exact = no manifest fetch; a tool-cache hit = no network
           python-version: "3.12"
       - run: uv venv
       - name: install at the lowest bounds
@@ -363,7 +363,7 @@ jobs:
         with:
           download-from-astral-mirror: false
           # renovate: datasource=github-releases depName=astral-sh/uv
-          version: "0.13.13"   # exact = no manifest fetch; a tool-cache hit = no network
+          version: "0.13.14"   # exact = no manifest fetch; a tool-cache hit = no network
           python-version: "3.11"
       - run: uv venv
       - name: install platform-kit on 3.11
@@ -394,7 +394,7 @@ jobs:
         with:
           download-from-astral-mirror: false
           # renovate: datasource=github-releases depName=astral-sh/uv
-          version: "0.13.13"   # exact = no manifest fetch; a tool-cache hit = no network
+          version: "0.13.14"   # exact = no manifest fetch; a tool-cache hit = no network
       - run: uv build --all-packages --no-sources
       - name: twine check
         run: uv run --frozen --only-group lint twine check --strict dist/*
@@ -436,7 +436,7 @@ jobs:
         with:
           download-from-astral-mirror: false
           # renovate: datasource=github-releases depName=astral-sh/uv
-          version: "0.13.13"   # exact = no manifest fetch; a tool-cache hit = no network
+          version: "0.13.14"   # exact = no manifest fetch; a tool-cache hit = no network
       - run: uv sync --frozen --only-group serve-profiles-ci
       - name: pytest
         run: uv run --no-sync pytest -q -p no:cacheprovider packages/serve-profiles/tests
@@ -472,7 +472,7 @@ jobs:
         with:
           download-from-astral-mirror: false
           # renovate: datasource=github-releases depName=astral-sh/uv
-          version: "0.13.13"   # exact = no manifest fetch; a tool-cache hit = no network
+          version: "0.13.14"   # exact = no manifest fetch; a tool-cache hit = no network
       - run: uv sync --frozen --only-group serve-profiles-ci
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
