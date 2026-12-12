@@ -73,5 +73,5 @@ def consistent_upstream() -> FakeUpstream:
         asset("llama-b12977-bin-win-cuda-12.4-x64.zip"),
         prerelease=True,
     )
-    up.add("mostlygeek/llama-swap", "v278", asset("llama-swap_278_linux_amd64.tar.gz"))
+    up.add("mostlygeek/llama-swap", "v280", asset("llama-swap_280_linux_amd64.tar.gz"))
     return up

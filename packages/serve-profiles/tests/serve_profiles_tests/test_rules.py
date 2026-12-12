@@ -151,10 +151,10 @@ def test_check_pins_a_release_with_no_tag_asset_and_a_build_with_no_release() ->
 
 def test_check_pins_the_llama_swap_pin() -> None:
     up = consistent_upstream()
-    del up.releases[("mostlygeek/llama-swap", "v278")]
-    assert rules.check_pins(profile(), up) == ["llama_swap=v278 is not a release of mostlygeek/llama-swap"]
-    up.add("mostlygeek/llama-swap", "v278", asset("x"), prerelease=True)
-    assert rules.check_pins(profile(), up) == ["llama_swap=v278 is a PRERELEASE upstream"]
+    del up.releases[("mostlygeek/llama-swap", "v280")]
+    assert rules.check_pins(profile(), up) == ["llama_swap=v280 is not a release of mostlygeek/llama-swap"]
+    up.add("mostlygeek/llama-swap", "v280", asset("x"), prerelease=True)
+    assert rules.check_pins(profile(), up) == ["llama_swap=v280 is a PRERELEASE upstream"]
 
 
 def test_check_pins_could_not_look() -> None:
@@ -194,8 +194,8 @@ def test_the_bundled_tuple_is_unproven() -> None:
 
 def test_a_row_on_the_exact_tuple_proves_it_and_a_partial_one_does_not() -> None:
     d = data()
-    d["evidence"][0]["measured_on"] = {"llama_cpp_build": "b12977", "cuda": "13.5", "llama_swap": "v278"}
+    d["evidence"][0]["measured_on"] = {"llama_cpp_build": "b12977", "cuda": "13.5", "llama_swap": "v280"}
     verdict = rules.proof(profile(d))
     assert verdict.status == "proven" and [e.id for e in verdict.rows] == ["spec-draft-n-max"]
-    d["evidence"][0]["measured_on"] = {"llama_cpp_build": "b12977", "llama_swap": "v278"}  # CUDA not recorded
+    d["evidence"][0]["measured_on"] = {"llama_cpp_build": "b12977", "llama_swap": "v280"}  # CUDA not recorded
     assert rules.proof(profile(d)).status == "unproven"

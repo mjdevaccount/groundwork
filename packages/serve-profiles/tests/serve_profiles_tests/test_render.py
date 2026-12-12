@@ -84,7 +84,7 @@ def test_no_logs_dir_writes_no_log_file() -> None:
 
 def test_the_status_line_says_proven_when_a_row_matches() -> None:
     d = data()
-    d["evidence"][0]["measured_on"] = {"llama_cpp_build": "b12977", "cuda": "13.5", "llama_swap": "v278"}
+    d["evidence"][0]["measured_on"] = {"llama_cpp_build": "b12977", "cuda": "13.5", "llama_swap": "v280"}
     assert "# Status: PROVEN by spec-draft-n-max." in render.llama_swap(profile(d), HOST)
     assert "# Status: UNPROVEN" in render.llama_swap(profile(), HOST)
 
