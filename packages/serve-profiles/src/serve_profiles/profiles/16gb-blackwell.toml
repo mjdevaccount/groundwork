@@ -24,7 +24,7 @@ llama_cpp_build = "b12977"
 # The build carries native sm_120 code (no PTX JIT). b12170 moved the CUDA 13 builds to 13.5.
 cuda = "13.5"
 # v1.1.0 is passed, not skipped: see known_bad `llama-cpp-v1.1.0-mtp` (fixed in v1.1.1).
-llama_swap = "v278"
+llama_swap = "v280"
 # CUDA 13.x runs on an R610 driver by CUDA minor-version compatibility; no floor was measured.
 driver_seen = "610.88"
 

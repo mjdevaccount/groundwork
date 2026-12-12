@@ -171,9 +171,9 @@ def _upstream_with_builds(tmp_path: Path) -> FakeUpstream:
     sw_lin = _tgz(src / "sl.tgz", {"llama-swap": b"x"})
     up.add(
         "mostlygeek/llama-swap",
-        "v278",
-        asset("llama-swap_278_windows_amd64.zip", (src / "sw.zip").as_uri(), sha(sw_win)),
-        asset("llama-swap_278_linux_amd64.tar.gz", (src / "sl.tgz").as_uri(), sha(sw_lin)),
+        "v280",
+        asset("llama-swap_280_windows_amd64.zip", (src / "sw.zip").as_uri(), sha(sw_win)),
+        asset("llama-swap_280_linux_amd64.tar.gz", (src / "sl.tgz").as_uri(), sha(sw_lin)),
     )
     return up
 

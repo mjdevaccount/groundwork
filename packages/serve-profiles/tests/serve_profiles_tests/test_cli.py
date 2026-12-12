@@ -64,7 +64,7 @@ def test_check(capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main(["check"], upstream=consistent_upstream()) == 0
     assert "v1.1.1 is stable, ships b12977, builds CUDA 13.5" in capsys.readouterr().out
     up = consistent_upstream()
-    del up.releases[("mostlygeek/llama-swap", "v278")]
+    del up.releases[("mostlygeek/llama-swap", "v280")]
     assert cli.main(["check"], upstream=up) == 1
     assert cli.main(["check"], upstream=FakeUpstream(fail=True)) == 2
 

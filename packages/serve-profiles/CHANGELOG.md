@@ -7,6 +7,15 @@ the committed golden files under `tests/serve_profiles_tests/golden/`, made on p
 
 ## [Unreleased]
 
+## [0.1.2]
+
+### Changed
+
+- `16gb-blackwell` pins llama-swap v280 (was v278). v280 sends `choices[].index` on its loading-state
+  stream chunks, whose absence crashed LiteLLM and cut the stream (mostlygeek/llama-swap#1417), and
+  prefers evicting idle models over busy ones. Nothing else in the tuple or the flags moves, and the
+  render is still UNPROVEN: no evidence row was measured on the new tuple.
+
 ### Fixed
 
 - The CLI no longer crashes when it prints text the console cannot encode. On a cp1252 console
